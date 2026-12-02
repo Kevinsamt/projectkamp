@@ -1,0 +1,290 @@
+import 'package:flutter/material.dart';
+import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/portal_widgets.dart';
+
+class ProfileTab extends StatelessWidget {
+  const ProfileTab({
+    required this.savedCount,
+    required this.appliedCount,
+    required this.onLogout,
+    super.key,
+  });
+
+  final int savedCount;
+  final int appliedCount;
+  final VoidCallback onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      children: [
+        Text('Profil Alumni', style: headingStyle(24)),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 62,
+                height: 62,
+                decoration: BoxDecoration(
+                  color: AppColors.sageSoft,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFD5E4DB)),
+                ),
+                alignment: Alignment.center,
+                child: const Text(
+                  'AP',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.teal,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'Andi Pratama',
+                            style: headingStyle(18),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.verified_rounded,
+                          size: 17,
+                          color: AppColors.tealLight,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Alumni Informatika · Angkatan 2024',
+                      style: bodyMutedStyle(size: 12.5),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.emeraldSoft,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: const Text(
+                        'Siap Kerja · Terverifikasi',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.emerald,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _ProfileMetricCard(
+                label: 'Lowongan Disimpan',
+                value: '$savedCount',
+                icon: Icons.bookmark_rounded,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _ProfileMetricCard(
+                label: 'Lamaran Terkirim',
+                value: '$appliedCount',
+                icon: Icons.send_rounded,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        _ProfileMenuTile(
+          icon: Icons.description_outlined,
+          title: 'CV & Portofolio',
+          subtitle: 'CV-Andi-Pratama-2026.pdf · Terverifikasi',
+          onTap: () => showPortalSnackBar(
+            context,
+            'CV Andi Pratama siap digunakan untuk melamar.',
+          ),
+        ),
+        const SizedBox(height: 10),
+        _ProfileMenuTile(
+          icon: Icons.workspace_premium_outlined,
+          title: 'Sertifikat Pelatihan',
+          subtitle: '1 sertifikat selesai · Strategi CV ATS',
+          onTap: () => showPortalSnackBar(
+            context,
+            'Menampilkan daftar sertifikat alumni.',
+          ),
+        ),
+        const SizedBox(height: 10),
+        _ProfileMenuTile(
+          icon: Icons.tune_rounded,
+          title: 'Preferensi Karier',
+          subtitle: 'Medan / Remote · Full-time',
+          onTap: () => showPortalSnackBar(
+            context,
+            'Preferensi karier dapat diubah kapan saja.',
+          ),
+        ),
+        const SizedBox(height: 18),
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: OutlinedButton.icon(
+            onPressed: onLogout,
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Keluar'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFDC2626),
+              backgroundColor: AppColors.surface,
+              side: const BorderSide(color: Color(0xFFFECACA)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileMetricCard extends StatelessWidget {
+  const _ProfileMetricCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.sageSoft,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: AppColors.teal),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(value, style: headingStyle(18)),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileMenuTile extends StatelessWidget {
+  const _ProfileMenuTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: AppColors.navy),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: bodyMutedStyle(size: 12)),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.textMuted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

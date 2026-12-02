@@ -1,0 +1,391 @@
+import 'package:flutter/material.dart';
+
+enum JobBadgeType { officialPartner, alumniReferral }
+
+class CompanyInfo {
+  const CompanyInfo({
+    required this.id,
+    required this.name,
+    required this.industry,
+    required this.location,
+    required this.address,
+    required this.employeeCount,
+    required this.foundedYear,
+    required this.website,
+    required this.about,
+    required this.alumniCount,
+    required this.isOfficialPartner,
+    required this.badgeLabel,
+    required this.logoText,
+    required this.logoSubtext,
+    required this.logoColor,
+  });
+
+  final String id;
+  final String name;
+  final String industry;
+  final String location;
+  final String address;
+  final String employeeCount;
+  final String foundedYear;
+  final String website;
+  final String about;
+  final int alumniCount;
+  final bool isOfficialPartner;
+  final String badgeLabel;
+  final String logoText;
+  final String logoSubtext;
+  final Color logoColor;
+}
+
+class JobItem {
+  const JobItem({
+    required this.id,
+    required this.companyId,
+    required this.title,
+    required this.company,
+    required this.location,
+    required this.workType,
+    required this.workMode,
+    required this.salaryRange,
+    required this.postedAgo,
+    required this.badgeType,
+    required this.badgeLabel,
+    required this.logoText,
+    required this.logoSubtext,
+    required this.logoColor,
+    required this.description,
+    required this.requirements,
+    required this.benefits,
+    this.verified = true,
+  });
+
+  final String id;
+  final String companyId;
+  final String title;
+  final String company;
+  final String location;
+  final String workType;
+  final String workMode;
+  final String salaryRange;
+  final String postedAgo;
+  final JobBadgeType badgeType;
+  final String badgeLabel;
+  final String logoText;
+  final String logoSubtext;
+  final Color logoColor;
+  final String description;
+  final List<String> requirements;
+  final List<String> benefits;
+  final bool verified;
+}
+
+class TrainingItem {
+  const TrainingItem({
+    required this.id,
+    required this.category,
+    required this.title,
+    required this.bannerHeadline,
+    required this.instructor,
+    required this.duration,
+    required this.badgeLabel,
+    required this.darkBanner,
+    required this.progress,
+    required this.lessonsCount,
+    required this.summary,
+    required this.syllabus,
+  });
+
+  final String id;
+  final String category;
+  final String title;
+  final String bannerHeadline;
+  final String instructor;
+  final String duration;
+  final String badgeLabel;
+  final bool darkBanner;
+  final double progress;
+  final int lessonsCount;
+  final String summary;
+  final List<String> syllabus;
+}
+
+class ApplicationItem {
+  const ApplicationItem({
+    required this.job,
+    required this.status,
+    required this.appliedAt,
+    required this.stepIndex,
+  });
+
+  final JobItem job;
+  final String status;
+  final String appliedAt;
+  final int stepIndex;
+}
+
+const sampleCompanies = <CompanyInfo>[
+  CompanyInfo(
+    id: 'pt-bank-sumut',
+    name: 'PT Bank Sumut',
+    industry: 'Perbankan & Layanan Keuangan',
+    location: 'Medan, Sumatera Utara',
+    address: 'Jl. Imam Bonjol No. 18, Medan Kota, Sumatera Utara',
+    employeeCount: '2.500+ karyawan',
+    foundedYear: '1961',
+    website: 'banksumut.co.id',
+    about:
+        'PT Bank Pembangunan Daerah Sumatera Utara (Bank Sumut) merupakan bank daerah terkemuka yang mendorong transformasi layanan perbankan digital, pembiayaan UMKM, dan pengembangan talenta muda di Sumatera Utara.',
+    alumniCount: 38,
+    isOfficialPartner: true,
+    badgeLabel: 'Mitra Resmi Aspirasi',
+    logoText: '»',
+    logoSubtext: 'banksumut',
+    logoColor: Color(0xFF1D4ED8),
+  ),
+  CompanyInfo(
+    id: 'pt-musim-mas',
+    name: 'PT Musim Mas',
+    industry: 'Agribisnis & Manufaktur Terintegrasi',
+    location: 'Medan, Sumatera Utara',
+    address: 'Jl. KL. Yos Sudarso Km 7.8, Tanjung Mulia, Medan',
+    employeeCount: '10.000+ karyawan',
+    foundedYear: '1972',
+    website: 'musimmas.com',
+    about:
+        'PT Musim Mas adalah perusahaan agribisnis terintegrasi dengan jaringan operasional global yang berpusat di Medan, berfokus pada hilirisasi berkelanjutan, logistik, dan efisiensi rantai pasok.',
+    alumniCount: 54,
+    isOfficialPartner: true,
+    badgeLabel: 'Alumni Referral',
+    logoText: 'M',
+    logoSubtext: 'MUSIM MAS',
+    logoColor: Color(0xFF059669),
+  ),
+  CompanyInfo(
+    id: 'ruang-karya-digital',
+    name: 'Ruang Karya Digital',
+    industry: 'Teknologi & Produk Digital',
+    location: 'Jakarta Selatan / Remote',
+    address: 'Jl. Kemang Raya No. 42, Jakarta Selatan',
+    employeeCount: '120+ karyawan',
+    foundedYear: '2019',
+    website: 'ruangkarya.id',
+    about:
+        'Studio dan perusahaan produk digital yang membangun solusi SaaS edukasi dan platform produktivitas bagi perusahaan serta perguruan tinggi di Indonesia.',
+    alumniCount: 19,
+    isOfficialPartner: false,
+    badgeLabel: 'Alumni Referral',
+    logoText: 'RK',
+    logoSubtext: 'DIGITAL',
+    logoColor: Color(0xFF0F766E),
+  ),
+  CompanyInfo(
+    id: 'pt-pelindo',
+    name: 'PT Pelindo Multi Terminal',
+    industry: 'Logistik & Kepelabuhanan',
+    location: 'Medan, Sumatera Utara',
+    address: 'Jl. Pelabuhan II No. 1, Belawan, Medan',
+    employeeCount: '3.000+ karyawan',
+    foundedYear: '2021',
+    website: 'pelindomultiterminal.co.id',
+    about:
+        'Subholding BUMN kepelabuhanan yang mengelola terminal non-petikemas di seluruh Indonesia dengan fokus digitalisasi operasi pelabuhan dan analisis kinerja rantai logistik.',
+    alumniCount: 27,
+    isOfficialPartner: true,
+    badgeLabel: 'Mitra Resmi Aspirasi',
+    logoText: 'P',
+    logoSubtext: 'PELINDO',
+    logoColor: Color(0xFF0D253F),
+  ),
+];
+
+CompanyInfo? findCompanyById(String companyId) {
+  for (final company in sampleCompanies) {
+    if (company.id == companyId) return company;
+  }
+  return null;
+}
+
+const sampleJobs = <JobItem>[
+  JobItem(
+    id: 'job-1',
+    companyId: 'pt-bank-sumut',
+    title: 'Digital Marketing Specialist',
+    company: 'PT Bank Sumut',
+    location: 'Medan, Sumatera Utara',
+    workType: 'Full-time',
+    workMode: 'On-site',
+    salaryRange: 'Rp4.500.000 – Rp6.500.000',
+    postedAgo: '2 jam lalu',
+    badgeType: JobBadgeType.officialPartner,
+    badgeLabel: 'Mitra Resmi Aspirasi',
+    logoText: '»',
+    logoSubtext: 'banksumut',
+    logoColor: Color(0xFF1D4ED8),
+    description:
+        'Mengelola kampanye digital, media sosial korporat, serta analisis performa iklan untuk produk layanan perbankan digital di seluruh kanal resmi PT Bank Sumut.',
+    requirements: [
+      'Minimal S1 Pemasaran, Komunikasi, Bisnis, atau bidang relevan.',
+      'Pengalaman 1–2 tahun mengelola Meta Ads, Google Ads, dan konten digital.',
+      'Mampu membaca metrik CTR, ROAS, dan menyusun laporan performa mingguan.',
+      'Komunikatif dan terbiasa bekerja kolaboratif bersama tim desain dan produk.',
+    ],
+    benefits: [
+      'BPJS Kesehatan & Ketenagakerjaan lengkap',
+      'Tunjangan kinerja & bonus tahunan',
+      'Program pelatihan sertifikasi perbankan',
+    ],
+  ),
+  JobItem(
+    id: 'job-2',
+    companyId: 'pt-musim-mas',
+    title: 'Staff Administrasi & Operasional',
+    company: 'PT Musim Mas',
+    location: 'Medan, Sumatera Utara',
+    workType: 'Full-time',
+    workMode: 'On-site',
+    salaryRange: 'Rp3.800.000 – Rp4.600.000',
+    postedAgo: '5 jam lalu',
+    badgeType: JobBadgeType.alumniReferral,
+    badgeLabel: 'Alumni Referral',
+    logoText: 'M',
+    logoSubtext: 'MUSIM MAS',
+    logoColor: Color(0xFF059669),
+    description:
+        'Menangani administrasi dokumen operasional, rekapitulasi laporan pengiriman mingguan, verifikasi faktur, serta koordinasi antar divisi logistik dan gudang.',
+    requirements: [
+      'Lulusan D3/S1 Administrasi Bisnis, Manajemen, atau Akuntansi.',
+      'Menguasai Microsoft Excel (VLOOKUP, Pivot Table, pelaporan rutin).',
+      'Teliti dalam pengelolaan arsip dokumen fisik maupun digital.',
+    ],
+    benefits: [
+      'Jalur fast-track melalui alumni referral',
+      'Makan siang & fasilitas transportasi operasional',
+      'Asuransi kesehatan keluarga',
+    ],
+  ),
+  JobItem(
+    id: 'job-3',
+    companyId: 'ruang-karya-digital',
+    title: 'UI/UX Product Designer',
+    company: 'Ruang Karya Digital',
+    location: 'Jakarta Selatan / Remote',
+    workType: 'Full-time',
+    workMode: 'Hybrid',
+    salaryRange: 'Rp6.000.000 – Rp8.500.000',
+    postedAgo: '1 hari lalu',
+    badgeType: JobBadgeType.alumniReferral,
+    badgeLabel: 'Alumni Referral',
+    logoText: 'RK',
+    logoSubtext: 'DIGITAL',
+    logoColor: Color(0xFF0F766E),
+    description:
+        'Merancang antarmuka web dan aplikasi mobile bersama tim engineering, memelihara design system di Figma, dan memimpin sesi usability testing bersama pengguna.',
+    requirements: [
+      'Portofolio desain UI/UX aplikasi mobile atau web.',
+      'Mahir menggunakan Figma (Auto Layout, Variants, Design Tokens).',
+      'Terbiasa berkolaborasi dengan developer Flutter atau React.',
+    ],
+    benefits: [
+      'Jam kerja fleksibel & opsi kerja remote',
+      'Tunjangan perangkat & langganan tool desain',
+      'Sesi mentoring mingguan dengan Lead Designer',
+    ],
+  ),
+  JobItem(
+    id: 'job-4',
+    companyId: 'pt-pelindo',
+    title: 'Junior Data Analyst',
+    company: 'PT Pelindo Multi Terminal',
+    location: 'Medan, Sumatera Utara',
+    workType: 'Full-time',
+    workMode: 'On-site',
+    salaryRange: 'Rp5.200.000 – Rp7.000.000',
+    postedAgo: '2 hari lalu',
+    badgeType: JobBadgeType.officialPartner,
+    badgeLabel: 'Mitra Resmi Aspirasi',
+    logoText: 'P',
+    logoSubtext: 'PELINDO',
+    logoColor: Color(0xFF0D253F),
+    description:
+        'Mengolah data operasional terminal pelabuhan, membangun dashboard KPI harian untuk manajemen, dan menyusun rekomendasi peningkatan efisiensi bongkar muat.',
+    requirements: [
+      'S1 Statistika, Teknik Informatika, Teknik Industri, atau Matematika.',
+      'Menguasai SQL, Excel lanjutan, dan Power BI / Looker Studio.',
+      'Memiliki kemampuan problem solving dan presentasi data yang baik.',
+    ],
+    benefits: [
+      'Lingkungan kerja BUMN modern & terstruktur',
+      'Kesempatan rotasi dan pengembangan karier nasional',
+      'Tunjangan kesehatan & cuti tahunan kompetitif',
+    ],
+  ),
+];
+
+const sampleTrainings = <TrainingItem>[
+  TrainingItem(
+    id: 'tr-1',
+    category: 'PEMASARAN DIGITAL',
+    title: 'Digital Marketing: Dari Dasar hingga Siap Kerja',
+    bannerHeadline: 'Think digital.\nGrow your future.',
+    instructor: 'Nadia Siregar · Growth Lead',
+    duration: '6 Modul · 4j 20m',
+    badgeLabel: 'Gratis',
+    darkBanner: true,
+    progress: 0.45,
+    lessonsCount: 6,
+    summary:
+        'Pelajari fondasi pemasaran digital mulai dari riset audiens, penyusunan funnel, hingga membaca laporan performa kampanye untuk kebutuhan industri.',
+    syllabus: [
+      '1. Pengenalan Digital Funnel & Customer Journey',
+      '2. Copywriting yang Menggerakkan Aksi',
+      '3. Struktur Kampanye Meta & Google Ads',
+      '4. Membaca Metrik CTR, CPC, dan Konversi',
+      '5. Studi Kasus Brand Lokal Sumatera Utara',
+      '6. Proyek Akhir & Evaluasi Portofolio',
+    ],
+  ),
+  TrainingItem(
+    id: 'tr-2',
+    category: 'PRODUKTIVITAS',
+    title: 'Upgrade Skill Excel & Analisis Data Kantor',
+    bannerHeadline: 'Upgrade skill\nExcel atau Data.',
+    instructor: 'Bagus Pratama · Senior Ops',
+    duration: '8 Modul · 5j 10m',
+    badgeLabel: 'Gratis',
+    darkBanner: false,
+    progress: 0.2,
+    lessonsCount: 8,
+    summary:
+        'Kuasai rumus wajib dunia kerja, pembersihan data cepat, Pivot Table dinamis, dan penyajian dashboard laporan siap presentasi.',
+    syllabus: [
+      '1. Pembersihan Data & Format Tabel Rapi',
+      '2. Rumus Logika: IF, IFS, COUNTIFS, SUMIFS',
+      '3. XLOOKUP & VLOOKUP untuk Rekonsiliasi Data',
+      '4. Pivot Table & Slicer Interaktif',
+      '5. Visualisasi Grafik Laporan Eksekutif',
+      '6. Simulasi Tes Kerja Staff Admin & Analyst',
+    ],
+  ),
+  TrainingItem(
+    id: 'tr-3',
+    category: 'PERSIAPAN KARIER',
+    title: 'Strategi CV ATS & Simulasi Wawancara HRD',
+    bannerHeadline: 'Stand out.\nAce interviews.',
+    instructor: 'Maya Nasution · HRBP',
+    duration: '5 Modul · 2j 45m',
+    badgeLabel: 'Bersertifikat',
+    darkBanner: true,
+    progress: 1.0,
+    lessonsCount: 5,
+    summary:
+        'Susun CV yang lolos screening ATS dan latih jawaban wawancara berbasis metode STAR langsung dari praktisi HRD.',
+    syllabus: [
+      '1. Cara Kerja Sistem ATS di Perusahaan Besar',
+      '2. Menulis Pencapaian dengan Angka & Dampak',
+      '3. Teknik Menjawab Pertanyaan HRD dengan STAR',
+      '4. Negosiasi Gaji untuk Fresh Graduate',
+      '5. Ujian Akhir & Penerbitan Sertifikat',
+    ],
+  ),
+];

@@ -1,0 +1,568 @@
+import 'package:flutter/material.dart';
+import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/job_detail_page.dart';
+import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/portal_widgets.dart';
+
+/// Full-page directory listing partner PTs and alumni network companies.
+class CompaniesListPage extends StatefulWidget {
+  const CompaniesListPage({
+    required this.jobs,
+    required this.savedJobIds,
+    required this.appliedJobIds,
+    required this.onToggleSave,
+    required this.onApplyJob,
+    super.key,
+  });
+
+  final List<JobItem> jobs;
+  final Set<String> savedJobIds;
+  final Set<String> appliedJobIds;
+  final ValueChanged<String> onToggleSave;
+  final ValueChanged<JobItem> onApplyJob;
+
+  @override
+  State<CompaniesListPage> createState() => _CompaniesListPageState();
+}
+
+class _CompaniesListPageState extends State<CompaniesListPage> {
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _searchController.text.trim().toLowerCase();
+    final filtered = sampleCompanies.where((company) {
+      if (query.isEmpty) return true;
+      return company.name.toLowerCase().contains(query) ||
+          company.industry.toLowerCase().contains(query) ||
+          company.location.toLowerCase().contains(query);
+    }).toList();
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        title: Text('Mitra Perusahaan (PT)', style: headingStyle(18)),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.divider),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+        children: [
+          Text(
+            'Perusahaan terverifikasi yang membuka lowongan dan jalur alumni referral.',
+            style: bodyMutedStyle(size: 13),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _searchController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Cari nama PT, bidang industri, atau kota...',
+              hintStyle: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 13.5,
+              ),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: AppColors.textMuted,
+              ),
+              filled: true,
+              fillColor: AppColors.surface,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          for (final company in filtered) ...[
+            _CompanyDirectoryCard(
+              company: company,
+              openJobsCount: widget.jobs
+                  .where((job) => job.companyId == company.id)
+                  .length,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => CompanyDetailPage(
+                    company: company,
+                    allJobs: widget.jobs,
+                    savedJobIds: widget.savedJobIds,
+                    appliedJobIds: widget.appliedJobIds,
+                    onToggleSave: widget.onToggleSave,
+                    onApplyJob: widget.onApplyJob,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CompanyDirectoryCard extends StatelessWidget {
+  const _CompanyDirectoryCard({
+    required this.company,
+    required this.openJobsCount,
+    required this.onTap,
+  });
+
+  final CompanyInfo company;
+  final int openJobsCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.border),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x060F172A),
+              blurRadius: 10,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CompanyLogoBox(
+              logoText: company.logoText,
+              logoSubtext: company.logoSubtext,
+              logoColor: company.logoColor,
+              size: 52,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          company.name,
+                          style: headingStyle(16),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      const Icon(
+                        Icons.verified_rounded,
+                        size: 16,
+                        color: AppColors.blue,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(company.industry, style: bodyMutedStyle(size: 12.5)),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 13.5,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          company.location,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.emeraldSoft,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          '$openJobsCount lowongan aktif',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.emerald,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.blueSoft,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          '${company.alumniCount} alumni bergabung',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.blue,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.textMuted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-page company profile showing details, alumni presence, and active jobs.
+class CompanyDetailPage extends StatefulWidget {
+  const CompanyDetailPage({
+    required this.company,
+    required this.allJobs,
+    required this.savedJobIds,
+    required this.appliedJobIds,
+    required this.onToggleSave,
+    required this.onApplyJob,
+    super.key,
+  });
+
+  final CompanyInfo company;
+  final List<JobItem> allJobs;
+  final Set<String> savedJobIds;
+  final Set<String> appliedJobIds;
+  final ValueChanged<String> onToggleSave;
+  final ValueChanged<JobItem> onApplyJob;
+
+  @override
+  State<CompanyDetailPage> createState() => _CompanyDetailPageState();
+}
+
+class _CompanyDetailPageState extends State<CompanyDetailPage> {
+  @override
+  Widget build(BuildContext context) {
+    final companyJobs = widget.allJobs
+        .where((job) => job.companyId == widget.company.id)
+        .toList();
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        title: Text('Profil Perusahaan', style: headingStyle(18)),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.divider),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.navy,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CompanyLogoBox(
+                      logoText: widget.company.logoText,
+                      logoSubtext: widget.company.logoSubtext,
+                      logoColor: widget.company.logoColor,
+                      size: 56,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  widget.company.name,
+                                  style: headingStyle(
+                                    19,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Icon(
+                                Icons.verified_rounded,
+                                size: 18,
+                                color: AppColors.mint,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.company.industry,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: Color(0xFFCBD5E1),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _DarkChip(
+                      icon: Icons.verified_user_outlined,
+                      label: widget.company.badgeLabel,
+                      highlight: true,
+                    ),
+                    _DarkChip(
+                      icon: Icons.people_outline_rounded,
+                      label: '${widget.company.alumniCount} Alumni di PT ini',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              children: [
+                _InfoRow(
+                  icon: Icons.location_on_outlined,
+                  label: 'Alamat Kantor',
+                  value: widget.company.address,
+                ),
+                const Divider(height: 20, color: AppColors.divider),
+                _InfoRow(
+                  icon: Icons.groups_outlined,
+                  label: 'Skala Perusahaan',
+                  value: widget.company.employeeCount,
+                ),
+                const Divider(height: 20, color: AppColors.divider),
+                _InfoRow(
+                  icon: Icons.calendar_today_outlined,
+                  label: 'Berdiri Sejak',
+                  value: widget.company.foundedYear,
+                ),
+                const Divider(height: 20, color: AppColors.divider),
+                _InfoRow(
+                  icon: Icons.language_rounded,
+                  label: 'Situs Resmi',
+                  value: widget.company.website,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text('Tentang ${widget.company.name}', style: headingStyle(18)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Text(
+              widget.company.about,
+              style: bodyMutedStyle(
+                size: 13.5,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Lowongan Aktif (${companyJobs.length})',
+            style: headingStyle(18),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Klik lowongan untuk melihat detail lengkap dan melamar.',
+            style: bodyMutedStyle(size: 12.5),
+          ),
+          const SizedBox(height: 14),
+          for (final job in companyJobs) ...[
+            JobOpportunityCard(
+              job: job,
+              isSaved: widget.savedJobIds.contains(job.id),
+              onToggleSave: () {
+                widget.onToggleSave(job.id);
+                setState(() {});
+              },
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => JobDetailPage(
+                    job: job,
+                    savedJobIds: widget.savedJobIds,
+                    appliedJobIds: widget.appliedJobIds,
+                    onToggleSave: (id) {
+                      widget.onToggleSave(id);
+                      setState(() {});
+                    },
+                    onApplyJob: (applied) {
+                      widget.onApplyJob(applied);
+                      setState(() {});
+                    },
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DarkChip extends StatelessWidget {
+  const _DarkChip({
+    required this.icon,
+    required this.label,
+    this.highlight = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: highlight
+            ? AppColors.mint.withValues(alpha: 0.16)
+            : Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: highlight
+              ? AppColors.mint.withValues(alpha: 0.35)
+              : Colors.white.withValues(alpha: 0.16),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 14,
+            color: highlight ? AppColors.mint : Colors.white,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: highlight ? AppColors.mint : Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: AppColors.teal),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

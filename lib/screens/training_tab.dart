@@ -1,0 +1,201 @@
+import 'package:flutter/material.dart';
+import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/portal_widgets.dart';
+
+class TrainingTab extends StatelessWidget {
+  const TrainingTab({required this.trainings, super.key});
+
+  final List<TrainingItem> trainings;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      children: [
+        Text('Pelatihan Kompetensi', style: headingStyle(24)),
+        const SizedBox(height: 6),
+        Text(
+          'Pasukan Alumni Class: kelas gratis dan bersertifikat langsung dari praktisi.',
+          style: bodyMutedStyle(size: 13),
+        ),
+        const SizedBox(height: 18),
+        for (final item in trainings) ...[
+          TrainingBannerCard(
+            training: item,
+            showProgress: true,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TrainingDetailPage(training: item),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+      ],
+    );
+  }
+}
+
+/// Full-page training details and syllabus screen.
+class TrainingDetailPage extends StatelessWidget {
+  const TrainingDetailPage({required this.training, super.key});
+
+  final TrainingItem training;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = training.darkBanner;
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        title: Text('Detail Pelatihan', style: headingStyle(18)),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.divider),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.bannerTeal : AppColors.bannerSage,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'PASUKAN ALUMNI CLASS · ${training.category}',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: isDark ? const Color(0xFFB5E4DA) : AppColors.teal,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  training.title,
+                  style: headingStyle(
+                    22,
+                    color: isDark ? Colors.white : AppColors.navy,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '${training.instructor} · ${training.duration}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: isDark
+                        ? const Color(0xFFD1FAE5)
+                        : AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text('Ringkasan Kelas', style: headingStyle(17)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Text(
+              training.summary,
+              style: bodyMutedStyle(
+                size: 13.5,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Materi Pelatihan (${training.syllabus.length} Modul)',
+            style: headingStyle(17),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < training.syllabus.length; i++) ...[
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.play_circle_outline_rounded,
+                        size: 19,
+                        color: AppColors.teal,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          training.syllabus[i],
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (i < training.syllabus.length - 1)
+                    const Divider(height: 18, color: AppColors.divider),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 50,
+            child: FilledButton(
+              onPressed: () => showPortalSnackBar(
+                context,
+                'Melanjutkan modul "${training.title}".',
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.navy,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: Text(
+                training.progress >= 1.0
+                    ? 'Lihat Sertifikat Kelas'
+                    : 'Lanjut Belajar',
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

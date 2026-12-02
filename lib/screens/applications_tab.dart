@@ -1,0 +1,177 @@
+import 'package:flutter/material.dart';
+import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/theme/app_colors.dart';
+
+class ApplicationsTab extends StatelessWidget {
+  const ApplicationsTab({
+    required this.applications,
+    required this.onBrowseJobs,
+    required this.onOpenJob,
+    super.key,
+  });
+
+  final List<ApplicationItem> applications;
+  final VoidCallback onBrowseJobs;
+  final ValueChanged<JobItem> onOpenJob;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      children: [
+        Text('Lamaran Saya', style: headingStyle(24)),
+        const SizedBox(height: 6),
+        Text(
+          'Pantau progres seleksi dan jadwal wawancara secara langsung.',
+          style: bodyMutedStyle(size: 13),
+        ),
+        const SizedBox(height: 18),
+        if (applications.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.description_outlined,
+                  size: 38,
+                  color: AppColors.textMuted,
+                ),
+                const SizedBox(height: 10),
+                Text('Belum ada lamaran aktif', style: headingStyle(16)),
+                const SizedBox(height: 6),
+                Text(
+                  'Mulai lamar lowongan dari mitra perusahaan atau referral alumni.',
+                  textAlign: TextAlign.center,
+                  style: bodyMutedStyle(size: 12.5),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: onBrowseJobs,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.navy,
+                  ),
+                  child: const Text('Cari Lowongan'),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final app in applications) ...[
+            _ApplicationCard(
+              application: app,
+              onTap: () => onOpenJob(app.job),
+            ),
+            const SizedBox(height: 14),
+          ],
+      ],
+    );
+  }
+}
+
+class _ApplicationCard extends StatelessWidget {
+  const _ApplicationCard({required this.application, required this.onTap});
+
+  final ApplicationItem application;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isInterview = application.stepIndex >= 2;
+    final pillBg = isInterview ? AppColors.emeraldSoft : AppColors.amberSoft;
+    final pillFg = isInterview ? AppColors.emerald : AppColors.amber;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      application.job.title,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${application.job.company} · ${application.appliedAt}',
+                      style: bodyMutedStyle(size: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: pillBg,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  application.status,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: pillFg,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              for (var i = 0; i < 4; i++) ...[
+                Expanded(
+                  child: Container(
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: i <= application.stepIndex
+                          ? AppColors.tealLight
+                          : AppColors.tagBg,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                if (i < 3) const SizedBox(width: 6),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Terkirim', style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
+              Text('Review HR', style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
+              Text('Wawancara', style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
+              Text('Penawaran', style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
+            ],
+          ),
+        ],
+      ),
+    ),
+    );
+  }
+}
