@@ -110,7 +110,8 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                   ),
                 ),
                 subtitle: Text(
-                  '${user.role.label}${user.isActive ? '' : ' · Nonaktif'}\n'
+                  '${user.role.label}${user.isActive ? '' : ' · Nonaktif'}'
+                  '${user.university.isEmpty ? '' : ' · ${user.university}'}\n'
                   '${user.email} · +${user.whatsapp}',
                   style: bodyMutedStyle(size: 12),
                 ),
@@ -169,13 +170,14 @@ class _EditUserSheetState extends State<_EditUserSheet> {
   late final _name = TextEditingController(text: widget.user.name);
   late final _email = TextEditingController(text: widget.user.email);
   late final _phone = TextEditingController(text: widget.user.whatsapp);
+  late final _university = TextEditingController(text: widget.user.university);
   late UserRole _role = widget.user.role;
   late bool _active = widget.user.isActive;
   String? _contactError;
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _phone]) {
+    for (final c in [_name, _email, _phone, _university]) {
       c.dispose();
     }
     super.dispose();
@@ -197,6 +199,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
         email: _email.text.trim(),
         whatsapp: normalizePhone(_phone.text),
         role: _role,
+        university: _university.text.trim(),
         isActive: _active,
       ),
     );
@@ -241,6 +244,15 @@ class _EditUserSheetState extends State<_EditUserSheet> {
                   final n = normalizePhone(v ?? '').length;
                   return n < 10 || n > 15 ? 'Nomor tidak valid' : null;
                 },
+              ),
+              TextFormField(
+                key: const Key('edit-user-university'),
+                controller: _university,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Universitas',
+                  hintText: 'cth. Universitas Sumatera Utara',
+                ),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<UserRole>(

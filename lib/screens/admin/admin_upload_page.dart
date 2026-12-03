@@ -13,8 +13,9 @@ class ParsedMemberRow {
   final String? error;
 }
 
-/// Parse CSV anggota dengan kolom: nama,email,whatsapp. Kolom tambahan
-/// diabaikan; semua hasil impor berperan Anggota (tidak pernah admin).
+/// Parse CSV anggota dengan kolom: nama,email,whatsapp,universitas
+/// (universitas opsional, kolom setelahnya diabaikan). Semua hasil impor
+/// berperan Anggota (tidak pernah admin).
 /// Baris header (diawali "nama") dan baris kosong dilewati.
 List<ParsedMemberRow> parseMemberCsv(String input) {
   final rows = <ParsedMemberRow>[];
@@ -53,6 +54,7 @@ List<ParsedMemberRow> parseMemberCsv(String input) {
           email: email,
           whatsapp: phone,
           role: UserRole.anggota,
+          university: cols.length > 3 ? cols[3] : '',
         ),
       ),
     );
@@ -73,9 +75,9 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
   List<ParsedMemberRow> _rows = const [];
 
   static const _example =
-      'nama,email,whatsapp\n'
-      'Budi Santoso,budi.santoso@gmail.com,081311112222\n'
-      'Rina Hutapea,rina.hutapea@gmail.com,081322223333';
+      'nama,email,whatsapp,universitas\n'
+      'Budi Santoso,budi.santoso@gmail.com,081311112222,Universitas Sumatera Utara\n'
+      'Rina Hutapea,rina.hutapea@gmail.com,081322223333,Universitas HKBP Nommensen';
 
   @override
   void dispose() {
@@ -115,7 +117,7 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
         children: [
           Text(
             'Tempel data dari Excel / Google Sheets (format CSV). Kolom: '
-            'nama, email, whatsapp.',
+            'nama, email, whatsapp, universitas (opsional).',
             style: bodyMutedStyle(size: 13),
           ),
           const SizedBox(height: 4),
@@ -177,7 +179,7 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
                       child: Text(
                         row.user != null
                             ? 'Baris ${row.line}: ${row.user!.name} · '
-                                  '${row.user!.email}'
+                                  '${row.user!.university.isEmpty ? row.user!.email : row.user!.university}'
                             : 'Baris ${row.line}: ${row.error}',
                         style: bodyMutedStyle(size: 12.5),
                       ),

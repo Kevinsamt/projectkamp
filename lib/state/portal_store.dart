@@ -132,19 +132,42 @@ class PortalStore extends ChangeNotifier {
     return job;
   }
 
-  void approveJob(String jobId) => _updateJob(
-    jobId,
-    (job) => job.copyWith(
-      status: JobStatus.approved,
-      postedAgo: 'Baru saja',
-      clearRejectionReason: true,
-    ),
-  );
+  void approveJob(String jobId) {
+    _updateJob(
+      jobId,
+      (job) => job.copyWith(
+        status: JobStatus.approved,
+        postedAgo: 'Baru saja',
+        clearRejectionReason: true,
+      ),
+    );
+    final job = _jobs.where((j) => j.id == jobId).firstOrNull;
+    if (job != null) {
+      _notify(
+        job.submittedBy,
+        NotificationType.jobApproved,
+        'Lowongan "${job.title}" disetujui admin dan sudah tayang.',
+        jobId: jobId,
+      );
+    }
+  }
 
-  void rejectJob(String jobId, String reason) => _updateJob(
-    jobId,
-    (job) => job.copyWith(status: JobStatus.rejected, rejectionReason: reason),
-  );
+  void rejectJob(String jobId, String reason) {
+    _updateJob(
+      jobId,
+      (job) =>
+          job.copyWith(status: JobStatus.rejected, rejectionReason: reason),
+    );
+    final job = _jobs.where((j) => j.id == jobId).firstOrNull;
+    if (job != null) {
+      _notify(
+        job.submittedBy,
+        NotificationType.jobRejected,
+        'Lowongan "${job.title}" ditolak admin: $reason',
+        jobId: jobId,
+      );
+    }
+  }
 
   void updateJob(JobItem updated) => _updateJob(updated.id, (_) => updated);
 
@@ -199,13 +222,24 @@ class PortalStore extends ChangeNotifier {
   }
 
   void toggleLike(String postId) {
-    final userId = _currentUser?.id;
-    if (userId == null) return;
+    final user = _currentUser;
+    if (user == null) return;
+    var liked = false;
     _updatePost(postId, (post) {
       final likes = {...post.likedBy};
-      if (!likes.add(userId)) likes.remove(userId);
+      liked = likes.add(user.id);
+      if (!liked) likes.remove(user.id);
       return post.copyWith(likedBy: likes);
     });
+    final post = findPost(postId);
+    if (liked && post != null) {
+      _notify(
+        post.authorId,
+        NotificationType.like,
+        '${user.name} menyukai postinganmu.',
+        postId: postId,
+      );
+    }
   }
 
   void addComment(String postId, String text) {
@@ -227,6 +261,69 @@ class PortalStore extends ChangeNotifier {
         ],
       ),
     );
+    final post = findPost(postId);
+    if (post != null) {
+      final preview = body.length > 60 ? '${body.substring(0, 60)}…' : body;
+      _notify(
+        post.authorId,
+        NotificationType.comment,
+        '${user.name} mengomentari postinganmu: "$preview"',
+        postId: postId,
+      );
+    }
+  }
+
+  // --------------------------------------------------------- Notifikasi
+
+  final List<AppNotification> _notifications = [...sampleNotifications];
+
+  /// Notifikasi milik pengguna yang login (terbaru di atas).
+  List<AppNotification> get myNotifications {
+    final userId = _currentUser?.id;
+    if (userId == null) return const [];
+    return _notifications.where((n) => n.userId == userId).toList();
+  }
+
+  int get unreadNotificationCount =>
+      myNotifications.where((n) => !n.isRead).length;
+
+  void markAllNotificationsRead() {
+    final userId = _currentUser?.id;
+    if (userId == null) return;
+    var changed = false;
+    for (var i = 0; i < _notifications.length; i++) {
+      final n = _notifications[i];
+      if (n.userId == userId && !n.isRead) {
+        _notifications[i] = n.markRead();
+        changed = true;
+      }
+    }
+    if (changed) notifyListeners();
+  }
+
+  /// Kirim notifikasi ke [recipientId]; aksi pada konten sendiri tidak
+  /// menghasilkan notifikasi.
+  void _notify(
+    String recipientId,
+    NotificationType type,
+    String message, {
+    String? postId,
+    String? jobId,
+  }) {
+    if (recipientId == _currentUser?.id) return;
+    _notifications.insert(
+      0,
+      AppNotification(
+        id: _nextId('n'),
+        userId: recipientId,
+        type: type,
+        message: message,
+        createdAgo: 'Baru saja',
+        postId: postId,
+        jobId: jobId,
+      ),
+    );
+    notifyListeners();
   }
 
   /// Hanya penulis atau admin yang boleh menghapus.
@@ -251,14 +348,27 @@ class PortalStore extends ChangeNotifier {
 
   // ------------------------------------------------------------- Anggota
 
-  /// Pencarian anggota untuk publik, berdasarkan nama saja. Admin dan akun
-  /// nonaktif disembunyikan; kontak tidak ikut dicari agar email & nomor WA
-  /// tidak bisa ditebak.
+  /// Pencarian anggota untuk publik, berdasarkan nama atau universitas.
+  /// Admin dan akun nonaktif disembunyikan; kontak tidak ikut dicari agar
+  /// email & nomor WA tidak bisa ditebak.
   List<PortalUser> searchMembers(String query) {
     final q = query.trim().toLowerCase();
     final visible = _users.where(isPublicMember);
     if (q.isEmpty) return visible.toList();
-    return visible.where((u) => u.name.toLowerCase().contains(q)).toList();
+    return visible
+        .where(
+          (u) =>
+              u.name.toLowerCase().contains(q) ||
+              u.university.toLowerCase().contains(q),
+        )
+        .toList();
+  }
+
+  PortalUser? userById(String userId) {
+    for (final user in _users) {
+      if (user.id == userId) return user;
+    }
+    return null;
   }
 
   /// Anggota yang boleh muncul di pencarian & profil publik.
@@ -299,6 +409,7 @@ class PortalStore extends ChangeNotifier {
           whatsapp: normalizePhone(user.whatsapp),
           // Upload data tidak pernah membuat admin.
           role: UserRole.anggota,
+          university: user.university,
         ),
       );
       added++;

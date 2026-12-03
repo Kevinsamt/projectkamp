@@ -1,22 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
-import 'package:sambung_app/screens/login_screen.dart';
-import 'package:sambung_app/state/portal_store.dart';
+import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 
-/// Top brand bar with Pasukan Alumni logo and user initials avatar.
+/// Bar atas dengan logo. Portal publik menampilkan ikon notifikasi (login
+/// cukup lewat tab Profil); panel admin menampilkan avatar inisial.
 class PortalTopBar extends StatelessWidget {
-  const PortalTopBar({this.onAvatarTap, this.initials, super.key});
+  const PortalTopBar({
+    this.onAvatarTap,
+    this.onNotificationsTap,
+    this.initials,
+    super.key,
+  });
 
   final VoidCallback? onAvatarTap;
+  final VoidCallback? onNotificationsTap;
 
-  /// `null` = ambil dari pengguna yang login; tamu melihat tombol "Masuk".
+  /// Diisi = tampilkan avatar (panel admin); `null` = ikon notifikasi.
   final String? initials;
 
   @override
   Widget build(BuildContext context) {
-    final initials =
-        this.initials ?? PortalScope.of(context).currentUser?.initials;
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
       decoration: const BoxDecoration(
@@ -83,19 +87,7 @@ class PortalTopBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           if (initials == null)
-            FilledButton.icon(
-              onPressed: () => openLoginScreen(context),
-              icon: const Icon(Icons.login_rounded, size: 16),
-              label: const Text('Masuk'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.navy,
-                visualDensity: VisualDensity.compact,
-                textStyle: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            )
+            NotificationBell(onTap: onNotificationsTap ?? () {})
           else
             InkWell(
               onTap: onAvatarTap,
@@ -110,7 +102,7 @@ class PortalTopBar extends StatelessWidget {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  initials,
+                  initials!,
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,

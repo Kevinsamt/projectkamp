@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/screens/member_search_page.dart';
+import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
@@ -20,7 +21,12 @@ class HomeTab extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        PortalTopBar(onAvatarTap: () => onNavigateTab(4)),
+        PortalTopBar(
+          onNotificationsTap: () => openNotificationsPage(
+            context,
+            onOpenProfile: () => onNavigateTab(4),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
           child: Column(

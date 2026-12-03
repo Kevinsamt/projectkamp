@@ -35,6 +35,7 @@ class PortalUser {
     required this.email,
     required this.whatsapp,
     required this.role,
+    this.university = '',
     this.isActive = true,
   });
 
@@ -43,6 +44,9 @@ class PortalUser {
   final String email;
   final String whatsapp;
   final UserRole role;
+
+  /// Universitas asal, tampil di bawah nama pada postingan & profil.
+  final String university;
   final bool isActive;
 
   bool get isAdmin => role == UserRole.admin;
@@ -54,6 +58,7 @@ class PortalUser {
     String? email,
     String? whatsapp,
     UserRole? role,
+    String? university,
     bool? isActive,
   }) {
     return PortalUser(
@@ -62,6 +67,7 @@ class PortalUser {
       email: email ?? this.email,
       whatsapp: whatsapp ?? this.whatsapp,
       role: role ?? this.role,
+      university: university ?? this.university,
       isActive: isActive ?? this.isActive,
     );
   }
@@ -325,6 +331,44 @@ String initialsOf(String name) {
   return letters.isEmpty ? '?' : letters;
 }
 
+enum NotificationType { like, comment, jobApproved, jobRejected }
+
+/// Notifikasi untuk satu anggota (ikon lonceng di bar atas).
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.userId,
+    required this.type,
+    required this.message,
+    required this.createdAgo,
+    this.postId,
+    this.jobId,
+    this.isRead = false,
+  });
+
+  final String id;
+
+  /// Penerima notifikasi.
+  final String userId;
+  final NotificationType type;
+  final String message;
+  final String createdAgo;
+  final String? postId;
+  final String? jobId;
+  final bool isRead;
+
+  AppNotification markRead() => AppNotification(
+    id: id,
+    userId: userId,
+    type: type,
+    message: message,
+    createdAgo: createdAgo,
+    postId: postId,
+    jobId: jobId,
+    isRead: true,
+  );
+}
+
 class TrainingItem {
   const TrainingItem({
     required this.id,
@@ -577,6 +621,7 @@ const sampleUsers = <PortalUser>[
     email: 'andi@example.com',
     whatsapp: '6281234567890',
     role: UserRole.anggota,
+    university: 'Universitas Sumatera Utara',
   ),
   PortalUser(
     id: 'u-sari',
@@ -584,6 +629,7 @@ const sampleUsers = <PortalUser>[
     email: 'sari.lubis@gmail.com',
     whatsapp: '6281298765432',
     role: UserRole.anggota,
+    university: 'Universitas Negeri Medan',
   ),
 ];
 
@@ -638,6 +684,27 @@ const samplePosts = <FeedPost>[
         'Ada yang punya tips persiapan Management Trainee? Saya sedang '
         'menyiapkan diri untuk program MT tahun depan. Boleh share '
         'pengalaman psikotes dan FGD-nya 🙏',
+  ),
+];
+
+const sampleNotifications = <AppNotification>[
+  AppNotification(
+    id: 'n-1',
+    userId: 'u-andi',
+    type: NotificationType.comment,
+    message:
+        'Sari Lubis mengomentari postinganmu: "Selamat bang Andi! '
+        'Ditunggu sharing pengalamannya 🙌"',
+    createdAgo: '2 jam lalu',
+    postId: 'post-2',
+  ),
+  AppNotification(
+    id: 'n-2',
+    userId: 'u-andi',
+    type: NotificationType.like,
+    message: 'Sari Lubis menyukai postinganmu.',
+    createdAgo: '2 jam lalu',
+    postId: 'post-2',
   ),
 ];
 

@@ -17,16 +17,25 @@ void _usePhoneSize(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
+/// Tombol masuk hanya ada di tab Profil.
 Future<void> _openLogin(WidgetTester tester) async {
-  await tester.tap(find.text('Masuk'));
+  await tester.tap(find.text('Profil'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Masuk / Daftar'));
   await tester.pumpAndSettle();
 }
 
-/// Dari Beranda (tamu): buka halaman login lalu masuk via akun demo Google.
+Future<void> _goToBeranda(WidgetTester tester) async {
+  await tester.tap(find.text('Beranda'));
+  await tester.pumpAndSettle();
+}
+
+/// Tamu: login lewat tab Profil (akun demo Google), lalu kembali ke Beranda.
 Future<void> _loginWithGoogle(WidgetTester tester) async {
   await _openLogin(tester);
   await tester.tap(find.text('Lanjut dengan Google'));
   await tester.pumpAndSettle();
+  await _goToBeranda(tester);
 }
 
 /// Login via OTP, membaca kode dari banner mode demo.
@@ -89,10 +98,24 @@ void main() {
     await tester.pumpWidget(const SambungApp());
 
     expect(find.text('Lanjut dengan Google'), findsNothing);
-    expect(find.text('Masuk'), findsOneWidget);
+    // Bar atas: ikon notifikasi, bukan tombol Masuk.
+    expect(find.byKey(const Key('notification-bell')), findsOneWidget);
+    expect(find.text('Masuk'), findsNothing);
 
     // Beranda = feed postingan; lowongan hanya di tab Lowongan.
     expect(find.text('Kabar Pasukan'), findsOneWidget);
+    // Universitas tampil di bawah nama penulis.
+    final andiPost = find.ancestor(
+      of: find.textContaining('resmi bergabung'),
+      matching: find.byType(FeedPostCard),
+    );
+    expect(
+      find.descendant(
+        of: andiPost,
+        matching: find.text('Universitas Sumatera Utara'),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('resmi bergabung'), findsOneWidget);
     expect(find.text('Digital Marketing Specialist'), findsNothing);
 
@@ -141,8 +164,9 @@ void main() {
 
     await tester.enterText(find.byKey(const Key('otp-input')), code);
     await tester.pumpAndSettle();
+    expect(find.text('Andi Pratama'), findsWidgets); // tab Profil
+    await _goToBeranda(tester);
     expect(find.text('Mulai posting, Andi...'), findsOneWidget);
-    expect(find.text('Masuk'), findsNothing);
   });
 
   testWidgets(
@@ -281,7 +305,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await _logoutAlumni(tester);
-    expect(find.text('Masuk'), findsOneWidget);
+    expect(find.byKey(const Key('notification-bell')), findsOneWidget);
     expect(find.text('Kabar Pasukan'), findsOneWidget);
   });
 
@@ -384,13 +408,14 @@ void main() {
 
   test('parseMemberCsv validates rows and never creates admins', () {
     final rows = parseMemberCsv(
-      'nama,email,whatsapp\n'
-      'Budi,budi@gmail.com,081311112222,admin,Akuntansi\n'
+      'nama,email,whatsapp,universitas\n'
+      'Budi,budi@gmail.com,081311112222,Universitas Sumatera Utara,admin\n'
       'Rina,bukan-email,081322223333,mahasiswa\n'
       'Tono,tono@gmail.com,0813\n',
     );
     expect(rows, hasLength(3));
-    // Kolom tambahan (mis. "admin") diabaikan → selalu Anggota.
+    // Kolom ke-4 = universitas; kolom setelahnya (mis. "admin") diabaikan.
+    expect(rows[0].user!.university, 'Universitas Sumatera Utara');
     expect(rows[0].user!.role, UserRole.anggota);
     expect(rows[0].user!.whatsapp, '6281311112222');
     expect(rows[1].error, 'Email tidak valid');
@@ -434,6 +459,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Profil Anggota'), findsOneWidget);
     expect(find.textContaining('tips persiapan Management'), findsOneWidget);
+    // Di kartu profil + di bawah nama pada postingannya.
+    expect(find.text('Universitas Negeri Medan'), findsNWidgets(2));
     // Kontak pribadi, angkatan, dan status alumni/mahasiswa tidak tampil.
     expect(find.textContaining('sari.lubis@gmail.com'), findsNothing);
     expect(find.textContaining('Semester'), findsNothing);
@@ -510,6 +537,85 @@ void main() {
       isNull,
     );
     expect(store.createPost('   ', PostCategory.berbagi), isNull);
+    store.dispose();
+  });
+
+  test('University is searchable and edits show up on existing posts', () {
+    final store = PortalStore();
+    expect(store.searchMembers('negeri medan').map((u) => u.name), [
+      'Sari Lubis',
+    ]);
+    final andi = store.userById('u-andi')!;
+    store.updateUser(andi.copyWith(university: 'Universitas Medan Area'));
+    expect(store.userById('u-andi')!.university, 'Universitas Medan Area');
+    expect(store.searchMembers('medan area').single.id, 'u-andi');
+    store.dispose();
+  });
+
+  testWidgets('Notification bell: guest is sent to Profil, member sees list', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    await tester.pumpWidget(const SambungApp());
+
+    // Tamu → halaman notifikasi mengarahkan ke tab Profil.
+    await tester.tap(find.byKey(const Key('notification-bell')));
+    await tester.pumpAndSettle();
+    expect(find.text('Anda belum masuk'), findsOneWidget);
+    await tester.tap(find.text('Buka Profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk / Daftar'), findsOneWidget);
+
+    // Login → badge 2 notifikasi belum dibaca.
+    await tester.tap(find.text('Masuk / Daftar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjut dengan Google'));
+    await tester.pumpAndSettle();
+    await _goToBeranda(tester);
+    final badge = find.descendant(
+      of: find.byKey(const Key('notification-bell')),
+      matching: find.text('2'),
+    );
+    expect(badge, findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('notification-bell')));
+    await tester.pumpAndSettle();
+    expect(find.text('Notifikasi'), findsOneWidget);
+    expect(find.text('Sari Lubis menyukai postinganmu.'), findsOneWidget);
+
+    // Setelah dibuka, semua ditandai sudah dibaca.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(badge, findsNothing);
+  });
+
+  test('Likes, comments and job reviews notify the right person', () {
+    final store = PortalStore();
+    final andi = store.userById('u-andi')!;
+    final sari = store.userById('u-sari')!;
+    final admin = sampleUsers.firstWhere((u) => u.isAdmin);
+
+    // Sari menyukai & mengomentari postingan Andi.
+    store.signIn(sari);
+    store.toggleLike('post-2'); // sudah disukai → batal, tanpa notifikasi
+    store.toggleLike('post-2'); // suka lagi → notifikasi
+    store.addComment('post-2', 'Keren!');
+    // Menyukai postingan sendiri tidak menghasilkan notifikasi.
+    store.toggleLike('post-3');
+    expect(store.myNotifications, isEmpty);
+
+    // Admin menyetujui loker yang diajukan Sari.
+    store.signIn(admin);
+    store.approveJob('job-p1');
+
+    store.signIn(andi);
+    expect(store.unreadNotificationCount, 4); // 2 contoh + suka + komentar
+    expect(store.myNotifications.first.message, contains('Keren!'));
+    store.markAllNotificationsRead();
+    expect(store.unreadNotificationCount, 0);
+
+    store.signIn(sari);
+    expect(store.myNotifications.single.type, NotificationType.jobApproved);
     store.dispose();
   });
 }

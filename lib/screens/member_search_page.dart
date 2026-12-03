@@ -75,7 +75,7 @@ class _MemberSearchPageState extends State<MemberSearchPage> {
           onChanged: (_) => setState(() {}),
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'Cari nama anggota',
+            hintText: 'Cari nama atau universitas',
             hintStyle: const TextStyle(
               color: AppColors.textMuted,
               fontSize: 14,
@@ -122,8 +122,13 @@ class _MemberSearchPageState extends State<MemberSearchPage> {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
-                    '${store.posts.where((p) => p.authorId == user.id).length}'
-                    ' postingan',
+                    [
+                      if (user.university.isNotEmpty) user.university,
+                      '${store.posts.where((p) => p.authorId == user.id).length}'
+                          ' postingan',
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   onTap: () => openMemberProfile(context, user.id),
                 );
@@ -180,9 +185,28 @@ class MemberProfilePage extends StatelessWidget {
                           children: [
                             Text(user.name, style: headingStyle(19)),
                             const SizedBox(height: 4),
+                            if (user.university.isNotEmpty) ...[
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.school_outlined,
+                                    size: 15,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      user.university,
+                                      style: bodyMutedStyle(size: 13),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                            ],
                             Text(
                               'Anggota PAMAS · ${posts.length} postingan',
-                              style: bodyMutedStyle(size: 13),
+                              style: bodyMutedStyle(size: 12.5),
                             ),
                           ],
                         ),

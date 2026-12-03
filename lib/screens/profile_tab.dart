@@ -81,7 +81,11 @@ class ProfileTab extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      user.isAdmin ? 'Admin PAMAS' : 'Anggota PAMAS',
+                      user.isAdmin
+                          ? 'Admin PAMAS'
+                          : user.university.isEmpty
+                          ? 'Anggota PAMAS'
+                          : user.university,
                       style: bodyMutedStyle(size: 12.5),
                     ),
                     const SizedBox(height: 6),

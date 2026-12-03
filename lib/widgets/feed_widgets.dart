@@ -468,6 +468,8 @@ class _FeedPostCardState extends State<FeedPostCard> {
     final liked = userId != null && post.likedBy.contains(userId);
     final isAnnouncement = post.category == PostCategory.pengumuman;
     final isLong = post.content.length > 280;
+    // Dibaca langsung dari data anggota agar ikut berubah saat admin mengedit.
+    final university = store.userById(post.authorId)?.university ?? '';
     // Admin tidak punya profil publik.
     final VoidCallback? openAuthor =
         store.publicMemberById(post.authorId) == null
@@ -528,6 +530,14 @@ class _FeedPostCardState extends State<FeedPostCard> {
                             ],
                           ],
                         ),
+                        if (university.isNotEmpty)
+                          Text(
+                            university,
+                            key: const Key('post-author-university'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: bodyMutedStyle(size: 12),
+                          ),
                         Text(
                           '${post.createdAgo} · ${post.category.label}',
                           style: bodyMutedStyle(
