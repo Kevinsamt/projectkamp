@@ -114,6 +114,15 @@ class _LoginScreenState extends State<LoginScreen> {
     if (user != null) _completeLogin(store, user);
   }
 
+  /// Daftar akun baru dari awal (formulir lengkap, OTP di langkah akhir).
+  Future<void> _openRegister() async {
+    final store = PortalScope.read(context);
+    final registered = await Navigator.of(
+      context,
+    ).push<PortalUser>(MaterialPageRoute(builder: (_) => const RegisterPage()));
+    if (registered != null && mounted) _completeLogin(store, registered);
+  }
+
   Future<void> _sendCode() async {
     setState(() => _accountError = null);
     if (!_formKey.currentState!.validate()) return;
@@ -128,9 +137,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _sending = true);
     final destination = _useWhatsApp ? normalizePhone(contact) : contact;
-    final ticket = await store.otpService.sendCode(_channel, destination);
+    final ticket = await requestOtpTicket(
+      context,
+      store.otpService,
+      _channel,
+      destination,
+    );
     if (!mounted) return;
     setState(() => _sending = false);
+    if (ticket == null) return;
 
     final verified = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -148,7 +163,10 @@ class _LoginScreenState extends State<LoginScreen> {
     // Kontak baru → lengkapi pendaftaran.
     final registered = await Navigator.of(context).push<PortalUser>(
       MaterialPageRoute(
-        builder: (_) => RegisterPage(channel: _channel, contact: destination),
+        builder: (_) => RegisterPage(
+          verifiedChannel: _channel,
+          verifiedContact: destination,
+        ),
       ),
     );
     if (registered != null && mounted) _completeLogin(store, registered);
@@ -468,11 +486,32 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: TextButton(
+                        key: const Key('open-register'),
+                        onPressed: _openRegister,
+                        child: const Text.rich(
+                          TextSpan(
+                            text: 'Belum punya akun? ',
+                            style: TextStyle(color: AppColors.textSecondary),
+                            children: [
+                              TextSpan(
+                                text: 'Daftar',
+                                style: TextStyle(
+                                  color: AppColors.brand,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     const Center(
                       child: Text(
-                        'Belum terdaftar? Masukkan kontakmu, lalu lengkapi '
-                        'pendaftaran setelah OTP.\nDemo: andi@example.com · '
+                        'Demo: andi@example.com · '
                         'nadia.staff@gmail.com (staff) · '
                         'admin.pamas@gmail.com (admin)',
                         textAlign: TextAlign.center,

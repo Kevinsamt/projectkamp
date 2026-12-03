@@ -7,6 +7,7 @@ import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/media_widgets.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
+import 'package:sambung_app/widgets/report_dialog.dart';
 
 /// Lingkaran inisial penulis.
 class InitialsAvatar extends StatelessWidget {
@@ -547,7 +548,10 @@ class _FeedPostCardState extends State<FeedPostCard> {
                     ),
                   ),
                 ),
-                if (store.canDeletePost(post))
+                // Penulis/staff/admin: Hapus. Anggota lain & tamu: Laporkan
+                // (laporan hanya terlihat oleh admin).
+                if (store.canDeletePost(post) ||
+                    !(store.currentUser?.canModerate ?? false))
                   PopupMenuButton<String>(
                     key: Key('post-menu-${post.id}'),
                     tooltip: 'Opsi postingan',
@@ -555,9 +559,21 @@ class _FeedPostCardState extends State<FeedPostCard> {
                       Icons.more_horiz_rounded,
                       color: AppColors.textSecondary,
                     ),
-                    onSelected: (_) => _delete(store),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'delete', child: Text('Hapus')),
+                    onSelected: (value) => value == 'delete'
+                        ? _delete(store)
+                        : reportPost(context, post),
+                    itemBuilder: (_) => [
+                      if (store.canDeletePost(post))
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Hapus'),
+                        ),
+                      if (store.currentUser?.id != post.authorId &&
+                          !(store.currentUser?.canModerate ?? false))
+                        const PopupMenuItem(
+                          value: 'report',
+                          child: Text('Laporkan'),
+                        ),
                     ],
                   )
                 else

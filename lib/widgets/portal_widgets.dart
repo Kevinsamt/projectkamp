@@ -67,6 +67,7 @@ class PortalTopBar extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: InkWell(
+                      key: const Key('top-bar-avatar'),
                       onTap: onAvatarTap,
                       customBorder: const CircleBorder(),
                       child: CircleAvatar(

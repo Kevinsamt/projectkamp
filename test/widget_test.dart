@@ -86,6 +86,63 @@ class _FakeMediaService extends MediaService {
       ]);
 }
 
+/// Isi kelima langkah formulir pendaftaran. Kontak yang sudah terverifikasi
+/// (terkunci) dilewati otomatis karena field-nya nonaktif.
+Future<void> _fillRegistration(
+  WidgetTester tester, {
+  required String name,
+  String? email,
+  String? phone,
+}) async {
+  Future<void> next(int step) async {
+    await tester.tap(find.byKey(Key('register-next-$step')));
+    await tester.pumpAndSettle();
+  }
+
+  // 1. Data diri
+  await tester.enterText(find.byKey(const Key('register-name')), name);
+  await tester.tap(find.byKey(const Key('register-gender-lakiLaki')));
+  await tester.enterText(
+    find.byKey(const Key('register-birth-place')),
+    'Medan',
+  );
+  await tester.tap(find.byKey(const Key('register-birth-date')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const Key('register-city')), 'Medan');
+  await next(0);
+  // 2. Kontak
+  if (email != null) {
+    await tester.enterText(find.byKey(const Key('register-email')), email);
+  }
+  if (phone != null) {
+    await tester.enterText(find.byKey(const Key('register-phone')), phone);
+  }
+  await next(1);
+  // 3. Pendidikan
+  await tester.tap(find.byKey(const Key('register-level')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('S1').last);
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.byKey(const Key('register-university')),
+    'Universitas Sumatera Utara',
+  );
+  await tester.enterText(find.byKey(const Key('register-major')), 'Akuntansi');
+  await tester.enterText(find.byKey(const Key('register-grad-year')), '2024');
+  await next(2);
+  // 4. Karier
+  await tester.enterText(
+    find.byKey(const Key('register-skills')),
+    'Excel, pembukuan',
+  );
+  await next(3);
+  // 5. Konfirmasi
+  await tester.tap(find.byKey(const Key('register-agree')));
+  await tester.pump();
+}
+
 PostMedia _photo() => const PostMedia(type: PostMediaType.image);
 PostMedia _video() => const PostMedia(type: PostMediaType.video, path: 'v');
 
@@ -521,6 +578,7 @@ void main() {
       'Sari Lubis',
     ]);
     final andi = store.userById('u-andi')!;
+    store.signIn(store.userById('u-admin')!);
     store.updateUser(andi.copyWith(university: 'Universitas Medan Area'));
     expect(store.userById('u-andi')!.university, 'Universitas Medan Area');
     expect(store.searchMembers('medan area').single.id, 'u-andi');
@@ -603,17 +661,10 @@ void main() {
       await tester.pumpWidget(SambungApp(store: store));
 
       await _loginWithOtp(tester, contact: 'budi.baru@gmail.com');
-      expect(find.text('Daftar Anggota'), findsOneWidget);
-      await tester.enterText(
-        find.byKey(const Key('register-name')),
-        'Budi Baru',
-      );
-      // Login via Gmail → nomor WA tetap wajib diisi.
-      await tester.enterText(
-        find.byKey(const Key('register-phone')),
-        '081355566677',
-      );
-      await tester.tap(find.byKey(const Key('register-submit')));
+      expect(find.text('Daftar Anggota PAMAS'), findsOneWidget);
+      // Email sudah terverifikasi OTP → terkunci; nomor WA tetap wajib.
+      await _fillRegistration(tester, name: 'Budi Baru', phone: '081355566677');
+      await tester.tap(find.byKey(const Key('register-next-4')));
       await tester.pumpAndSettle();
 
       final budi = store.currentUser!;
@@ -650,7 +701,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rizky Ramadhan'));
     await tester.pumpAndSettle();
-    expect(find.text('D3 Akuntansi'), findsOneWidget);
+    expect(find.textContaining('D3 Akuntansi'), findsOneWidget);
+    // Data pribadi terlihat oleh staff.
+    expect(find.text('Jenis kelamin'), findsOneWidget);
     expect(find.text('Blokir akun'), findsNothing);
 
     await tester.tap(find.byKey(const Key('member-verify')));
@@ -746,5 +799,386 @@ void main() {
     await tester.tap(find.text('Gmail'));
     await tester.pumpAndSettle();
     expect(find.text('Masukkan nomor WhatsApp yang valid'), findsNothing);
+  });
+
+  testWidgets('Member reports a post from the ⋯ menu', (tester) async {
+    _usePhoneSize(tester);
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+    await _loginWithOtp(tester, contact: 'sari.lubis@gmail.com');
+    await _goToBeranda(tester);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('post-menu-post-2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Laporkan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spam atau promosi'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('report-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Laporan terkirim ke admin PAMAS.'), findsOneWidget);
+    expect(store.hasReportedPost('post-2'), isTrue);
+  });
+
+  testWidgets('Only admin sees reported posts and can remove them', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+
+    // Staff tidak melihat laporan.
+    await _loginWithOtp(tester, contact: 'nadia.staff@gmail.com');
+    await tester.tap(find.text('Postingan').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Postingan dilaporkan'), findsNothing);
+    store.signOut();
+    await tester.pumpAndSettle();
+
+    // Admin melihat & menghapus.
+    await _loginWithOtp(tester, contact: 'admin.pamas@gmail.com');
+    await tester.tap(find.text('Postingan').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Postingan dilaporkan (1)'), findsOneWidget);
+    expect(find.textContaining('Tidak relevan dengan PAMAS'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('report-delete-post-3')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus').last);
+    await tester.pumpAndSettle();
+    expect(store.findPost('post-3'), isNull);
+    expect(find.textContaining('Postingan dilaporkan'), findsNothing);
+  });
+
+  test('Reports: once per member, hidden from staff, dismiss keeps post', () {
+    final store = PortalStore();
+    store.signIn(store.userById('u-sari')!);
+    expect(store.reportPost('post-2', reportReasons.first), isTrue);
+    expect(store.reportPost('post-2', reportReasons.first), isFalse);
+    // Tidak bisa melaporkan postingan sendiri.
+    expect(store.reportPost('post-3', reportReasons.first), isFalse);
+
+    store.signIn(store.userById('u-staff')!);
+    expect(store.pendingReportsByPost, isEmpty);
+    store.dismissReports('post-2');
+
+    store.signIn(store.userById('u-admin')!);
+    expect(store.pendingReportsByPost.keys, containsAll(['post-2', 'post-3']));
+    store.dismissReports('post-2');
+    expect(store.pendingReportsByPost.keys, ['post-3']);
+    expect(store.findPost('post-2'), isNotNull);
+    store.dispose();
+  });
+
+  test('Only admin can give or revoke the staff role', () {
+    final store = PortalStore();
+    final andi = store.userById('u-andi')!;
+
+    store.signIn(store.userById('u-staff')!);
+    store.setRole(andi.id, UserRole.staff);
+    expect(store.userById(andi.id)!.role, UserRole.anggota);
+
+    store.signIn(store.userById('u-andi')!);
+    store.updateUser(andi.copyWith(role: UserRole.admin));
+    expect(store.userById(andi.id)!.role, UserRole.anggota);
+
+    store.signIn(store.userById('u-admin')!);
+    store.setRole(andi.id, UserRole.staff);
+    expect(store.userById(andi.id)!.role, UserRole.staff);
+    // Admin tidak bisa mengubah perannya sendiri.
+    store.setRole('u-admin', UserRole.anggota);
+    expect(store.userById('u-admin')!.role, UserRole.admin);
+
+    store.signIn(store.userById(andi.id)!);
+    expect(store.myNotifications.first.message, contains('Staff'));
+    store.dispose();
+  });
+
+  testWidgets('Admin promotes a member to staff from the profile page', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+    await _loginWithOtp(tester, contact: 'admin.pamas@gmail.com');
+
+    await tester.tap(find.text('Anggota').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Semua'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Andi Pratama'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('member-make-staff')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ya'));
+    await tester.pumpAndSettle();
+
+    expect(store.userById('u-andi')!.role, UserRole.staff);
+    expect(find.byKey(const Key('member-revoke-staff')), findsOneWidget);
+  });
+
+  Future<void> openSettings(WidgetTester tester) async {
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan akun'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Settings: change login email with OTP to the new address', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+    await _loginWithGoogle(tester);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('settings-email')),
+        matching: find.text('Ubah'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('settings-new-contact')),
+      'andi.baru@gmail.com',
+    );
+    await tester.tap(find.byKey(const Key('settings-send-otp')));
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan kode verifikasi'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('otp-input')),
+      _demoCode(tester),
+    );
+    await tester.pumpAndSettle();
+
+    expect(store.currentUser!.email, 'andi.baru@gmail.com');
+    expect(find.text('andi.baru@gmail.com'), findsOneWidget);
+    expect(
+      store.findUserByContact(OtpChannel.email, 'andi.baru@gmail.com')?.id,
+      'u-andi',
+    );
+  });
+
+  testWidgets('Settings: delete account needs typing HAPUS', (tester) async {
+    _usePhoneSize(tester);
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+    await _loginWithGoogle(tester);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+
+    await tester.tap(find.byKey(const Key('settings-delete-account')));
+    await tester.pumpAndSettle();
+    final submit = find.byKey(const Key('settings-delete-submit'));
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const Key('settings-delete-confirm')),
+      'hapus',
+    );
+    await tester.pump();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(store.currentUser, isNull);
+    expect(store.userById('u-andi'), isNull);
+    expect(store.posts.where((p) => p.authorId == 'u-andi'), isEmpty);
+    expect(find.text('Anda belum masuk'), findsOneWidget);
+  });
+
+  test('Settings: notification and search privacy preferences', () {
+    final store = PortalStore();
+    store.signIn(store.userById('u-andi')!);
+    store.updateMySettings(notifyLikes: false, showInSearch: false);
+
+    store.signIn(store.userById('u-sari')!);
+    store.toggleLike('post-2'); // batal suka (sudah suka di data contoh)
+    store.toggleLike('post-2'); // suka lagi → Andi tidak diberi notifikasi
+    store.addComment('post-2', 'Mantap');
+    expect(store.searchMembers('andi'), isEmpty);
+    // Email Andi tidak boleh dipakai akun lain.
+    expect(
+      store.changeMyContact(OtpChannel.email, 'andi@example.com'),
+      isNotNull,
+    );
+
+    store.signIn(store.userById('u-andi')!);
+    final types = store.myNotifications.take(1).map((n) => n.type);
+    expect(types, [NotificationType.comment]);
+    expect(
+      store.myNotifications.where(
+        (n) => n.type == NotificationType.like && n.createdAgo == 'Baru saja',
+      ),
+      isEmpty,
+    );
+    store.dispose();
+  });
+
+  Future<void> openPanelSettings(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('top-bar-avatar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('panel-account-settings')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Admin settings: rename, see role, cannot delete account', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+    await _loginWithOtp(tester, contact: 'admin.pamas@gmail.com');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await openPanelSettings(tester);
+
+    expect(find.text('Pengaturan akun'), findsOneWidget);
+    expect(find.text('Akses penuh'), findsOneWidget);
+    expect(find.byKey(const Key('settings-email')), findsOneWidget);
+    expect(find.byKey(const Key('settings-delete-account')), findsNothing);
+    expect(find.byKey(const Key('settings-notify-likes')), findsNothing);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('settings-name')),
+        matching: find.text('Ubah'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('settings-name-input')),
+      'Admin Pusat PAMAS',
+    );
+    await tester.tap(find.byKey(const Key('settings-name-save')));
+    await tester.pumpAndSettle();
+    expect(store.currentUser!.name, 'Admin Pusat PAMAS');
+    expect(store.currentUser!.isAdmin, isTrue);
+  });
+
+  testWidgets('Staff settings: role managed by admin, can delete own account', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+    await _loginWithOtp(tester, contact: 'nadia.staff@gmail.com');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await openPanelSettings(tester);
+
+    expect(find.text('Diatur oleh admin'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-delete-account')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('settings-delete-confirm')),
+      'HAPUS',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('settings-delete-submit')));
+    await tester.pumpAndSettle();
+
+    expect(store.userById('u-staff'), isNull);
+    expect(store.currentUser, isNull);
+    expect(find.text('Kabar Pasukan'), findsOneWidget);
+  });
+
+  testWidgets('Sign up from the Daftar button: full form, then OTP', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+    await _openLogin(tester);
+    await tester.tap(find.byKey(const Key('open-register')));
+    await tester.pumpAndSettle();
+
+    // Langkah pertama tidak bisa dilewati tanpa data wajib.
+    await tester.tap(find.byKey(const Key('register-next-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('Nama lengkap wajib diisi'), findsOneWidget);
+    expect(find.text('Pilih jenis kelamin'), findsOneWidget);
+    expect(find.text('Tanggal lahir wajib'), findsOneWidget);
+
+    await _fillRegistration(
+      tester,
+      name: 'Rina Hutapea',
+      email: 'rina.hutapea@gmail.com',
+      phone: '081322223333',
+    );
+    // OTP dikirim ke WhatsApp (default) sebelum akun dibuat.
+    await tester.tap(find.byKey(const Key('register-next-4')));
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan kode verifikasi'), findsOneWidget);
+    expect(
+      store.findUserByContact(OtpChannel.email, 'rina.hutapea@gmail.com'),
+      isNull,
+    );
+    await tester.enterText(
+      find.byKey(const Key('otp-input')),
+      _demoCode(tester),
+    );
+    await tester.pumpAndSettle();
+
+    final rina = store.currentUser!;
+    expect(rina.name, 'Rina Hutapea');
+    expect(rina.status, AccountStatus.pending);
+    expect(rina.gender, Gender.lakiLaki);
+    expect(rina.birthDate, isNotNull);
+    expect(rina.city, 'Medan');
+    expect(rina.educationLevel, 'S1');
+    expect(rina.major, 'Akuntansi');
+    expect(rina.graduationYear, '2024');
+    expect(rina.whatsapp, '6281322223333');
+  });
+
+  testWidgets('Sign up rejects contacts that are already registered', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    await tester.pumpWidget(const SambungApp());
+    await _openLogin(tester);
+    await tester.tap(find.byKey(const Key('open-register')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('register-name')), 'Andi Lain');
+    await tester.tap(find.byKey(const Key('register-gender-lakiLaki')));
+    await tester.enterText(
+      find.byKey(const Key('register-birth-place')),
+      'Medan',
+    );
+    await tester.tap(find.byKey(const Key('register-birth-date')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('register-city')), 'Medan');
+    await tester.tap(find.byKey(const Key('register-next-0')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('register-email')),
+      'andi@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('register-phone')),
+      '081399999999',
+    );
+    await tester.tap(find.byKey(const Key('register-next-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Email sudah terdaftar. Silakan masuk.'), findsOneWidget);
   });
 }

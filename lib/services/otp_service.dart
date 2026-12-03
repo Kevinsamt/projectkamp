@@ -10,7 +10,15 @@ extension OtpChannelLabel on OtpChannel {
   };
 }
 
-enum OtpVerifyResult { success, invalid, expired, tooManyAttempts }
+enum OtpVerifyResult {
+  success,
+  invalid,
+  expired,
+  tooManyAttempts,
+
+  /// Server OTP tidak bisa dihubungi.
+  unavailable,
+}
 
 /// Tiket OTP yang sudah dikirim ke tujuan tertentu.
 class OtpTicket {
@@ -20,6 +28,8 @@ class OtpTicket {
     required this.expiresAt,
     required this.resendAvailableAt,
     this.debugCode,
+    this.botNumber,
+    this.botKeyword,
   });
 
   final OtpChannel channel;
@@ -30,6 +40,13 @@ class OtpTicket {
   /// Hanya diisi oleh [MockOtpService] untuk mode demo. Implementasi produksi
   /// TIDAK boleh mengembalikan kode ke klien.
   final String? debugCode;
+
+  /// Diisi untuk OTP lewat bot WhatsApp: pengguna mengirim [botKeyword] ke
+  /// [botNumber], lalu bot membalas dengan kode.
+  final String? botNumber;
+  final String? botKeyword;
+
+  bool get viaWhatsAppBot => botNumber != null;
 }
 
 /// Kontrak pengiriman & verifikasi OTP via WhatsApp atau Gmail.

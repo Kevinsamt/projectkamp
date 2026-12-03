@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/account_settings_page.dart';
 import 'package:sambung_app/screens/edit_profile_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
@@ -145,7 +146,11 @@ class ProfileTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
-        ProfileDetailsCard(user: user, showUniversity: false),
+        ProfileDetailsCard(
+          user: user,
+          showUniversity: false,
+          showPrivate: true,
+        ),
         const SizedBox(height: 10),
         _ProfileMenuTile(
           icon: Icons.manage_accounts_outlined,
@@ -153,6 +158,17 @@ class ProfileTab extends StatelessWidget {
           subtitle: 'Universitas, pendidikan, keahlian, preferensi kerja',
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const EditProfilePage()),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _ProfileMenuTile(
+          icon: Icons.settings_outlined,
+          title: 'Pengaturan akun',
+          subtitle: 'Email & WhatsApp, notifikasi, privasi, hapus akun',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const AccountSettingsPage(),
+            ),
           ),
         ),
         const SizedBox(height: 10),

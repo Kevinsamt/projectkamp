@@ -1,0 +1,156 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:sambung_app/main.dart';
+import 'package:sambung_app/services/otp_service.dart';
+import 'package:sambung_app/services/whatsapp_bot_otp_service.dart';
+import 'package:sambung_app/state/portal_store.dart';
+
+/// Server OTP palsu: kode yang benar untuk semua nomor adalah 123456.
+MockClient fakeServer({List<http.Request>? log, bool down = false}) {
+  return MockClient((request) async {
+    log?.add(request);
+    if (down) throw http.ClientException('offline');
+    if (request.url.path.endsWith('/otp/config')) {
+      return http.Response(
+        jsonEncode({
+          'whatsappBotNumber': '6281200000009',
+          'keyword': 'PAMAS',
+          'ttlMinutes': 5,
+        }),
+        200,
+      );
+    }
+    if (request.url.path.endsWith('/otp/verify')) {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      return body['code'] == '123456'
+          ? http.Response(jsonEncode({'verified': true}), 200)
+          : http.Response(
+              jsonEncode({'verified': false, 'error': 'invalid'}),
+              400,
+            );
+    }
+    return http.Response('{"error":"not_found"}', 404);
+  });
+}
+
+void main() {
+  test(
+    'WhatsApp ticket carries bot instructions; verify hits server',
+    () async {
+      final log = <http.Request>[];
+      final service = WhatsAppBotOtpService(
+        baseUrl: 'https://pamas.example/api/',
+        client: fakeServer(log: log),
+      );
+      final ticket = await service.sendCode(
+        OtpChannel.whatsapp,
+        '6281234567890',
+      );
+      expect(ticket.viaWhatsAppBot, isTrue);
+      expect(ticket.botNumber, '6281200000009');
+      expect(ticket.botKeyword, 'PAMAS');
+      expect(ticket.debugCode, isNull); // kode tidak pernah dikirim ke aplikasi
+
+      expect(
+        await service.verifyCode(ticket, '000000'),
+        OtpVerifyResult.invalid,
+      );
+      expect(
+        await service.verifyCode(ticket, '123456'),
+        OtpVerifyResult.success,
+      );
+      expect(log.last.url.toString(), 'https://pamas.example/api/otp/verify');
+      expect(jsonDecode(log.last.body), {
+        'phone': '6281234567890',
+        'code': '123456',
+      });
+    },
+  );
+
+  test('Relative base URL "/api" (same-origin hosting) works', () async {
+    final log = <http.Request>[];
+    final service = WhatsAppBotOtpService(
+      baseUrl: '/api',
+      client: fakeServer(log: log),
+    );
+    final ticket = await service.sendCode(OtpChannel.whatsapp, '628123');
+    expect(log.single.url.toString(), '/api/otp/config');
+    expect(ticket.botNumber, '6281200000009');
+  });
+
+  test('Server down: sendCode throws, verify reports unavailable', () async {
+    final service = WhatsAppBotOtpService(
+      baseUrl: 'https://pamas.example/api',
+      client: fakeServer(down: true),
+    );
+    expect(
+      () => service.sendCode(OtpChannel.whatsapp, '6281234567890'),
+      throwsA(isA<http.ClientException>()),
+    );
+    final ticket = OtpTicket(
+      channel: OtpChannel.whatsapp,
+      destination: '6281234567890',
+      expiresAt: DateTime.now(),
+      resendAvailableAt: DateTime.now(),
+      botNumber: '6281200000009',
+      botKeyword: 'PAMAS',
+    );
+    expect(
+      await service.verifyCode(ticket, '123456'),
+      OtpVerifyResult.unavailable,
+    );
+  });
+
+  test('Gmail still uses the demo fallback until SMTP exists', () async {
+    final service = WhatsAppBotOtpService(
+      baseUrl: 'https://pamas.example/api',
+      client: fakeServer(),
+    );
+    final ticket = await service.sendCode(OtpChannel.email, 'a@gmail.com');
+    expect(ticket.viaWhatsAppBot, isFalse);
+    expect(ticket.debugCode, isNotNull);
+  });
+
+  testWidgets('Login with real WhatsApp bot OTP flow', (tester) async {
+    tester.view.physicalSize = const Size(420, 3200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final store = PortalStore(
+      otpService: WhatsAppBotOtpService(
+        baseUrl: 'https://pamas.example/api',
+        client: fakeServer(),
+      ),
+    );
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Masuk / Daftar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextFormField), '081234567890');
+    await tester.tap(find.text('Kirim kode via WhatsApp'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('otp-open-whatsapp')), findsOneWidget);
+    expect(find.textContaining('+6281200000009'), findsOneWidget);
+    expect(find.byKey(const Key('otp-demo-code')), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('otp-input')), '999999');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Kode salah. Periksa kembali pesan Anda.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byKey(const Key('otp-input')), '123456');
+    await tester.pumpAndSettle();
+    expect(store.currentUser?.id, 'u-andi');
+  });
+}

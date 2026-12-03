@@ -42,6 +42,18 @@ extension AccountStatusLabel on AccountStatus {
   };
 }
 
+enum Gender { lakiLaki, perempuan }
+
+extension GenderLabel on Gender {
+  String get label => switch (this) {
+    Gender.lakiLaki => 'Laki-laki',
+    Gender.perempuan => 'Perempuan',
+  };
+}
+
+/// Pilihan jenjang pendidikan terakhir.
+const educationLevels = ['SMA/SMK', 'D3', 'D4', 'S1', 'S2', 'S3'];
+
 /// Anggota PAMAS (Pasukan Alumni & Mahasiswa Sofyan Tan).
 class PortalUser {
   const PortalUser({
@@ -52,10 +64,20 @@ class PortalUser {
     required this.role,
     this.university = '',
     this.status = AccountStatus.active,
-    this.education = '',
+    this.gender,
+    this.birthPlace = '',
+    this.birthDate,
+    this.city = '',
+    this.educationLevel = '',
+    this.major = '',
+    this.graduationYear = '',
+    this.experience = '',
     this.skills = '',
     this.workPreference = '',
     this.summary = '',
+    this.notifyLikes = true,
+    this.notifyComments = true,
+    this.showInSearch = true,
   });
 
   final String id;
@@ -68,8 +90,28 @@ class PortalUser {
   final String university;
   final AccountStatus status;
 
-  /// Pendidikan & jurusan, mis. "S1 Teknik Informatika".
-  final String education;
+  // Data diri — tanggal lahir & jenis kelamin hanya terlihat oleh pemilik
+  // akun dan staff/admin, tidak di profil publik.
+  final Gender? gender;
+  final String birthPlace;
+  final DateTime? birthDate;
+
+  /// Kota/kabupaten domisili.
+  final String city;
+
+  /// Jenjang terakhir (lihat [educationLevels]) dan jurusan.
+  final String educationLevel;
+  final String major;
+
+  /// Tahun lulus, mis. "2024"; kosong bila belum lulus.
+  final String graduationYear;
+
+  /// Pengalaman kerja/organisasi singkat.
+  final String experience;
+
+  /// Gabungan jenjang & jurusan, mis. "S1 Teknik Informatika".
+  String get education =>
+      [educationLevel, major].where((s) => s.isNotEmpty).join(' ');
 
   /// Keahlian & pengalaman, dipisah koma.
   final String skills;
@@ -79,6 +121,13 @@ class PortalUser {
 
   /// Ringkasan kualifikasi singkat.
   final String summary;
+
+  // Pengaturan akun (diatur anggota sendiri).
+  final bool notifyLikes;
+  final bool notifyComments;
+
+  /// Muncul di pencarian anggota. Profil tetap bisa dibuka dari postingan.
+  final bool showInSearch;
 
   bool get isAdmin => role == UserRole.admin;
   bool get isStaff => role == UserRole.staff;
@@ -101,10 +150,20 @@ class PortalUser {
     UserRole? role,
     String? university,
     AccountStatus? status,
-    String? education,
+    Gender? gender,
+    String? birthPlace,
+    DateTime? birthDate,
+    String? city,
+    String? educationLevel,
+    String? major,
+    String? graduationYear,
+    String? experience,
     String? skills,
     String? workPreference,
     String? summary,
+    bool? notifyLikes,
+    bool? notifyComments,
+    bool? showInSearch,
   }) {
     return PortalUser(
       id: id,
@@ -114,12 +173,41 @@ class PortalUser {
       role: role ?? this.role,
       university: university ?? this.university,
       status: status ?? this.status,
-      education: education ?? this.education,
+      gender: gender ?? this.gender,
+      birthPlace: birthPlace ?? this.birthPlace,
+      birthDate: birthDate ?? this.birthDate,
+      city: city ?? this.city,
+      educationLevel: educationLevel ?? this.educationLevel,
+      major: major ?? this.major,
+      graduationYear: graduationYear ?? this.graduationYear,
+      experience: experience ?? this.experience,
       skills: skills ?? this.skills,
       workPreference: workPreference ?? this.workPreference,
       summary: summary ?? this.summary,
+      notifyLikes: notifyLikes ?? this.notifyLikes,
+      notifyComments: notifyComments ?? this.notifyComments,
+      showInSearch: showInSearch ?? this.showInSearch,
     );
   }
+}
+
+/// Format tanggal Indonesia sederhana, mis. "17 Agustus 2001".
+String formatDate(DateTime d) {
+  const months = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+  return '${d.day} ${months[d.month - 1]} ${d.year}';
 }
 
 /// Menyamakan format nomor WhatsApp (08xx / +628xx / 628xx → 628xx).
@@ -365,6 +453,64 @@ enum NotificationType {
   /// Akun diverifikasi / dibatasi, atau postingan dihapus admin.
   moderation,
 }
+
+/// Alasan yang bisa dipilih saat melaporkan postingan.
+const reportReasons = [
+  'Tidak relevan dengan PAMAS',
+  'Spam atau promosi',
+  'Informasi palsu / mencurigakan',
+  'Konten tidak pantas',
+  'Lainnya',
+];
+
+enum ReportStatus { pending, dismissed, actioned }
+
+/// Laporan anggota atas sebuah postingan. Hanya admin yang melihat &
+/// menindaklanjuti.
+class PostReport {
+  const PostReport({
+    required this.id,
+    required this.postId,
+    required this.reporterId,
+    required this.reporterName,
+    required this.reason,
+    required this.createdAgo,
+    this.note = '',
+    this.status = ReportStatus.pending,
+  });
+
+  final String id;
+  final String postId;
+  final String reporterId;
+  final String reporterName;
+  final String reason;
+  final String note;
+  final String createdAgo;
+  final ReportStatus status;
+
+  PostReport withStatus(ReportStatus status) => PostReport(
+    id: id,
+    postId: postId,
+    reporterId: reporterId,
+    reporterName: reporterName,
+    reason: reason,
+    createdAgo: createdAgo,
+    note: note,
+    status: status,
+  );
+}
+
+/// Contoh laporan yang menunggu ditinjau admin.
+const sampleReports = <PostReport>[
+  PostReport(
+    id: 'r-1',
+    postId: 'post-3',
+    reporterId: 'u-andi',
+    reporterName: 'Andi Pratama',
+    reason: 'Tidak relevan dengan PAMAS',
+    createdAgo: '30 menit lalu',
+  ),
+];
 
 /// Notifikasi untuk satu anggota (ikon lonceng di bar atas).
 class AppNotification {
@@ -662,7 +808,11 @@ const sampleUsers = <PortalUser>[
     whatsapp: '6281234567890',
     role: UserRole.anggota,
     university: 'Universitas Sumatera Utara',
-    education: 'S1 Teknik Informatika',
+    gender: Gender.lakiLaki,
+    city: 'Medan',
+    educationLevel: 'S1',
+    major: 'Teknik Informatika',
+    graduationYear: '2024',
     skills: 'Flutter, Digital marketing, Meta Ads, analisis data',
     workPreference: 'Medan / Remote · Full-time',
     summary: 'Developer junior yang tertarik pada produk digital.',
@@ -674,7 +824,10 @@ const sampleUsers = <PortalUser>[
     whatsapp: '6281298765432',
     role: UserRole.anggota,
     university: 'Universitas Negeri Medan',
-    education: 'S1 Manajemen',
+    gender: Gender.perempuan,
+    city: 'Medan',
+    educationLevel: 'S1',
+    major: 'Manajemen',
     skills: 'Microsoft Excel, administrasi, arsip digital',
     workPreference: 'Medan · Management Trainee',
   ),
@@ -686,7 +839,11 @@ const sampleUsers = <PortalUser>[
     role: UserRole.anggota,
     status: AccountStatus.pending,
     university: 'Universitas HKBP Nommensen',
-    education: 'D3 Akuntansi',
+    gender: Gender.lakiLaki,
+    city: 'Deli Serdang',
+    educationLevel: 'D3',
+    major: 'Akuntansi',
+    graduationYear: '2025',
     skills: 'Pembukuan, Microsoft Excel',
     workPreference: 'Deli Serdang, Sumatera Utara',
     summary: 'Baru lulus, mencari posisi staff keuangan.',

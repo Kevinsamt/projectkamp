@@ -1,0 +1,199 @@
+// Jalankan: node --test server/
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { test } from 'node:test';
+import { createApp } from './index.mjs';
+import { OtpStore, botReply, normalizePhone } from './otp_core.mjs';
+
+const SECRET = 'x'.repeat(40);
+const CONFIG = {
+  port: 0,
+  host: '127.0.0.1',
+  allowedOrigins: ['https://pamas.example'],
+  botNumber: '6281200000009',
+  webhookSecret: SECRET,
+  keyword: 'PAMAS',
+  ttlMinutes: 5,
+  trustProxy: false,
+};
+
+function fakeClock(start = 1_000_000) {
+  let t = start;
+  return { now: () => t, advance: (ms) => (t += ms) };
+}
+
+test('normalizePhone menyamakan format', () => {
+  assert.equal(normalizePhone('0812-3456-7890'), '6281234567890');
+  assert.equal(normalizePhone('+62 812 3456 7890'), '6281234567890');
+  assert.equal(normalizePhone('123'), null);
+});
+
+test('kode sekali pakai, salah dihitung, kedaluwarsa', () => {
+  const clock = fakeClock();
+  const store = new OtpStore({ secret: SECRET, now: clock.now, random: () => 4242 });
+  const issued = store.issue('081234567890');
+  assert.equal(issued.ok, true);
+  assert.equal(issued.code, '004242');
+
+  assert.equal(store.verify('081234567890', '000000'), 'invalid');
+  assert.equal(store.verify('6281234567890', '004242'), 'success');
+  assert.equal(store.verify('6281234567890', '004242'), 'expired'); // sudah dipakai
+
+  clock.advance(31_000);
+  store.issue('081234567890');
+  clock.advance(5 * 60 * 1000 + 1);
+  assert.equal(store.verify('081234567890', '004242'), 'expired');
+});
+
+test('maksimal 5 percobaan salah', () => {
+  const store = new OtpStore({ secret: SECRET, random: () => 111111 });
+  store.issue('081234567890');
+  for (let i = 0; i < 5; i++) assert.equal(store.verify('081234567890', '999999'), 'invalid');
+  assert.equal(store.verify('081234567890', '111111'), 'too_many_attempts');
+});
+
+test('cooldown & batas permintaan kode', () => {
+  const clock = fakeClock();
+  const store = new OtpStore({ secret: SECRET, now: clock.now });
+  assert.equal(store.issue('081234567890').ok, true);
+  assert.equal(store.issue('081234567890').reason, 'cooldown');
+  for (let i = 0; i < 4; i++) {
+    clock.advance(31_000);
+    assert.equal(store.issue('081234567890').ok, true);
+  }
+  clock.advance(31_000);
+  assert.equal(store.issue('081234567890').reason, 'rate_limited');
+});
+
+test('balasan bot hanya untuk kata kunci', () => {
+  const store = new OtpStore({ secret: SECRET, random: () => 123456 });
+  const opts = { keyword: 'PAMAS', ttlMinutes: 5 };
+  assert.match(botReply(store, { from: '081234567890', text: 'halo' }, opts), /Kirim \*PAMAS\*/);
+  assert.match(botReply(store, { from: '081234567890', text: '.pamas' }, opts), /123456/);
+});
+
+async function withServer(fn) {
+  const store = new OtpStore({ secret: SECRET, random: () => 654321 });
+  const server = createApp(CONFIG, { store });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    await fn(base);
+  } finally {
+    server.close();
+  }
+}
+
+test('HTTP: alur bot → verifikasi aplikasi', async () => {
+  await withServer(async (base) => {
+    const json = { 'content-type': 'application/json' };
+
+    // Tanpa secret → ditolak.
+    let res = await fetch(`${base}/api/whatsapp/incoming`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ from: '6281234567890', text: 'PAMAS' }),
+    });
+    assert.equal(res.status, 401);
+
+    res = await fetch(`${base}/api/whatsapp/incoming`, {
+      method: 'POST',
+      headers: { ...json, 'x-bot-webhook-secret': SECRET },
+      body: JSON.stringify({ from: '6281234567890', text: 'PAMAS' }),
+    });
+    assert.equal(res.status, 200);
+    const { reply } = await res.json();
+    assert.match(reply, /654321/);
+
+    res = await fetch(`${base}/api/otp/verify`, {
+      method: 'POST',
+      headers: { ...json, origin: 'https://pamas.example' },
+      body: JSON.stringify({ phone: '081234567890', code: '000000' }),
+    });
+    assert.equal(res.status, 400);
+    assert.equal(res.headers.get('access-control-allow-origin'), 'https://pamas.example');
+    assert.equal((await res.json()).error, 'invalid');
+
+    res = await fetch(`${base}/api/otp/verify`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ phone: '081234567890', code: '654321' }),
+    });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { verified: true });
+
+    res = await fetch(`${base}/api/otp/config`, { headers: { origin: 'https://evil.example' } });
+    assert.equal(res.headers.get('access-control-allow-origin'), null);
+    assert.deepEqual(await res.json(), {
+      whatsappBotNumber: '6281200000009',
+      keyword: 'PAMAS',
+      ttlMinutes: 5,
+    });
+  });
+});
+
+test('loadDotEnv membaca .env tanpa menimpa env yang ada', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { loadDotEnv } = await import('./index.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'pamas-env-'));
+  const file = join(dir, '.env');
+  writeFileSync(file, '# komentar\nA=1\nB="dua kata"\nC=dari-file\n');
+  const env = { C: 'sudah-ada' };
+  assert.equal(loadDotEnv(file, env), true);
+  assert.deepEqual(env, { A: '1', B: 'dua kata', C: 'sudah-ada' });
+  assert.equal(loadDotEnv(join(dir, 'tidak-ada'), env), false);
+});
+
+test('mode hosting: web/ + /api di satu port, SPA fallback, tanpa traversal', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const web = mkdtempSync(join(tmpdir(), 'pamas-web-'));
+  writeFileSync(join(web, 'index.html'), '<title>PAMAS</title>');
+  writeFileSync(join(web, 'main.dart.js'), 'console.log(1)');
+  mkdirSync(join(web, 'assets'));
+  writeFileSync(join(web, 'assets', 'a.json'), '{}');
+
+  const server = createApp({ ...CONFIG, webRoot: web });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    let res = await fetch(`${base}/`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /text\/html/);
+    assert.match(await res.text(), /PAMAS/);
+
+    res = await fetch(`${base}/main.dart.js`);
+    assert.match(res.headers.get('content-type'), /javascript/);
+
+    res = await fetch(`${base}/assets/a.json`);
+    assert.match(res.headers.get('cache-control'), /max-age/);
+
+    // Rute aplikasi (tanpa ekstensi) → index.html.
+    res = await fetch(`${base}/profil/saya`);
+    assert.match(await res.text(), /PAMAS/);
+
+    // File tidak ada / traversal / API tak dikenal.
+    assert.equal((await fetch(`${base}/tidak-ada.js`)).status, 404);
+    assert.notEqual((await fetch(`${base}/..%2f..%2fetc%2fpasswd`)).status, 200);
+    assert.equal((await fetch(`${base}/api/tidak-ada`)).status, 404);
+    assert.equal((await fetch(`${base}/api/health`)).status, 200);
+  } finally {
+    server.close();
+  }
+});
+
+test('SERVER_PORT dari panel dipakai & host 0.0.0.0', async () => {
+  const { loadConfig } = await import('./index.mjs');
+  const { config } = loadConfig({
+    SERVER_PORT: '25565',
+    WHATSAPP_BOT_NUMBER: '6281200000009',
+    WHATSAPP_BOT_WEBHOOK_SECRET: 'y'.repeat(32),
+  });
+  assert.equal(config.port, 25565);
+  assert.equal(config.host, '0.0.0.0');
+});

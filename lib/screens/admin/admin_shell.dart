@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/account_settings_page.dart';
 import 'package:sambung_app/screens/admin/admin_jobs_tab.dart';
 import 'package:sambung_app/screens/admin/admin_posts_tab.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
@@ -35,6 +36,8 @@ class _AdminShellState extends State<AdminShell> {
     final pendingMembers = store.users
         .where((u) => u.status == AccountStatus.pending)
         .length;
+    // Kosong untuk staff: laporan hanya untuk admin.
+    final reportedPosts = store.pendingReportsByPost.length;
 
     // Lowongan hanya dikelola admin, jadi tab-nya tidak tampil untuk staff.
     final pages = [
@@ -72,7 +75,7 @@ class _AdminShellState extends State<AdminShell> {
           Icons.forum_outlined,
           Icons.forum_rounded,
           'Postingan',
-          0,
+          reportedPosts,
         ),
         _Page.members => (
           Icons.group_outlined,
@@ -102,7 +105,7 @@ class _AdminShellState extends State<AdminShell> {
           children: [
             PortalTopBar(
               initials: store.currentUser?.initials ?? '?',
-              onAvatarTap: () => _confirmLogout(context),
+              onAvatarTap: () => _openAccountMenu(context),
             ),
             Expanded(
               child: IndexedStack(
@@ -121,6 +124,53 @@ class _AdminShellState extends State<AdminShell> {
         destinations: [for (final p in pages) destination(p)],
       ),
     );
+  }
+
+  /// Menu akun dari avatar: identitas, Pengaturan akun, Keluar.
+  Future<void> _openAccountMenu(BuildContext context) async {
+    final user = PortalScope.read(context).currentUser;
+    if (user == null) return;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(user.name, style: headingStyle(16)),
+              subtitle: Text('${user.role.label} · ${user.email}'),
+            ),
+            const Divider(height: 1, color: AppColors.divider),
+            ListTile(
+              key: const Key('panel-account-settings'),
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Pengaturan akun'),
+              onTap: () => Navigator.pop(context, 'settings'),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.logout_rounded,
+                color: AppColors.danger,
+              ),
+              title: const Text(
+                'Keluar',
+                style: TextStyle(color: AppColors.danger),
+              ),
+              onTap: () => Navigator.pop(context, 'logout'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    if (choice == 'settings') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AccountSettingsPage()),
+      );
+    } else if (choice == 'logout') {
+      await _confirmLogout(context);
+    }
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
@@ -195,13 +245,22 @@ class _Dashboard extends StatelessWidget {
               color: AppColors.amber,
               onTap: () => onNavigate(_Page.members),
             ),
-            _StatCard(
-              label: 'Postingan',
-              value: store.posts.length,
-              icon: Icons.forum_rounded,
-              color: AppColors.blue,
-              onTap: () => onNavigate(_Page.posts),
-            ),
+            if (user.isAdmin)
+              _StatCard(
+                label: 'Postingan dilaporkan',
+                value: store.pendingReportsByPost.length,
+                icon: Icons.flag_rounded,
+                color: AppColors.brand,
+                onTap: () => onNavigate(_Page.posts),
+              )
+            else
+              _StatCard(
+                label: 'Postingan',
+                value: store.posts.length,
+                icon: Icons.forum_rounded,
+                color: AppColors.blue,
+                onTap: () => onNavigate(_Page.posts),
+              ),
             _StatCard(
               label: 'Lowongan resmi',
               value: store.jobs.length,
@@ -223,7 +282,9 @@ class _Dashboard extends StatelessWidget {
         _QuickAction(
           icon: Icons.forum_rounded,
           title: 'Kelola postingan',
-          subtitle: 'Hapus postingan yang tidak relevan',
+          subtitle: user.isAdmin
+              ? 'Tinjau laporan & hapus postingan yang tidak relevan'
+              : 'Hapus postingan yang tidak relevan',
           onTap: () => onNavigate(_Page.posts),
         ),
         if (user.isAdmin) ...[

@@ -248,6 +248,41 @@ class MemberReviewPage extends StatelessWidget {
     showPortalSnackBar(context, 'Status ${user.name}: ${status.label}.');
   }
 
+  Future<void> _setRole(
+    BuildContext context,
+    PortalStore store,
+    PortalUser user,
+    UserRole role,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          role == UserRole.staff ? 'Jadikan staff?' : 'Cabut peran staff?',
+        ),
+        content: Text(
+          role == UserRole.staff
+              ? '${user.name} akan bisa memantau akun, memverifikasi '
+                    'pendaftar, dan menghapus postingan.'
+              : '${user.name} kembali menjadi anggota biasa.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Ya'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    store.setRole(user.id, role);
+    showPortalSnackBar(context, '${user.name} sekarang ${role.label}.');
+  }
+
   Future<void> _edit(
     BuildContext context,
     PortalStore store,
@@ -299,6 +334,22 @@ class MemberReviewPage extends StatelessWidget {
           label: const Text('Verifikasi akun'),
         ),
       if (me.isAdmin && user.id != me.id) ...[
+        // Peran staff hanya diberikan / dicabut oleh admin.
+        if (user.role == UserRole.anggota &&
+            user.status == AccountStatus.active)
+          OutlinedButton.icon(
+            key: const Key('member-make-staff'),
+            onPressed: () => _setRole(context, store, user, UserRole.staff),
+            icon: const Icon(Icons.badge_outlined, size: 18),
+            label: const Text('Jadikan staff'),
+          ),
+        if (user.isStaff)
+          OutlinedButton.icon(
+            key: const Key('member-revoke-staff'),
+            onPressed: () => _setRole(context, store, user, UserRole.anggota),
+            icon: const Icon(Icons.person_remove_outlined, size: 18),
+            label: const Text('Cabut staff'),
+          ),
         if (user.status == AccountStatus.active)
           OutlinedButton.icon(
             onPressed: () => _setStatus(
@@ -412,7 +463,7 @@ class MemberReviewPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          ProfileDetailsCard(user: user),
+          ProfileDetailsCard(user: user, showPrivate: true),
           if (actions.isNotEmpty) ...[
             const SizedBox(height: 16),
             Wrap(spacing: 8, runSpacing: 8, children: actions),

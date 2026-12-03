@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/media_service.dart';
 import 'package:sambung_app/services/otp_service.dart';
+import 'package:sambung_app/services/whatsapp_bot_otp_service.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 
 /// State aplikasi (in-memory) untuk prototipe: anggota, lowongan, sesi login.
@@ -10,7 +11,13 @@ import 'package:sambung_app/theme/app_colors.dart';
 /// widget cukup membaca/menulis lewat [PortalScope].
 class PortalStore extends ChangeNotifier {
   PortalStore({OtpService? otpService})
-    : otpService = otpService ?? MockOtpService();
+    : otpService = otpService ?? _defaultOtpService();
+
+  /// Server OTP sungguhan bila aplikasi di-build dengan
+  /// `--dart-define=PAMAS_API_BASE_URL=...`; selain itu mode demo.
+  static OtpService _defaultOtpService() => pamasApiBaseUrl.isEmpty
+      ? MockOtpService()
+      : WhatsAppBotOtpService(baseUrl: pamasApiBaseUrl);
 
   final OtpService otpService;
 
@@ -228,6 +235,76 @@ class PortalStore extends ChangeNotifier {
     }
   }
 
+  // ---------------------------------------------------- Laporan postingan
+
+  final List<PostReport> _reports = [...sampleReports];
+
+  bool hasReportedPost(String postId) {
+    final userId = _currentUser?.id;
+    return _reports.any((r) => r.postId == postId && r.reporterId == userId);
+  }
+
+  /// Anggota boleh melaporkan postingan orang lain, sekali per postingan.
+  bool canReportPost(FeedPost post) {
+    final user = _currentUser;
+    return user != null &&
+        !user.canModerate &&
+        user.id != post.authorId &&
+        !hasReportedPost(post.id);
+  }
+
+  bool reportPost(String postId, String reason, {String note = ''}) {
+    final user = _currentUser;
+    final post = findPost(postId);
+    if (user == null || post == null || !canReportPost(post)) return false;
+    _reports.insert(
+      0,
+      PostReport(
+        id: _nextId('r'),
+        postId: postId,
+        reporterId: user.id,
+        reporterName: user.name,
+        reason: reason,
+        note: note.trim(),
+        createdAgo: 'Baru saja',
+      ),
+    );
+    notifyListeners();
+    return true;
+  }
+
+  /// Laporan yang masih menunggu, dikelompokkan per postingan (khusus admin;
+  /// staff & anggota mendapat daftar kosong).
+  Map<String, List<PostReport>> get pendingReportsByPost {
+    if (!(_currentUser?.isAdmin ?? false)) return const {};
+    final result = <String, List<PostReport>>{};
+    for (final r in _reports) {
+      if (r.status != ReportStatus.pending || findPost(r.postId) == null) {
+        continue;
+      }
+      result.putIfAbsent(r.postId, () => []).add(r);
+    }
+    return result;
+  }
+
+  /// Admin menilai laporan tidak beralasan; postingan tetap tayang.
+  void dismissReports(String postId) {
+    if (!(_currentUser?.isAdmin ?? false)) return;
+    _resolveReports(postId, ReportStatus.dismissed);
+  }
+
+  void _resolveReports(String postId, ReportStatus status) {
+    var changed = false;
+    for (var i = 0; i < _reports.length; i++) {
+      final r = _reports[i];
+      if (r.postId == postId && r.status == ReportStatus.pending) {
+        _reports[i] = r.withStatus(status);
+        changed = true;
+      }
+    }
+    if (changed) notifyListeners();
+  }
+
   // --------------------------------------------------------- Notifikasi
 
   final List<AppNotification> _notifications = [...sampleNotifications];
@@ -266,6 +343,13 @@ class PortalStore extends ChangeNotifier {
     String? jobId,
   }) {
     if (recipientId == _currentUser?.id) return;
+    // Hormati pengaturan notifikasi penerima (notifikasi akun selalu dikirim).
+    final recipient = userById(recipientId);
+    if (recipient != null &&
+        ((type == NotificationType.like && !recipient.notifyLikes) ||
+            (type == NotificationType.comment && !recipient.notifyComments))) {
+      return;
+    }
     _notifications.insert(
       0,
       AppNotification(
@@ -293,6 +377,7 @@ class PortalStore extends ChangeNotifier {
     final post = findPost(postId);
     if (post == null || !canDeletePost(post)) return;
     _posts.removeWhere((p) => p.id == postId);
+    _resolveReports(postId, ReportStatus.actioned);
     notifyListeners();
     if (post.authorId != _currentUser?.id) {
       _notify(
@@ -340,7 +425,7 @@ class PortalStore extends ChangeNotifier {
   /// email & nomor WA tidak bisa ditebak.
   List<PortalUser> searchMembers(String query) {
     final q = query.trim().toLowerCase();
-    final visible = _users.where(isPublicMember);
+    final visible = _users.where((u) => isPublicMember(u) && u.showInSearch);
     if (q.isEmpty) return visible.toList();
     return visible
         .where(
@@ -374,7 +459,33 @@ class PortalStore extends ChangeNotifier {
     return null;
   }
 
+  /// Admin mengubah data anggota, termasuk memberi/mencabut peran staff.
+  /// Admin tidak bisa mengubah peran akunnya sendiri.
   void updateUser(PortalUser updated) {
+    final me = _currentUser;
+    final current = userById(updated.id);
+    if (me == null || !me.isAdmin || current == null) return;
+    if (current.id == me.id && updated.role != current.role) return;
+    _replaceUser(updated);
+  }
+
+  /// Admin menjadikan anggota sebagai staff, atau mencabutnya.
+  void setRole(String userId, UserRole role) {
+    final target = userById(userId);
+    if (target == null) return;
+    updateUser(target.copyWith(role: role));
+    if (userById(userId)?.role == role && target.role != role) {
+      _notify(
+        userId,
+        NotificationType.moderation,
+        role == UserRole.anggota
+            ? 'Peranmu dikembalikan menjadi anggota.'
+            : 'Admin menetapkanmu sebagai ${role.label} PAMAS.',
+      );
+    }
+  }
+
+  void _replaceUser(PortalUser updated) {
     final index = _users.indexWhere((u) => u.id == updated.id);
     if (index < 0) return;
     _users[index] = updated;
@@ -382,34 +493,33 @@ class PortalStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Pendaftaran mandiri (setelah OTP). Akun berstatus menunggu verifikasi
-  /// staff. Mengembalikan `null` bila email/nomor sudah terdaftar.
-  PortalUser? registerMember({
-    required String name,
-    required String email,
-    required String whatsapp,
-    String university = '',
-    String education = '',
-    String skills = '',
-    String workPreference = '',
-  }) {
-    final taken = _users.any(
-      (u) =>
-          u.email.toLowerCase() == email.trim().toLowerCase() ||
-          normalizePhone(u.whatsapp) == normalizePhone(whatsapp),
-    );
+  /// Pendaftaran mandiri setelah kontak lolos OTP. Akun dibuat sebagai
+  /// anggota yang menunggu verifikasi staff. Mengembalikan `null` bila email
+  /// atau nomor WA sudah terdaftar.
+  PortalUser? registerMember(PortalUser draft) {
+    final taken =
+        findUserByContact(OtpChannel.email, draft.email) != null ||
+        findUserByContact(OtpChannel.whatsapp, draft.whatsapp) != null;
     if (taken) return null;
     final user = PortalUser(
       id: _nextId('u'),
-      name: name.trim(),
-      email: email.trim(),
-      whatsapp: normalizePhone(whatsapp),
+      name: draft.name.trim(),
+      email: draft.email.trim(),
+      whatsapp: normalizePhone(draft.whatsapp),
       role: UserRole.anggota,
       status: AccountStatus.pending,
-      university: university.trim(),
-      education: education.trim(),
-      skills: skills.trim(),
-      workPreference: workPreference.trim(),
+      gender: draft.gender,
+      birthPlace: draft.birthPlace.trim(),
+      birthDate: draft.birthDate,
+      city: draft.city.trim(),
+      university: draft.university.trim(),
+      educationLevel: draft.educationLevel,
+      major: draft.major.trim(),
+      graduationYear: draft.graduationYear.trim(),
+      experience: draft.experience.trim(),
+      skills: draft.skills.trim(),
+      workPreference: draft.workPreference.trim(),
+      summary: draft.summary.trim(),
     );
     _users.add(user);
     notifyListeners();
@@ -421,7 +531,71 @@ class PortalStore extends ChangeNotifier {
     final me = _currentUser;
     if (me == null || me.id != updated.id) return;
     // Peran & status tidak bisa diubah sendiri.
-    updateUser(updated.copyWith(role: me.role, status: me.status));
+    _replaceUser(updated.copyWith(role: me.role, status: me.status));
+  }
+
+  // -------------------------------------------------- Pengaturan akun
+
+  /// Notifikasi & privasi milik pengguna yang login.
+  void updateMySettings({
+    bool? notifyLikes,
+    bool? notifyComments,
+    bool? showInSearch,
+  }) {
+    final me = _currentUser;
+    if (me == null) return;
+    _replaceUser(
+      me.copyWith(
+        notifyLikes: notifyLikes,
+        notifyComments: notifyComments,
+        showInSearch: showInSearch,
+      ),
+    );
+  }
+
+  /// Apakah email / nomor WA sudah dipakai akun lain.
+  bool isContactTaken(OtpChannel channel, String value, {String? exceptId}) {
+    final other = findUserByContact(channel, value);
+    return other != null && other.id != exceptId;
+  }
+
+  /// Ganti email/WA login setelah kontak baru lolos OTP. Mengembalikan pesan
+  /// error, atau `null` bila berhasil.
+  String? changeMyContact(OtpChannel channel, String value) {
+    final me = _currentUser;
+    if (me == null) return 'Belum masuk.';
+    if (isContactTaken(channel, value, exceptId: me.id)) {
+      return channel == OtpChannel.email
+          ? 'Email sudah dipakai akun lain.'
+          : 'Nomor sudah dipakai akun lain.';
+    }
+    _replaceUser(
+      channel == OtpChannel.email
+          ? me.copyWith(email: value.trim())
+          : me.copyWith(whatsapp: normalizePhone(value)),
+    );
+    return null;
+  }
+
+  /// Hapus akun sendiri beserta postingan, komentar, suka, laporan, dan
+  /// notifikasinya. Admin tidak bisa menghapus akunnya sendiri dari sini.
+  void deleteMyAccount() {
+    final me = _currentUser;
+    if (me == null || me.isAdmin) return;
+    _users.removeWhere((u) => u.id == me.id);
+    _posts.removeWhere((p) => p.authorId == me.id);
+    for (var i = 0; i < _posts.length; i++) {
+      final p = _posts[i];
+      _posts[i] = p.copyWith(
+        likedBy: {...p.likedBy}..remove(me.id),
+        comments: p.comments.where((c) => c.authorId != me.id).toList(),
+      );
+    }
+    _reports.removeWhere(
+      (r) => r.reporterId == me.id || findPost(r.postId) == null,
+    );
+    _notifications.removeWhere((n) => n.userId == me.id);
+    signOut();
   }
 
   /// Staff boleh memverifikasi pendaftar; mengubah ke dibatasi/diblokir
@@ -440,7 +614,7 @@ class PortalStore extends ChangeNotifier {
   void setAccountStatus(String userId, AccountStatus status) {
     final target = userById(userId);
     if (target == null || !canSetStatus(target, status)) return;
-    updateUser(target.copyWith(status: status));
+    _replaceUser(target.copyWith(status: status));
     final message = switch (status) {
       AccountStatus.active when target.status == AccountStatus.pending =>
         'Akunmu sudah diverifikasi. Selamat bergabung di PAMAS!',

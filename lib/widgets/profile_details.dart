@@ -3,12 +3,15 @@ import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
-/// Kartu profil lengkap anggota: universitas, pendidikan, keahlian,
-/// preferensi kerja, dan ringkasan. Baris kosong tidak ditampilkan.
+/// Kartu profil lengkap anggota. Baris kosong tidak ditampilkan.
+///
+/// Data pribadi (jenis kelamin, tempat & tanggal lahir) hanya tampil bila
+/// [showPrivate] — untuk pemilik akun sendiri dan staff/admin.
 class ProfileDetailsCard extends StatelessWidget {
   const ProfileDetailsCard({
     required this.user,
     this.showUniversity = true,
+    this.showPrivate = false,
     super.key,
   });
 
@@ -16,6 +19,7 @@ class ProfileDetailsCard extends StatelessWidget {
 
   /// `false` bila universitas sudah tampil di header halaman.
   final bool showUniversity;
+  final bool showPrivate;
 
   @override
   Widget build(BuildContext context) {
@@ -24,11 +28,28 @@ class ProfileDetailsCard extends StatelessWidget {
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
         .toList();
+    final birth = [
+      user.birthPlace,
+      if (user.birthDate != null) formatDate(user.birthDate!),
+    ].where((s) => s.isNotEmpty).join(', ');
     final rows = [
+      if (showPrivate && user.gender != null)
+        (Icons.person_outline_rounded, 'Jenis kelamin', user.gender!.label),
+      if (showPrivate && birth.isNotEmpty)
+        (Icons.cake_outlined, 'Tempat, tanggal lahir', birth),
+      if (user.city.isNotEmpty) (Icons.home_outlined, 'Domisili', user.city),
       if (showUniversity && user.university.isNotEmpty)
         (Icons.account_balance_outlined, 'Universitas', user.university),
       if (user.education.isNotEmpty)
-        (Icons.school_outlined, 'Pendidikan & jurusan', user.education),
+        (
+          Icons.school_outlined,
+          'Pendidikan & jurusan',
+          user.graduationYear.isEmpty
+              ? user.education
+              : '${user.education} · lulus ${user.graduationYear}',
+        ),
+      if (user.experience.isNotEmpty)
+        (Icons.work_history_outlined, 'Pengalaman', user.experience),
       if (user.workPreference.isNotEmpty)
         (
           Icons.place_outlined,

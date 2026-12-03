@@ -5,6 +5,28 @@ import 'package:flutter/services.dart';
 import 'package:sambung_app/services/otp_service.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// Minta tiket OTP; bila server OTP tidak bisa dihubungi, tampilkan pesan
+/// dan kembalikan `null`.
+Future<OtpTicket?> requestOtpTicket(
+  BuildContext context,
+  OtpService service,
+  OtpChannel channel,
+  String destination,
+) async {
+  try {
+    return await service.sendCode(channel, destination);
+  } on Object {
+    if (context.mounted) {
+      showPortalSnackBar(
+        context,
+        'Server OTP tidak bisa dihubungi. Coba lagi beberapa saat lagi.',
+      );
+    }
+    return null;
+  }
+}
 
 /// Layar input 6 digit kode OTP yang dikirim lewat WhatsApp atau Gmail.
 /// Mengembalikan `true` lewat [Navigator.pop] bila verifikasi berhasil.
@@ -92,6 +114,25 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
         setState(
           () => _error = 'Terlalu banyak percobaan. Silakan kirim ulang kode.',
         );
+      case OtpVerifyResult.unavailable:
+        setState(
+          () => _error = 'Server OTP tidak bisa dihubungi. Periksa koneksi.',
+        );
+    }
+  }
+
+  /// Buka WhatsApp dengan pesan kata kunci sudah terisi untuk nomor bot.
+  Future<void> _openWhatsApp() async {
+    final uri = Uri.https('wa.me', '/${_ticket.botNumber}', {
+      'text': _ticket.botKeyword ?? 'PAMAS',
+    });
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      showPortalSnackBar(
+        context,
+        'Tidak bisa membuka WhatsApp. Kirim "${_ticket.botKeyword}" ke '
+        '+${_ticket.botNumber} secara manual.',
+      );
     }
   }
 
@@ -147,12 +188,32 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
           const SizedBox(height: 18),
           Text('Masukkan kode verifikasi', style: headingStyle(24)),
           const SizedBox(height: 8),
-          Text(
-            'Kode ${OtpService.codeLength} digit telah dikirim lewat '
-            '${_ticket.channel.label} ke $_maskedDestination. '
-            'Kode berlaku ${OtpService.validity.inMinutes} menit.',
-            style: bodyMutedStyle(size: 14),
-          ),
+          if (_ticket.viaWhatsAppBot) ...[
+            Text(
+              'Kirim pesan "${_ticket.botKeyword}" ke WhatsApp PAMAS '
+              '(+${_ticket.botNumber}) dari nomor $_maskedDestination. '
+              'Bot akan membalas kode ${OtpService.codeLength} digit yang '
+              'berlaku ${_ticket.expiresAt.difference(_ticket.resendAvailableAt).inMinutes} menit.',
+              style: bodyMutedStyle(size: 14),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                key: const Key('otp-open-whatsapp'),
+                onPressed: _openWhatsApp,
+                icon: const Icon(Icons.chat_rounded, color: AppColors.emerald),
+                label: Text('Buka WhatsApp & kirim ${_ticket.botKeyword}'),
+              ),
+            ),
+          ] else
+            Text(
+              'Kode ${OtpService.codeLength} digit telah dikirim lewat '
+              '${_ticket.channel.label} ke $_maskedDestination. '
+              'Kode berlaku ${OtpService.validity.inMinutes} menit.',
+              style: bodyMutedStyle(size: 14),
+            ),
           const SizedBox(height: 22),
           TextField(
             key: const Key('otp-input'),
@@ -246,16 +307,18 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
             ),
           ),
           const SizedBox(height: 12),
-          Center(
-            child: TextButton(
-              onPressed: resendSeconds > 0 ? null : _resend,
-              child: Text(
-                resendSeconds > 0
-                    ? 'Kirim ulang kode dalam ${resendSeconds}s'
-                    : 'Kirim ulang kode',
+          // Lewat bot, kode baru diminta dengan mengirim ulang kata kunci.
+          if (!_ticket.viaWhatsAppBot)
+            Center(
+              child: TextButton(
+                onPressed: resendSeconds > 0 ? null : _resend,
+                child: Text(
+                  resendSeconds > 0
+                      ? 'Kirim ulang kode dalam ${resendSeconds}s'
+                      : 'Kirim ulang kode',
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

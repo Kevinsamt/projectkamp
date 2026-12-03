@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
-/// Anggota mengubah profilnya sendiri. Email/WA (dipakai untuk OTP), peran,
-/// dan status akun hanya bisa diubah admin.
+/// Anggota mengubah data profilnya sendiri (data diri, pendidikan, karier).
+/// Email/WA login diubah di Pengaturan akun; peran & status oleh admin.
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
 
@@ -16,18 +17,31 @@ class _EditProfilePageState extends State<EditProfilePage> {
   final _formKey = GlobalKey<FormState>();
   late final _user = PortalScope.read(context).currentUser!;
   late final _name = TextEditingController(text: _user.name);
+  late final _birthPlace = TextEditingController(text: _user.birthPlace);
+  late final _city = TextEditingController(text: _user.city);
   late final _university = TextEditingController(text: _user.university);
-  late final _education = TextEditingController(text: _user.education);
+  late final _major = TextEditingController(text: _user.major);
+  late final _gradYear = TextEditingController(text: _user.graduationYear);
+  late final _experience = TextEditingController(text: _user.experience);
   late final _skills = TextEditingController(text: _user.skills);
   late final _preference = TextEditingController(text: _user.workPreference);
   late final _summary = TextEditingController(text: _user.summary);
+  late Gender? _gender = _user.gender;
+  late DateTime? _birthDate = _user.birthDate;
+  late String? _level = educationLevels.contains(_user.educationLevel)
+      ? _user.educationLevel
+      : null;
 
   @override
   void dispose() {
     for (final c in [
       _name,
+      _birthPlace,
+      _city,
       _university,
-      _education,
+      _major,
+      _gradYear,
+      _experience,
       _skills,
       _preference,
       _summary,
@@ -37,13 +51,32 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.dispose();
   }
 
+  Future<void> _pickBirthDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _birthDate ?? DateTime(now.year - 22),
+      firstDate: DateTime(now.year - 70),
+      lastDate: DateTime(now.year - 15, now.month, now.day),
+      helpText: 'Tanggal lahir',
+    );
+    if (picked != null) setState(() => _birthDate = picked);
+  }
+
   void _save() {
     if (!_formKey.currentState!.validate()) return;
     PortalScope.read(context).updateMyProfile(
       _user.copyWith(
         name: _name.text.trim(),
+        gender: _gender,
+        birthPlace: _birthPlace.text.trim(),
+        birthDate: _birthDate,
+        city: _city.text.trim(),
         university: _university.text.trim(),
-        education: _education.text.trim(),
+        educationLevel: _level ?? '',
+        major: _major.text.trim(),
+        graduationYear: _gradYear.text.trim(),
+        experience: _experience.text.trim(),
         skills: _skills.text.trim(),
         workPreference: _preference.text.trim(),
         summary: _summary.text.trim(),
@@ -53,6 +86,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
     showPortalSnackBar(context, 'Profil disimpan.');
   }
 
+  InputDecoration _decoration(String label, {String? hint}) => InputDecoration(
+    labelText: label,
+    hintText: hint,
+    filled: true,
+    fillColor: AppColors.surface,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+  );
+
   Widget _field(
     TextEditingController c,
     String label, {
@@ -60,6 +101,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
     String? hint,
     int maxLines = 1,
     bool required = false,
+    TextInputType? keyboard,
+    String? Function(String?)? validator,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -67,20 +110,30 @@ class _EditProfilePageState extends State<EditProfilePage> {
         key: key,
         controller: c,
         maxLines: maxLines,
+        keyboardType: keyboard,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          filled: true,
-          fillColor: AppColors.surface,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-        validator: required
-            ? (v) => (v ?? '').trim().isEmpty ? '$label wajib diisi' : null
-            : null,
+        decoration: _decoration(label, hint: hint),
+        validator:
+            validator ??
+            (required
+                ? (v) => (v ?? '').trim().isEmpty ? '$label wajib diisi' : null
+                : null),
       ),
     );
   }
+
+  Widget _section(String title) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 8, 2, 10),
+    child: Text(
+      title.toUpperCase(),
+      style: const TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.8,
+        color: AppColors.textSecondary,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -101,34 +154,93 @@ class _EditProfilePageState extends State<EditProfilePage> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
+            _section('Data diri'),
             _field(_name, 'Nama lengkap', required: true),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final g in Gender.values)
+                  ChoiceChip(
+                    label: Text(g.label),
+                    selected: _gender == g,
+                    showCheckmark: false,
+                    labelStyle: TextStyle(
+                      color: _gender == g
+                          ? Colors.white
+                          : AppColors.textPrimary,
+                    ),
+                    onSelected: (_) => setState(() => _gender = g),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _field(_birthPlace, 'Tempat lahir'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: InkWell(
+                onTap: _pickBirthDate,
+                child: InputDecorator(
+                  decoration: _decoration('Tanggal lahir'),
+                  child: Text(
+                    _birthDate == null
+                        ? 'Pilih tanggal'
+                        : formatDate(_birthDate!),
+                  ),
+                ),
+              ),
+            ),
+            _field(_city, 'Domisili (kota/kabupaten)'),
+            _section('Pendidikan'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: DropdownButtonFormField<String>(
+                initialValue: _level,
+                decoration: _decoration('Pendidikan terakhir'),
+                items: [
+                  for (final l in educationLevels)
+                    DropdownMenuItem(value: l, child: Text(l)),
+                ],
+                onChanged: (v) => setState(() => _level = v),
+              ),
+            ),
             _field(
               _university,
-              'Universitas',
+              'Universitas / sekolah',
               key: const Key('profile-university'),
             ),
+            _field(_major, 'Jurusan', key: const Key('profile-major')),
             _field(
-              _education,
-              'Pendidikan & jurusan',
-              key: const Key('profile-education'),
-              hint: 'S1 Manajemen',
+              _gradYear,
+              'Tahun lulus (kosongkan bila belum lulus)',
+              keyboard: TextInputType.number,
+              validator: (v) {
+                final text = (v ?? '').trim();
+                if (text.isEmpty) return null;
+                final year = int.tryParse(text);
+                return year == null ||
+                        year < 1970 ||
+                        year > DateTime.now().year + 7
+                    ? 'Tahun tidak valid'
+                    : null;
+              },
             ),
+            _section('Karier'),
             _field(
               _skills,
-              'Keahlian & pengalaman (pisahkan dengan koma)',
+              'Keahlian (pisahkan dengan koma)',
               hint: 'Microsoft Excel, administrasi',
             ),
+            _field(_experience, 'Pengalaman kerja / organisasi', maxLines: 3),
             _field(
               _preference,
-              'Lokasi & preferensi kerja',
+              'Preferensi lokasi & jenis kerja',
               hint: 'Medan · Full-time',
             ),
-            _field(_summary, 'Ringkasan kualifikasi', maxLines: 3),
+            _field(_summary, 'Ringkasan diri', maxLines: 3),
             Text(
-              'Email & nomor WhatsApp dipakai untuk login OTP; hubungi admin '
-              'bila perlu mengubahnya.',
+              'Email & nomor WhatsApp login bisa diubah di Pengaturan akun.',
               style: bodyMutedStyle(size: 12),
             ),
           ],
