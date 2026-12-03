@@ -42,9 +42,7 @@ TextStyle headingStyle(double size, {Color color = AppColors.navy}) =>
       height: 1.18,
     );
 
-TextStyle bodyMutedStyle({double size = 13, Color color = AppColors.textSecondary}) =>
-    TextStyle(
-      fontSize: size,
-      color: color,
-      height: 1.45,
-    );
+TextStyle bodyMutedStyle({
+  double size = 13,
+  Color color = AppColors.textSecondary,
+}) => TextStyle(fontSize: size, color: color, height: 1.45);

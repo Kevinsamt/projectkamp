@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/login_screen.dart';
+import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 
 /// Top brand bar with Pasukan Alumni logo and user initials avatar.
 class PortalTopBar extends StatelessWidget {
-  const PortalTopBar({
-    this.onAvatarTap,
-    this.initials = 'AP',
-    super.key,
-  });
+  const PortalTopBar({this.onAvatarTap, this.initials, super.key});
 
   final VoidCallback? onAvatarTap;
-  final String initials;
+
+  /// `null` = ambil dari pengguna yang login; tamu melihat tombol "Masuk".
+  final String? initials;
 
   @override
   Widget build(BuildContext context) {
+    final initials =
+        this.initials ?? PortalScope.of(context).currentUser?.initials;
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
       decoration: const BoxDecoration(
@@ -37,67 +39,86 @@ class PortalTopBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              RichText(
-                text: const TextSpan(
-                  style: TextStyle(
-                    fontSize: 17,
-                    letterSpacing: -0.4,
-                    color: AppColors.navy,
-                  ),
-                  children: [
-                    TextSpan(
-                      text: 'pasukan',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RichText(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  text: const TextSpan(
+                    style: TextStyle(
+                      fontSize: 17,
+                      letterSpacing: -0.4,
+                      color: AppColors.navy,
                     ),
-                    TextSpan(
-                      text: 'alumni',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
+                    children: [
+                      TextSpan(
+                        text: 'pasukan',
+                        style: TextStyle(fontWeight: FontWeight.w800),
                       ),
-                    ),
-                  ],
+                      TextSpan(
+                        text: 'alumni',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 1),
-              const Text(
-                'CAREER CONNECT',
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.5,
-                  color: AppColors.textSecondary,
+                const SizedBox(height: 1),
+                const Text(
+                  'CAREER CONNECT',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.5,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const Spacer(),
-          InkWell(
-            onTap: onAvatarTap,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: AppColors.sageSoft,
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFD5E4DB)),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                initials,
-                style: const TextStyle(
+          const SizedBox(width: 8),
+          if (initials == null)
+            FilledButton.icon(
+              onPressed: () => openLoginScreen(context),
+              icon: const Icon(Icons.login_rounded, size: 16),
+              label: const Text('Masuk'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.navy,
+                visualDensity: VisualDensity.compact,
+                textStyle: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.teal,
+                ),
+              ),
+            )
+          else
+            InkWell(
+              onTap: onAvatarTap,
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.sageSoft,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFD5E4DB)),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  initials,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.teal,
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -399,67 +420,48 @@ class JobOpportunityCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            RichText(
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              text: TextSpan(
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.textPrimary,
-                ),
-                children: [
-                  TextSpan(
-                    text: job.salaryRange,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const TextSpan(
-                    text: ' /bulan',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: AppColors.textMuted,
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
             const Divider(height: 1, color: AppColors.divider),
             const SizedBox(height: 10),
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: badgeBg,
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isOfficial
-                            ? Icons.verified_user_outlined
-                            : Icons.people_outline_rounded,
-                        size: 12,
-                        color: badgeFg,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        job.badgeLabel,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isOfficial
+                              ? Icons.verified_user_outlined
+                              : Icons.people_outline_rounded,
+                          size: 12,
                           color: badgeFg,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            job.badgeLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: badgeFg,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Text(
                   job.postedAgo,
                   style: const TextStyle(
@@ -599,8 +601,9 @@ class TrainingBannerCard extends StatelessWidget {
                                     .withValues(alpha: 0.14),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: (isDark ? Colors.white : AppColors.teal)
-                                      .withValues(alpha: 0.28),
+                                  color:
+                                      (isDark ? Colors.white : AppColors.teal)
+                                          .withValues(alpha: 0.28),
                                 ),
                               ),
                               child: Text(

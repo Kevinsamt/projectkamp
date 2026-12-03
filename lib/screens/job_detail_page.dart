@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/company_detail_page.dart';
+import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
@@ -33,7 +34,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
       MaterialPageRoute<void>(
         builder: (_) => CompanyDetailPage(
           company: company,
-          allJobs: sampleJobs,
+          allJobs: PortalScope.read(context).approvedJobs,
           savedJobIds: widget.savedJobIds,
           appliedJobIds: widget.appliedJobIds,
           onToggleSave: (id) {
@@ -51,6 +52,8 @@ class _JobDetailPageState extends State<JobDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Berlangganan store: tampilan ikut berubah setelah login / melamar.
+    PortalScope.of(context);
     final job = widget.job;
     final company = findCompanyById(job.companyId);
     final isSaved = widget.savedJobIds.contains(job.id);
@@ -127,47 +130,6 @@ class _JobDetailPageState extends State<JobDetailPage> {
                     PortalTagChip(label: job.badgeLabel),
                   ],
                 ),
-                const SizedBox(height: 16),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.sageSoft,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.payments_outlined,
-                        color: AppColors.teal,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Estimasi Gaji',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            Text(
-                              '${job.salaryRange} /bulan',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.navy,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
           ),
@@ -181,7 +143,9 @@ class _JobDetailPageState extends State<JobDetailPage> {
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.teal.withValues(alpha: 0.35)),
+                  border: Border.all(
+                    color: AppColors.teal.withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -267,16 +231,16 @@ class _JobDetailPageState extends State<JobDetailPage> {
             ),
             child: Text(
               job.description,
-              style: bodyMutedStyle(
-                size: 13.5,
-                color: AppColors.textPrimary,
-              ),
+              style: bodyMutedStyle(size: 13.5, color: AppColors.textPrimary),
             ),
           ),
           const SizedBox(height: 20),
           Text('Kualifikasi', style: headingStyle(17)),
           const SizedBox(height: 8),
-          _BulletCard(items: job.requirements, icon: Icons.check_circle_outline_rounded),
+          _BulletCard(
+            items: job.requirements,
+            icon: Icons.check_circle_outline_rounded,
+          ),
           const SizedBox(height: 20),
           Text('Keuntungan & Fasilitas', style: headingStyle(17)),
           const SizedBox(height: 8),
@@ -311,7 +275,9 @@ class _JobDetailPageState extends State<JobDetailPage> {
                       ),
                     ),
                     child: Text(
-                      isApplied ? 'Lamaran Sudah Terkirim' : 'Kirim Lamaran Sekarang',
+                      isApplied
+                          ? 'Lamaran Sudah Terkirim'
+                          : 'Kirim Lamaran Sekarang',
                       style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,

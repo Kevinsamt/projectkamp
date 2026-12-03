@@ -1,21 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/my_submissions_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
 class ProfileTab extends StatelessWidget {
   const ProfileTab({
+    required this.user,
+    required this.submittedJobs,
     required this.savedCount,
     required this.appliedCount,
     required this.onLogout,
     super.key,
   });
 
+  final PortalUser user;
+  final List<JobItem> submittedJobs;
   final int savedCount;
   final int appliedCount;
   final VoidCallback onLogout;
 
   @override
   Widget build(BuildContext context) {
+    final pendingCount = submittedJobs
+        .where((j) => j.status == JobStatus.pending)
+        .length;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
       children: [
@@ -39,9 +48,9 @@ class ProfileTab extends StatelessWidget {
                   border: Border.all(color: const Color(0xFFD5E4DB)),
                 ),
                 alignment: Alignment.center,
-                child: const Text(
-                  'AP',
-                  style: TextStyle(
+                child: Text(
+                  user.initials,
+                  style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: AppColors.teal,
@@ -57,7 +66,7 @@ class ProfileTab extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            'Andi Pratama',
+                            user.name,
                             style: headingStyle(18),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -72,7 +81,7 @@ class ProfileTab extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Alumni Informatika · Angkatan 2024',
+                      user.isAdmin ? 'Admin PAMAS' : 'Anggota PAMAS',
                       style: bodyMutedStyle(size: 12.5),
                     ),
                     const SizedBox(height: 6),
@@ -121,6 +130,17 @@ class ProfileTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
+        _ProfileMenuTile(
+          icon: Icons.post_add_rounded,
+          title: 'Lowongan yang Saya Ajukan',
+          subtitle: submittedJobs.isEmpty
+              ? 'Bagikan info loker · diverifikasi admin'
+              : '${submittedJobs.length} pengajuan · $pendingCount menunggu verifikasi',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const MySubmissionsPage()),
+          ),
+        ),
+        const SizedBox(height: 10),
         _ProfileMenuTile(
           icon: Icons.description_outlined,
           title: 'CV & Portofolio',
@@ -278,10 +298,7 @@ class _ProfileMenuTile extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.textMuted,
-            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
           ],
         ),
       ),

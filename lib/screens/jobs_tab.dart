@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/my_submissions_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_navigation.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
@@ -55,7 +56,8 @@ class _JobsTabState extends State<JobsTab> {
   Widget build(BuildContext context) {
     final query = _queryController.text.trim().toLowerCase();
     final filtered = widget.jobs.where((job) {
-      final matchesQuery = query.isEmpty ||
+      final matchesQuery =
+          query.isEmpty ||
           job.title.toLowerCase().contains(query) ||
           job.company.toLowerCase().contains(query) ||
           job.location.toLowerCase().contains(query);
@@ -108,14 +110,36 @@ class _JobsTabState extends State<JobsTab> {
           'Peluang terverifikasi dari jaringan alumni dan mitra perusahaan.',
           style: bodyMutedStyle(size: 13),
         ),
-        const SizedBox(height: 16),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => openSubmitJobForm(context),
+            icon: const Icon(Icons.post_add_rounded, size: 18),
+            label: const Text('Punya info loker? Ajukan di sini'),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.teal,
+              padding: EdgeInsets.zero,
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
         TextField(
           controller: _queryController,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             hintText: 'Cari posisi, perusahaan, atau kota...',
-            hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 13.5),
-            prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
+            hintStyle: const TextStyle(
+              color: AppColors.textMuted,
+              fontSize: 13.5,
+            ),
+            prefixIcon: const Icon(
+              Icons.search_rounded,
+              color: AppColors.textMuted,
+            ),
             suffixIcon: _queryController.text.isEmpty
                 ? null
                 : IconButton(

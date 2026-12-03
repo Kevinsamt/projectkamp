@@ -1,0 +1,327 @@
+import 'package:flutter/material.dart';
+import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/state/portal_store.dart';
+import 'package:sambung_app/theme/app_colors.dart';
+
+const jobWorkTypes = ['Full-time', 'Part-time', 'Kontrak', 'Magang'];
+const jobWorkModes = ['On-site', 'Hybrid', 'Remote'];
+
+/// Formulir posting / edit lowongan. Sengaja tidak ada kolom gaji — gaji tidak
+/// ditampilkan di portal PAMAS.
+///
+/// Mode baru: mengembalikan [JobDraft]. Mode edit ([initial] diisi):
+/// mengembalikan [JobItem] yang sudah diperbarui (perusahaan tidak bisa diubah).
+class JobFormPage extends StatefulWidget {
+  const JobFormPage({required this.isAdmin, this.initial, super.key});
+
+  final bool isAdmin;
+  final JobItem? initial;
+
+  @override
+  State<JobFormPage> createState() => _JobFormPageState();
+}
+
+class _JobFormPageState extends State<JobFormPage> {
+  static const _customCompany = '__custom__';
+
+  final _formKey = GlobalKey<FormState>();
+  late final _title = TextEditingController(text: widget.initial?.title);
+  late final _customName = TextEditingController();
+  late final _location = TextEditingController(text: widget.initial?.location);
+  late final _description = TextEditingController(
+    text: widget.initial?.description,
+  );
+  late final _requirements = TextEditingController(
+    text: widget.initial?.requirements.join('\n'),
+  );
+  late final _benefits = TextEditingController(
+    text: widget.initial?.benefits.join('\n'),
+  );
+  late String _companyId = sampleCompanies.first.id;
+  late String _workType = widget.initial?.workType ?? jobWorkTypes.first;
+  late String _workMode = widget.initial?.workMode ?? jobWorkModes.first;
+
+  bool get _isEdit => widget.initial != null;
+
+  @override
+  void dispose() {
+    for (final c in [
+      _title,
+      _customName,
+      _location,
+      _description,
+      _requirements,
+      _benefits,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  List<String> _lines(TextEditingController c) => c.text
+      .split('\n')
+      .map((l) => l.trim().replaceFirst(RegExp(r'^[-•*]\s*'), ''))
+      .where((l) => l.isNotEmpty)
+      .toList();
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    final initial = widget.initial;
+    if (initial != null) {
+      Navigator.of(context).pop(
+        initial.copyWith(
+          title: _title.text.trim(),
+          location: _location.text.trim(),
+          workType: _workType,
+          workMode: _workMode,
+          description: _description.text.trim(),
+          requirements: _lines(_requirements),
+          benefits: _lines(_benefits),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).pop(
+      JobDraft(
+        title: _title.text,
+        company: _companyId == _customCompany
+            ? CompanyChoice.custom(_customName.text)
+            : CompanyChoice.partner(findCompanyById(_companyId)!),
+        location: _location.text,
+        workType: _workType,
+        workMode: _workMode,
+        description: _description.text,
+        requirements: _lines(_requirements),
+        benefits: _lines(_benefits),
+      ),
+    );
+  }
+
+  String? _required(String? value, String label) =>
+      (value ?? '').trim().isEmpty ? '$label wajib diisi' : null;
+
+  InputDecoration _decoration(String hint) => InputDecoration(
+    hintText: hint,
+    hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 13.5),
+    filled: true,
+    fillColor: AppColors.surface,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.border),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.border),
+    ),
+  );
+
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(top: 14, bottom: 6),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textSecondary,
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final title = _isEdit
+        ? 'Edit Lowongan'
+        : widget.isAdmin
+        ? 'Posting Lowongan'
+        : 'Ajukan Lowongan';
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        title: Text(title, style: headingStyle(18)),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.divider),
+        ),
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+          children: [
+            if (!widget.isAdmin && !_isEdit)
+              Container(
+                margin: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.blueSoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 18,
+                      color: AppColors.blue,
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Lowongan tidak langsung tayang. Admin PAMAS akan '
+                        'memverifikasi terlebih dahulu.',
+                        style: TextStyle(fontSize: 12.5, color: AppColors.blue),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            _label('Posisi'),
+            TextFormField(
+              key: const Key('job-title'),
+              controller: _title,
+              decoration: _decoration('cth. Staff Administrasi'),
+              validator: (v) => _required(v, 'Posisi'),
+            ),
+            _label('Perusahaan'),
+            if (_isEdit)
+              TextFormField(
+                initialValue: widget.initial!.company,
+                enabled: false,
+                decoration: _decoration(''),
+              )
+            else ...[
+              DropdownButtonFormField<String>(
+                initialValue: _companyId,
+                isExpanded: true,
+                decoration: _decoration(''),
+                items: [
+                  for (final c in sampleCompanies)
+                    DropdownMenuItem(value: c.id, child: Text(c.name)),
+                  const DropdownMenuItem(
+                    value: _customCompany,
+                    child: Text('Perusahaan lain (non-mitra)'),
+                  ),
+                ],
+                onChanged: (v) => setState(() => _companyId = v!),
+              ),
+              if (_companyId == _customCompany) ...[
+                const SizedBox(height: 8),
+                TextFormField(
+                  key: const Key('job-company-name'),
+                  controller: _customName,
+                  decoration: _decoration('Nama perusahaan'),
+                  validator: (v) => _required(v, 'Nama perusahaan'),
+                ),
+              ],
+            ],
+            _label('Lokasi'),
+            TextFormField(
+              key: const Key('job-location'),
+              controller: _location,
+              decoration: _decoration('cth. Medan, Sumatera Utara'),
+              validator: (v) => _required(v, 'Lokasi'),
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _label('Tipe kerja'),
+                      DropdownButtonFormField<String>(
+                        initialValue: _workType,
+                        isExpanded: true,
+                        decoration: _decoration(''),
+                        items: [
+                          for (final t in {...jobWorkTypes, _workType})
+                            DropdownMenuItem(value: t, child: Text(t)),
+                        ],
+                        onChanged: (v) => setState(() => _workType = v!),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _label('Mode kerja'),
+                      DropdownButtonFormField<String>(
+                        initialValue: _workMode,
+                        isExpanded: true,
+                        decoration: _decoration(''),
+                        items: [
+                          for (final m in {...jobWorkModes, _workMode})
+                            DropdownMenuItem(value: m, child: Text(m)),
+                        ],
+                        onChanged: (v) => setState(() => _workMode = v!),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            _label('Deskripsi pekerjaan'),
+            TextFormField(
+              key: const Key('job-description'),
+              controller: _description,
+              minLines: 3,
+              maxLines: 6,
+              decoration: _decoration('Tanggung jawab utama posisi ini'),
+              validator: (v) => _required(v, 'Deskripsi'),
+            ),
+            _label('Persyaratan (satu per baris)'),
+            TextFormField(
+              controller: _requirements,
+              minLines: 3,
+              maxLines: 8,
+              decoration: _decoration('Minimal S1 ...\nMenguasai ...'),
+            ),
+            _label('Benefit (satu per baris, opsional)'),
+            TextFormField(
+              controller: _benefits,
+              minLines: 2,
+              maxLines: 6,
+              decoration: _decoration('BPJS Kesehatan ...'),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Informasi gaji tidak ditampilkan di portal PAMAS.',
+              style: bodyMutedStyle(size: 11.5, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: FilledButton(
+                key: const Key('job-submit'),
+                onPressed: _submit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.navy,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                child: Text(
+                  _isEdit
+                      ? 'Simpan perubahan'
+                      : widget.isAdmin
+                      ? 'Posting sekarang'
+                      : 'Kirim untuk diverifikasi',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

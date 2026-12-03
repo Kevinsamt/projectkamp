@@ -62,10 +62,7 @@ class ApplicationsTab extends StatelessWidget {
           )
         else
           for (final app in applications) ...[
-            _ApplicationCard(
-              application: app,
-              onTap: () => onOpenJob(app.job),
-            ),
+            _ApplicationCard(application: app, onTap: () => onOpenJob(app.job)),
             const SizedBox(height: 14),
           ],
       ],
@@ -89,89 +86,113 @@ class _ApplicationCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
       child: Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      application.job.title,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        application.job.title,
+                        style: const TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${application.job.company} · ${application.appliedAt}',
+                        style: bodyMutedStyle(size: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: pillBg,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    application.status,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: pillFg,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                for (var i = 0; i < 4; i++) ...[
+                  Expanded(
+                    child: Container(
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: i <= application.stepIndex
+                            ? AppColors.tealLight
+                            : AppColors.tagBg,
+                        borderRadius: BorderRadius.circular(4),
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${application.job.company} · ${application.appliedAt}',
-                      style: bodyMutedStyle(size: 12),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: pillBg,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  application.status,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: pillFg,
                   ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              for (var i = 0; i < 4; i++) ...[
-                Expanded(
-                  child: Container(
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: i <= application.stepIndex
-                          ? AppColors.tealLight
-                          : AppColors.tagBg,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                if (i < 3) const SizedBox(width: 6),
+                  if (i < 3) const SizedBox(width: 6),
+                ],
               ],
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Terkirim', style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
-              Text('Review HR', style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
-              Text('Wawancara', style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
-              Text('Penawaran', style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(height: 8),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Terkirim',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Text(
+                  'Review HR',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Text(
+                  'Wawancara',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Text(
+                  'Penawaran',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
     );
   }
 }

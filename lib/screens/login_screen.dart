@@ -1,11 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/otp_verification_page.dart';
+import 'package:sambung_app/services/otp_service.dart';
+import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
-class LoginScreen extends StatefulWidget {
-  const LoginScreen({required this.onLogin, super.key});
+/// Pastikan pengguna sudah login. Tamu akan dibawa ke [LoginScreen];
+/// mengembalikan `true` bila setelahnya sudah masuk sebagai anggota (bukan
+/// admin — admin langsung dialihkan ke panel admin).
+Future<bool> ensureSignedIn(BuildContext context, {String? reason}) async {
+  final store = PortalScope.read(context);
+  if (store.currentUser != null) return true;
+  await openLoginScreen(context, reason: reason);
+  final user = store.currentUser;
+  return user != null && !user.isAdmin;
+}
 
-  final VoidCallback onLogin;
+Future<void> openLoginScreen(BuildContext context, {String? reason}) {
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => LoginScreen(reason: reason),
+    ),
+  );
+}
+
+/// Login anggota PAMAS: hanya kontak yang terdaftar (diunggah admin) yang bisa
+/// menerima kode OTP lewat WhatsApp atau Gmail. Dibuka sebagai halaman di atas
+/// Beranda dan menutup sendiri setelah berhasil masuk.
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({this.reason, super.key});
+
+  /// Alasan login diminta, mis. "Masuk dulu untuk mengirim lamaran".
+  final String? reason;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -15,6 +43,11 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _addressController = TextEditingController();
   bool _useWhatsApp = false;
+  bool _sending = false;
+  String? _accountError;
+
+  OtpChannel get _channel =>
+      _useWhatsApp ? OtpChannel.whatsapp : OtpChannel.email;
 
   @override
   void dispose() {
@@ -22,12 +55,68 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login({bool validateAddress = true}) {
-    if (validateAddress && !_formKey.currentState!.validate()) {
+  void _completeLogin(PortalStore store, PortalUser user) {
+    showPortalSnackBar(
+      context,
+      user.isAdmin
+          ? 'Login admin berhasil. Selamat bekerja, ${user.name}!'
+          : 'Login berhasil. Selamat datang kembali, ${user.name.split(' ').first}!',
+    );
+    store.signIn(user);
+    final navigator = Navigator.of(context);
+    if (user.isAdmin) {
+      // Admin langsung ke panel admin, tutup semua halaman publik.
+      navigator.popUntil((route) => route.isFirst);
+    } else {
+      navigator.pop();
+    }
+  }
+
+  /// Demo: akun Google diwakili akun alumni contoh. Panel admin tetap
+  /// mewajibkan OTP WhatsApp/Gmail.
+  void _loginWithGoogle() {
+    final store = PortalScope.read(context);
+    final user = store.findUserByContact(OtpChannel.email, 'andi@example.com');
+    if (user != null) _completeLogin(store, user);
+  }
+
+  Future<void> _sendCode() async {
+    setState(() => _accountError = null);
+    if (!_formKey.currentState!.validate()) return;
+
+    final store = PortalScope.read(context);
+    final contact = _addressController.text.trim();
+    final user = store.findUserByContact(_channel, contact);
+    if (user == null) {
+      setState(
+        () => _accountError = _useWhatsApp
+            ? 'Nomor belum terdaftar sebagai anggota PAMAS. Hubungi admin.'
+            : 'Email belum terdaftar sebagai anggota PAMAS. Hubungi admin.',
+      );
       return;
     }
-    showPortalSnackBar(context, 'Login berhasil. Selamat datang kembali, Andi!');
-    widget.onLogin();
+    if (!user.isActive) {
+      setState(
+        () => _accountError = 'Akun dinonaktifkan. Hubungi admin PAMAS.',
+      );
+      return;
+    }
+
+    setState(() => _sending = true);
+    final destination = _useWhatsApp ? normalizePhone(contact) : contact;
+    final ticket = await store.otpService.sendCode(_channel, destination);
+    if (!mounted) return;
+    setState(() => _sending = false);
+
+    final verified = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => OtpVerificationPage(
+          otpService: store.otpService,
+          initialTicket: ticket,
+        ),
+      ),
+    );
+    if (verified == true && mounted) _completeLogin(store, user);
   }
 
   @override
@@ -75,7 +164,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 children: [
                                   TextSpan(
                                     text: 'pasukan',
-                                    style: TextStyle(fontWeight: FontWeight.w800),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                   TextSpan(
                                     text: 'alumni',
@@ -98,10 +189,51 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ],
                         ),
+                        const Spacer(),
+                        if (Navigator.of(context).canPop())
+                          IconButton(
+                            tooltip: 'Tutup',
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              color: AppColors.navy,
+                            ),
+                          ),
                       ],
                     ),
                     const Spacer(),
                     const SizedBox(height: 28),
+                    if (widget.reason != null) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.blueSoft,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.lock_outline_rounded,
+                              size: 18,
+                              color: AppColors.blue,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                widget.reason!,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.blue,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                    ],
                     Row(
                       children: [
                         Container(
@@ -147,13 +279,16 @@ class _LoginScreenState extends State<LoginScreen> {
                       width: double.infinity,
                       height: 52,
                       child: OutlinedButton.icon(
-                        onPressed: () => _login(validateAddress: false),
+                        onPressed: _loginWithGoogle,
                         icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
                         label: const Text('Lanjut dengan Google'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.navy,
                           backgroundColor: AppColors.surface,
-                          side: const BorderSide(color: AppColors.border, width: 1.4),
+                          side: const BorderSide(
+                            color: AppColors.border,
+                            width: 1.4,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -192,14 +327,20 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Row(
                         children: [
                           _LoginMethodTab(
-                            label: 'Email',
+                            label: 'Gmail',
                             selected: !_useWhatsApp,
-                            onTap: () => setState(() => _useWhatsApp = false),
+                            onTap: () => setState(() {
+                              _useWhatsApp = false;
+                              _accountError = null;
+                            }),
                           ),
                           _LoginMethodTab(
                             label: 'WhatsApp',
                             selected: _useWhatsApp,
-                            onTap: () => setState(() => _useWhatsApp = true),
+                            onTap: () => setState(() {
+                              _useWhatsApp = true;
+                              _accountError = null;
+                            }),
                           ),
                         ],
                       ),
@@ -227,10 +368,12 @@ class _LoginScreenState extends State<LoginScreen> {
                             decoration: InputDecoration(
                               hintText: _useWhatsApp
                                   ? '08xxxxxxxxxx'
-                                  : 'nama@email.com',
+                                  : 'nama@gmail.com',
                               hintStyle: const TextStyle(
                                 color: AppColors.textMuted,
                               ),
+                              errorText: _accountError,
+                              errorMaxLines: 2,
                               filled: true,
                               fillColor: AppColors.surface,
                               contentPadding: const EdgeInsets.symmetric(
@@ -260,8 +403,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 if (digits.length < 9 || digits.length > 15) {
                                   return 'Masukkan nomor WhatsApp yang valid';
                                 }
-                              } else if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                                  .hasMatch(input)) {
+                              } else if (!RegExp(
+                                r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                              ).hasMatch(input)) {
                                 return 'Masukkan alamat email yang valid';
                               }
                               return null;
@@ -275,7 +419,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       width: double.infinity,
                       height: 52,
                       child: FilledButton(
-                        onPressed: _login,
+                        onPressed: _sending ? null : _sendCode,
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.navy,
                           foregroundColor: Colors.white,
@@ -287,13 +431,19 @@ class _LoginScreenState extends State<LoginScreen> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        child: const Text('Kirim kode'),
+                        child: Text(
+                          _sending
+                              ? 'Mengirim...'
+                              : 'Kirim kode via ${_channel.label}',
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
                     const Center(
                       child: Text(
-                        'Mode demo: kode OTP tidak diperlukan',
+                        'Akun demo: andi@example.com (alumni) · '
+                        'admin.pamas@gmail.com (admin)',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,
                           color: AppColors.textMuted,
@@ -330,7 +480,9 @@ class _LoginMethodTab extends StatelessWidget {
         child: TextButton(
           onPressed: onTap,
           style: TextButton.styleFrom(
-            foregroundColor: selected ? AppColors.navy : AppColors.textSecondary,
+            foregroundColor: selected
+                ? AppColors.navy
+                : AppColors.textSecondary,
             backgroundColor: selected ? AppColors.surface : Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(9),
@@ -342,6 +494,70 @@ class _LoginMethodTab extends StatelessWidget {
           child: Text(label),
         ),
       ),
+    );
+  }
+}
+
+/// Pengganti tab yang butuh login (Lamaran, Profil) saat pengguna masih tamu.
+class GuestPrompt extends StatelessWidget {
+  const GuestPrompt({
+    required this.title,
+    required this.message,
+    required this.icon,
+    super.key,
+  });
+
+  final String title;
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      children: [
+        Text(title, style: headingStyle(24)),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, size: 40, color: AppColors.textMuted),
+              const SizedBox(height: 12),
+              Text('Anda belum masuk', style: headingStyle(17)),
+              const SizedBox(height: 6),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: bodyMutedStyle(size: 13),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton(
+                  onPressed: () => openLoginScreen(context),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.navy,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Masuk / Daftar',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

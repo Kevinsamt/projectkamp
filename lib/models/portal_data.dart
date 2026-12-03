@@ -1,6 +1,78 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 enum JobBadgeType { officialPartner, alumniReferral }
+
+/// Status moderasi lowongan. Hanya [approved] yang tampil ke publik.
+enum JobStatus { pending, approved, rejected }
+
+extension JobStatusLabel on JobStatus {
+  String get label => switch (this) {
+    JobStatus.pending => 'Menunggu Verifikasi',
+    JobStatus.approved => 'Tayang',
+    JobStatus.rejected => 'Ditolak',
+  };
+}
+
+/// PAMAS bersifat publik: semua pengguna adalah anggota, tanpa pembedaan
+/// alumni/mahasiswa atau angkatan. Admin hanya untuk pengelola portal.
+enum UserRole { anggota, admin }
+
+extension UserRoleLabel on UserRole {
+  String get label => switch (this) {
+    UserRole.anggota => 'Anggota',
+    UserRole.admin => 'Admin',
+  };
+}
+
+/// Anggota PAMAS (Pasukan Alumni & Mahasiswa Sofyan Tan) yang terdaftar.
+/// Hanya kontak yang terdaftar di sini yang bisa menerima OTP & masuk.
+class PortalUser {
+  const PortalUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.whatsapp,
+    required this.role,
+    this.isActive = true,
+  });
+
+  final String id;
+  final String name;
+  final String email;
+  final String whatsapp;
+  final UserRole role;
+  final bool isActive;
+
+  bool get isAdmin => role == UserRole.admin;
+
+  String get initials => initialsOf(name);
+
+  PortalUser copyWith({
+    String? name,
+    String? email,
+    String? whatsapp,
+    UserRole? role,
+    bool? isActive,
+  }) {
+    return PortalUser(
+      id: id,
+      name: name ?? this.name,
+      email: email ?? this.email,
+      whatsapp: whatsapp ?? this.whatsapp,
+      role: role ?? this.role,
+      isActive: isActive ?? this.isActive,
+    );
+  }
+}
+
+/// Menyamakan format nomor WhatsApp (08xx / +628xx / 628xx → 628xx).
+String normalizePhone(String input) {
+  var digits = input.replaceAll(RegExp(r'\D'), '');
+  if (digits.startsWith('0')) digits = '62${digits.substring(1)}';
+  return digits;
+}
 
 class CompanyInfo {
   const CompanyInfo({
@@ -47,7 +119,6 @@ class JobItem {
     required this.location,
     required this.workType,
     required this.workMode,
-    required this.salaryRange,
     required this.postedAgo,
     required this.badgeType,
     required this.badgeLabel,
@@ -58,6 +129,10 @@ class JobItem {
     required this.requirements,
     required this.benefits,
     this.verified = true,
+    this.status = JobStatus.approved,
+    this.submittedBy = 'admin',
+    this.submitterName = 'Admin PAMAS',
+    this.rejectionReason,
   });
 
   final String id;
@@ -67,7 +142,6 @@ class JobItem {
   final String location;
   final String workType;
   final String workMode;
-  final String salaryRange;
   final String postedAgo;
   final JobBadgeType badgeType;
   final String badgeLabel;
@@ -78,6 +152,177 @@ class JobItem {
   final List<String> requirements;
   final List<String> benefits;
   final bool verified;
+
+  /// Status moderasi. Lowongan yang diajukan anggota masuk sebagai
+  /// [JobStatus.pending] dan baru tayang setelah disetujui admin.
+  final JobStatus status;
+
+  /// ID pengguna yang mengajukan lowongan.
+  final String submittedBy;
+  final String submitterName;
+  final String? rejectionReason;
+
+  JobItem copyWith({
+    String? title,
+    String? location,
+    String? workType,
+    String? workMode,
+    String? postedAgo,
+    String? description,
+    List<String>? requirements,
+    List<String>? benefits,
+    JobStatus? status,
+    String? rejectionReason,
+    bool clearRejectionReason = false,
+  }) {
+    return JobItem(
+      id: id,
+      companyId: companyId,
+      title: title ?? this.title,
+      company: company,
+      location: location ?? this.location,
+      workType: workType ?? this.workType,
+      workMode: workMode ?? this.workMode,
+      postedAgo: postedAgo ?? this.postedAgo,
+      badgeType: badgeType,
+      badgeLabel: badgeLabel,
+      logoText: logoText,
+      logoSubtext: logoSubtext,
+      logoColor: logoColor,
+      description: description ?? this.description,
+      requirements: requirements ?? this.requirements,
+      benefits: benefits ?? this.benefits,
+      verified: verified,
+      status: status ?? this.status,
+      submittedBy: submittedBy,
+      submitterName: submitterName,
+      rejectionReason: clearRejectionReason
+          ? null
+          : rejectionReason ?? this.rejectionReason,
+    );
+  }
+}
+
+/// Kategori postingan di feed Beranda.
+enum PostCategory { berbagi, pencapaian, infoKarier, pengumuman }
+
+extension PostCategoryLabel on PostCategory {
+  String get label => switch (this) {
+    PostCategory.berbagi => 'Berbagi',
+    PostCategory.pencapaian => 'Pencapaian',
+    PostCategory.infoKarier => 'Info Karier',
+    PostCategory.pengumuman => 'Pengumuman',
+  };
+}
+
+class FeedComment {
+  const FeedComment({
+    required this.id,
+    required this.authorId,
+    required this.authorName,
+    required this.text,
+    required this.createdAgo,
+  });
+
+  final String id;
+  final String authorId;
+  final String authorName;
+  final String text;
+  final String createdAgo;
+}
+
+enum PostMediaType { image, video }
+
+/// Lampiran foto/video pada postingan.
+///
+/// Prototipe menyimpan media di memori. Saat backend siap, ganti dengan URL
+/// hasil upload ke storage (mis. S3/Cloud Storage) dan simpan hanya URL-nya.
+class PostMedia {
+  const PostMedia({
+    required this.type,
+    this.bytes,
+    this.path,
+    this.assetPath,
+    this.thumbnail,
+    this.sizeBytes = 0,
+    this.originalSizeBytes,
+  });
+
+  final PostMediaType type;
+
+  /// Foto (sudah diproses, tetap HD).
+  final Uint8List? bytes;
+
+  /// Video: path file (Android/iOS/desktop) atau blob URL (web).
+  final String? path;
+
+  /// Media contoh bawaan aplikasi.
+  final String? assetPath;
+
+  /// Thumbnail video (bila platform mendukung).
+  final Uint8List? thumbnail;
+
+  final int sizeBytes;
+
+  /// Diisi bila file dikompres: ukuran sebelum kompresi.
+  final int? originalSizeBytes;
+
+  bool get isVideo => type == PostMediaType.video;
+  bool get wasCompressed =>
+      originalSizeBytes != null && originalSizeBytes! > sizeBytes;
+}
+
+String formatBytes(int bytes) {
+  if (bytes >= 1024 * 1024) {
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+  if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+  return '$bytes B';
+}
+
+/// Postingan anggota di Beranda (gaya LinkedIn).
+class FeedPost {
+  const FeedPost({
+    required this.id,
+    required this.authorId,
+    required this.authorName,
+    required this.content,
+    required this.createdAgo,
+    required this.category,
+    this.likedBy = const {},
+    this.comments = const [],
+    this.media = const [],
+  });
+
+  final String id;
+  final String authorId;
+  final String authorName;
+  final String content;
+  final String createdAgo;
+  final PostCategory category;
+  final Set<String> likedBy;
+  final List<FeedComment> comments;
+  final List<PostMedia> media;
+
+  FeedPost copyWith({Set<String>? likedBy, List<FeedComment>? comments}) {
+    return FeedPost(
+      id: id,
+      authorId: authorId,
+      authorName: authorName,
+      content: content,
+      createdAgo: createdAgo,
+      category: category,
+      likedBy: likedBy ?? this.likedBy,
+      comments: comments ?? this.comments,
+      media: media,
+    );
+  }
+}
+
+String initialsOf(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+  final letters = parts.take(2).map((p) => p[0].toUpperCase()).join();
+  return letters.isEmpty ? '?' : letters;
 }
 
 class TrainingItem {
@@ -215,7 +460,6 @@ const sampleJobs = <JobItem>[
     location: 'Medan, Sumatera Utara',
     workType: 'Full-time',
     workMode: 'On-site',
-    salaryRange: 'Rp4.500.000 – Rp6.500.000',
     postedAgo: '2 jam lalu',
     badgeType: JobBadgeType.officialPartner,
     badgeLabel: 'Mitra Resmi Aspirasi',
@@ -244,7 +488,6 @@ const sampleJobs = <JobItem>[
     location: 'Medan, Sumatera Utara',
     workType: 'Full-time',
     workMode: 'On-site',
-    salaryRange: 'Rp3.800.000 – Rp4.600.000',
     postedAgo: '5 jam lalu',
     badgeType: JobBadgeType.alumniReferral,
     badgeLabel: 'Alumni Referral',
@@ -272,7 +515,6 @@ const sampleJobs = <JobItem>[
     location: 'Jakarta Selatan / Remote',
     workType: 'Full-time',
     workMode: 'Hybrid',
-    salaryRange: 'Rp6.000.000 – Rp8.500.000',
     postedAgo: '1 hari lalu',
     badgeType: JobBadgeType.alumniReferral,
     badgeLabel: 'Alumni Referral',
@@ -300,7 +542,6 @@ const sampleJobs = <JobItem>[
     location: 'Medan, Sumatera Utara',
     workType: 'Full-time',
     workMode: 'On-site',
-    salaryRange: 'Rp5.200.000 – Rp7.000.000',
     postedAgo: '2 hari lalu',
     badgeType: JobBadgeType.officialPartner,
     badgeLabel: 'Mitra Resmi Aspirasi',
@@ -319,6 +560,113 @@ const sampleJobs = <JobItem>[
       'Kesempatan rotasi dan pengembangan karier nasional',
       'Tunjangan kesehatan & cuti tahunan kompetitif',
     ],
+  ),
+];
+
+const sampleUsers = <PortalUser>[
+  PortalUser(
+    id: 'u-admin',
+    name: 'Admin PAMAS',
+    email: 'admin.pamas@gmail.com',
+    whatsapp: '6281200000001',
+    role: UserRole.admin,
+  ),
+  PortalUser(
+    id: 'u-andi',
+    name: 'Andi Pratama',
+    email: 'andi@example.com',
+    whatsapp: '6281234567890',
+    role: UserRole.anggota,
+  ),
+  PortalUser(
+    id: 'u-sari',
+    name: 'Sari Lubis',
+    email: 'sari.lubis@gmail.com',
+    whatsapp: '6281298765432',
+    role: UserRole.anggota,
+  ),
+];
+
+const samplePosts = <FeedPost>[
+  FeedPost(
+    id: 'post-1',
+    authorId: 'u-admin',
+    authorName: 'Admin PAMAS',
+    category: PostCategory.pengumuman,
+    createdAgo: '1 jam lalu',
+    content:
+        'Halo Pasukan! Mulai bulan ini setiap info lowongan yang dibagikan '
+        'anggota akan diverifikasi admin dulu sebelum tayang di tab Lowongan. '
+        'Yuk terus berbagi peluang untuk sesama anggota PAMAS.',
+    likedBy: {'u-andi', 'u-sari'},
+    media: [
+      PostMedia(
+        type: PostMediaType.image,
+        assetPath: 'assets/images/hero_alumni.png',
+      ),
+    ],
+  ),
+  FeedPost(
+    id: 'post-2',
+    authorId: 'u-andi',
+    authorName: 'Andi Pratama',
+    category: PostCategory.pencapaian,
+    createdAgo: '3 jam lalu',
+    content:
+        'Alhamdulillah, hari ini resmi bergabung sebagai Junior Developer. '
+        'Terima kasih untuk abang-kakak alumni yang sudah membantu review CV '
+        'dan simulasi wawancara. Semangat untuk teman-teman yang masih '
+        'berjuang!',
+    likedBy: {'u-sari', 'u-admin'},
+    comments: [
+      FeedComment(
+        id: 'c-1',
+        authorId: 'u-sari',
+        authorName: 'Sari Lubis',
+        text: 'Selamat bang Andi! Ditunggu sharing pengalamannya 🙌',
+        createdAgo: '2 jam lalu',
+      ),
+    ],
+  ),
+  FeedPost(
+    id: 'post-3',
+    authorId: 'u-sari',
+    authorName: 'Sari Lubis',
+    category: PostCategory.infoKarier,
+    createdAgo: '1 hari lalu',
+    content:
+        'Ada yang punya tips persiapan Management Trainee? Saya sedang '
+        'menyiapkan diri untuk program MT tahun depan. Boleh share '
+        'pengalaman psikotes dan FGD-nya 🙏',
+  ),
+];
+
+/// Contoh lowongan yang diajukan anggota dan masih menunggu verifikasi admin.
+const samplePendingJobs = <JobItem>[
+  JobItem(
+    id: 'job-p1',
+    companyId: 'pt-musim-mas',
+    title: 'Management Trainee Supply Chain',
+    company: 'PT Musim Mas',
+    location: 'Medan, Sumatera Utara',
+    workType: 'Full-time',
+    workMode: 'On-site',
+    postedAgo: 'Diajukan 3 jam lalu',
+    badgeType: JobBadgeType.alumniReferral,
+    badgeLabel: 'Alumni Referral',
+    logoText: 'M',
+    logoSubtext: 'MUSIM MAS',
+    logoColor: Color(0xFF059669),
+    description:
+        'Program pengembangan 12 bulan untuk lulusan baru di divisi rantai pasok, rotasi ke gudang, logistik, dan perencanaan produksi.',
+    requirements: [
+      'S1 Teknik Industri, Manajemen, atau bidang relevan.',
+      'IPK minimal 3,00 dan bersedia rotasi lokasi.',
+    ],
+    benefits: ['Mentoring langsung dari alumni senior'],
+    status: JobStatus.pending,
+    submittedBy: 'u-sari',
+    submitterName: 'Sari Lubis',
   ),
 ];
 

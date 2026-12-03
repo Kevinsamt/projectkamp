@@ -111,10 +111,7 @@ class TrainingDetailPage extends StatelessWidget {
             ),
             child: Text(
               training.summary,
-              style: bodyMutedStyle(
-                size: 13.5,
-                color: AppColors.textPrimary,
-              ),
+              style: bodyMutedStyle(size: 13.5, color: AppColors.textPrimary),
             ),
           ),
           const SizedBox(height: 20),

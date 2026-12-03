@@ -1,0 +1,406 @@
+import 'package:flutter/material.dart';
+import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/services/media_service.dart';
+import 'package:sambung_app/services/otp_service.dart';
+
+/// State aplikasi (in-memory) untuk prototipe: anggota, lowongan, sesi login.
+///
+/// Saat backend tersedia, ganti isi method di sini dengan pemanggilan API —
+/// widget cukup membaca/menulis lewat [PortalScope].
+class PortalStore extends ChangeNotifier {
+  PortalStore({OtpService? otpService})
+    : otpService = otpService ?? MockOtpService();
+
+  final OtpService otpService;
+
+  final List<PortalUser> _users = [...sampleUsers];
+  final List<JobItem> _jobs = [...sampleJobs, ...samplePendingJobs];
+  PortalUser? _currentUser;
+  int _idCounter = 0;
+
+  PortalUser? get currentUser => _currentUser;
+  List<PortalUser> get users => List.unmodifiable(_users);
+  List<JobItem> get allJobs => List.unmodifiable(_jobs);
+
+  /// Lowongan yang sudah diverifikasi admin — satu-satunya yang tampil publik.
+  List<JobItem> get approvedJobs =>
+      _jobs.where((j) => j.status == JobStatus.approved).toList();
+
+  List<JobItem> get pendingJobs =>
+      _jobs.where((j) => j.status == JobStatus.pending).toList();
+
+  List<JobItem> jobsSubmittedBy(String userId) =>
+      _jobs.where((j) => j.submittedBy == userId).toList();
+
+  String _nextId(String prefix) =>
+      '$prefix-${DateTime.now().microsecondsSinceEpoch}-${_idCounter++}';
+
+  // ---------------------------------------------------------------- Sesi
+
+  /// Cari anggota terdaftar berdasarkan email atau nomor WhatsApp.
+  PortalUser? findUserByContact(OtpChannel channel, String contact) {
+    final input = contact.trim().toLowerCase();
+    for (final user in _users) {
+      final match = switch (channel) {
+        OtpChannel.email => user.email.toLowerCase() == input,
+        OtpChannel.whatsapp =>
+          normalizePhone(user.whatsapp) == normalizePhone(input),
+      };
+      if (match) return user;
+    }
+    return null;
+  }
+
+  bool get isGuest => _currentUser == null;
+
+  void signIn(PortalUser user) {
+    _currentUser = user;
+    _resetPersonalData(user);
+    notifyListeners();
+  }
+
+  void signOut() {
+    _currentUser = null;
+    _resetPersonalData(null);
+    notifyListeners();
+  }
+
+  // --------------------------------------------- Data pribadi (perlu login)
+
+  // Set & list ini dimutasi (bukan diganti) supaya halaman yang sedang
+  // terbuka tetap memegang referensi yang sama.
+  final Set<String> savedJobIds = {};
+  final Set<String> appliedJobIds = {};
+  final List<ApplicationItem> applications = [];
+
+  /// Demo: akun Andi punya satu lamaran & satu loker tersimpan.
+  void _resetPersonalData(PortalUser? user) {
+    savedJobIds.clear();
+    appliedJobIds.clear();
+    applications.clear();
+    if (user?.id == 'u-andi') {
+      savedJobIds.add('job-1');
+      applications.add(
+        ApplicationItem(
+          job: sampleJobs[1],
+          status: 'Review HR',
+          appliedAt: 'Dikirim 2 hari lalu',
+          stepIndex: 1,
+        ),
+      );
+      appliedJobIds.add(sampleJobs[1].id);
+    }
+  }
+
+  void toggleSave(String jobId) {
+    if (!savedJobIds.add(jobId)) savedJobIds.remove(jobId);
+    notifyListeners();
+  }
+
+  /// Mengembalikan `false` bila sudah pernah melamar.
+  bool applyJob(JobItem job) {
+    if (!appliedJobIds.add(job.id)) return false;
+    applications.insert(
+      0,
+      ApplicationItem(
+        job: job,
+        status: 'Terkirim',
+        appliedAt: 'Baru saja',
+        stepIndex: 0,
+      ),
+    );
+    notifyListeners();
+    return true;
+  }
+
+  // ------------------------------------------------------------ Lowongan
+
+  /// Anggota mengajukan lowongan → masuk antrean verifikasi admin.
+  /// Admin yang memposting langsung tayang.
+  JobItem submitJob(JobDraft draft) {
+    final user = _currentUser;
+    final byAdmin = user?.isAdmin ?? false;
+    final job = draft.toJob(
+      id: _nextId('job'),
+      status: byAdmin ? JobStatus.approved : JobStatus.pending,
+      submittedBy: user?.id ?? 'anon',
+      submitterName: user?.name ?? 'Anonim',
+      postedAgo: byAdmin ? 'Baru saja' : 'Diajukan baru saja',
+    );
+    _jobs.insert(0, job);
+    notifyListeners();
+    return job;
+  }
+
+  void approveJob(String jobId) => _updateJob(
+    jobId,
+    (job) => job.copyWith(
+      status: JobStatus.approved,
+      postedAgo: 'Baru saja',
+      clearRejectionReason: true,
+    ),
+  );
+
+  void rejectJob(String jobId, String reason) => _updateJob(
+    jobId,
+    (job) => job.copyWith(status: JobStatus.rejected, rejectionReason: reason),
+  );
+
+  void updateJob(JobItem updated) => _updateJob(updated.id, (_) => updated);
+
+  void deleteJob(String jobId) {
+    _jobs.removeWhere((j) => j.id == jobId);
+    notifyListeners();
+  }
+
+  void _updateJob(String jobId, JobItem Function(JobItem) change) {
+    final index = _jobs.indexWhere((j) => j.id == jobId);
+    if (index < 0) return;
+    _jobs[index] = change(_jobs[index]);
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------- Feed Beranda
+
+  final List<FeedPost> _posts = [...samplePosts];
+
+  List<FeedPost> get posts => List.unmodifiable(_posts);
+
+  FeedPost? findPost(String postId) {
+    for (final post in _posts) {
+      if (post.id == postId) return post;
+    }
+    return null;
+  }
+
+  /// Anggota memposting langsung ke feed (admin bisa menghapus bila
+  /// melanggar). Postingan admin selalu berkategori Pengumuman.
+  FeedPost? createPost(
+    String content,
+    PostCategory category, {
+    List<PostMedia> media = const [],
+  }) {
+    final user = _currentUser;
+    final text = content.trim();
+    if (user == null || (text.isEmpty && media.isEmpty)) return null;
+    if (!MediaLimits.isWithinLimits(media)) return null;
+    final post = FeedPost(
+      id: _nextId('post'),
+      authorId: user.id,
+      authorName: user.name,
+      content: text,
+      createdAgo: 'Baru saja',
+      category: user.isAdmin ? PostCategory.pengumuman : category,
+      media: List.unmodifiable(media),
+    );
+    _posts.insert(0, post);
+    notifyListeners();
+    return post;
+  }
+
+  void toggleLike(String postId) {
+    final userId = _currentUser?.id;
+    if (userId == null) return;
+    _updatePost(postId, (post) {
+      final likes = {...post.likedBy};
+      if (!likes.add(userId)) likes.remove(userId);
+      return post.copyWith(likedBy: likes);
+    });
+  }
+
+  void addComment(String postId, String text) {
+    final user = _currentUser;
+    final body = text.trim();
+    if (user == null || body.isEmpty) return;
+    _updatePost(
+      postId,
+      (post) => post.copyWith(
+        comments: [
+          ...post.comments,
+          FeedComment(
+            id: _nextId('c'),
+            authorId: user.id,
+            authorName: user.name,
+            text: body,
+            createdAgo: 'Baru saja',
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Hanya penulis atau admin yang boleh menghapus.
+  bool canDeletePost(FeedPost post) {
+    final user = _currentUser;
+    return user != null && (user.isAdmin || user.id == post.authorId);
+  }
+
+  void deletePost(String postId) {
+    final post = findPost(postId);
+    if (post == null || !canDeletePost(post)) return;
+    _posts.removeWhere((p) => p.id == postId);
+    notifyListeners();
+  }
+
+  void _updatePost(String postId, FeedPost Function(FeedPost) change) {
+    final index = _posts.indexWhere((p) => p.id == postId);
+    if (index < 0) return;
+    _posts[index] = change(_posts[index]);
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------- Anggota
+
+  /// Pencarian anggota untuk publik, berdasarkan nama saja. Admin dan akun
+  /// nonaktif disembunyikan; kontak tidak ikut dicari agar email & nomor WA
+  /// tidak bisa ditebak.
+  List<PortalUser> searchMembers(String query) {
+    final q = query.trim().toLowerCase();
+    final visible = _users.where(isPublicMember);
+    if (q.isEmpty) return visible.toList();
+    return visible.where((u) => u.name.toLowerCase().contains(q)).toList();
+  }
+
+  /// Anggota yang boleh muncul di pencarian & profil publik.
+  bool isPublicMember(PortalUser user) => user.isActive && !user.isAdmin;
+
+  /// Profil publik anggota, `null` untuk admin / akun nonaktif / tak dikenal.
+  PortalUser? publicMemberById(String userId) {
+    for (final user in _users) {
+      if (user.id == userId) return isPublicMember(user) ? user : null;
+    }
+    return null;
+  }
+
+  void updateUser(PortalUser updated) {
+    final index = _users.indexWhere((u) => u.id == updated.id);
+    if (index < 0) return;
+    _users[index] = updated;
+    if (_currentUser?.id == updated.id) _currentUser = updated;
+    notifyListeners();
+  }
+
+  /// Tambah anggota hasil upload data. Kontak yang sudah terdaftar dilewati.
+  /// Mengembalikan jumlah anggota yang benar-benar ditambahkan.
+  int importUsers(List<PortalUser> incoming) {
+    var added = 0;
+    for (final user in incoming) {
+      final exists = _users.any(
+        (u) =>
+            u.email.toLowerCase() == user.email.toLowerCase() ||
+            normalizePhone(u.whatsapp) == normalizePhone(user.whatsapp),
+      );
+      if (exists) continue;
+      _users.add(
+        PortalUser(
+          id: _nextId('u'),
+          name: user.name,
+          email: user.email,
+          whatsapp: normalizePhone(user.whatsapp),
+          // Upload data tidak pernah membuat admin.
+          role: UserRole.anggota,
+        ),
+      );
+      added++;
+    }
+    if (added > 0) notifyListeners();
+    return added;
+  }
+}
+
+/// Isian formulir lowongan sebelum disimpan.
+class JobDraft {
+  const JobDraft({
+    required this.title,
+    required this.company,
+    required this.location,
+    required this.workType,
+    required this.workMode,
+    required this.description,
+    required this.requirements,
+    required this.benefits,
+  });
+
+  final String title;
+
+  /// Mitra terdaftar atau perusahaan non-mitra (nama diketik manual).
+  final CompanyChoice company;
+  final String location;
+  final String workType;
+  final String workMode;
+  final String description;
+  final List<String> requirements;
+  final List<String> benefits;
+
+  JobItem toJob({
+    required String id,
+    required JobStatus status,
+    required String submittedBy,
+    required String submitterName,
+    required String postedAgo,
+  }) {
+    final partner = company.partner;
+    final name = partner?.name ?? company.customName.trim();
+    final initials = name
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty && w.toUpperCase() != 'PT')
+        .take(2)
+        .map((w) => w[0].toUpperCase())
+        .join();
+    return JobItem(
+      id: id,
+      companyId: partner?.id ?? '',
+      title: title.trim(),
+      company: name,
+      location: location.trim(),
+      workType: workType,
+      workMode: workMode,
+      postedAgo: postedAgo,
+      badgeType: partner?.isOfficialPartner ?? false
+          ? JobBadgeType.officialPartner
+          : JobBadgeType.alumniReferral,
+      badgeLabel: partner?.isOfficialPartner ?? false
+          ? 'Mitra Resmi Aspirasi'
+          : 'Alumni Referral',
+      logoText: partner?.logoText ?? (initials.isEmpty ? '?' : initials),
+      logoSubtext: partner?.logoSubtext ?? '',
+      logoColor: partner?.logoColor ?? const Color(0xFF0F766E),
+      description: description.trim(),
+      requirements: requirements,
+      benefits: benefits,
+      verified: partner != null,
+      status: status,
+      submittedBy: submittedBy,
+      submitterName: submitterName,
+    );
+  }
+}
+
+class CompanyChoice {
+  const CompanyChoice.partner(CompanyInfo this.partner) : customName = '';
+  const CompanyChoice.custom(this.customName) : partner = null;
+
+  final CompanyInfo? partner;
+  final String customName;
+}
+
+/// Menyediakan [PortalStore] ke seluruh widget tree.
+class PortalScope extends InheritedNotifier<PortalStore> {
+  const PortalScope({
+    required PortalStore store,
+    required super.child,
+    super.key,
+  }) : super(notifier: store);
+
+  static PortalStore of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<PortalScope>();
+    assert(scope != null, 'PortalScope tidak ditemukan di widget tree.');
+    return scope!.notifier!;
+  }
+
+  /// Ambil store tanpa berlangganan perubahan (untuk callback).
+  static PortalStore read(BuildContext context) {
+    final scope = context.getInheritedWidgetOfExactType<PortalScope>();
+    return scope!.notifier!;
+  }
+}

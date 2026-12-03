@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/admin/admin_shell.dart';
 import 'package:sambung_app/screens/applications_tab.dart';
 import 'package:sambung_app/screens/home_tab.dart';
 import 'package:sambung_app/screens/jobs_tab.dart';
 import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/screens/profile_tab.dart';
 import 'package:sambung_app/screens/training_tab.dart';
+import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_navigation.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
@@ -15,17 +17,36 @@ void main() {
 }
 
 class SambungApp extends StatefulWidget {
-  const SambungApp({super.key});
+  const SambungApp({this.store, super.key});
+
+  /// Opsional, untuk test. Default: store in-memory dengan OTP demo.
+  final PortalStore? store;
 
   @override
   State<SambungApp> createState() => _SambungAppState();
 }
 
 class _SambungAppState extends State<SambungApp> {
-  bool _isLoggedIn = false;
+  late final PortalStore _store = widget.store ?? PortalStore();
+
+  @override
+  void dispose() {
+    if (widget.store == null) _store.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    return PortalScope(
+      store: _store,
+      child: ListenableBuilder(
+        listenable: _store,
+        builder: (context, _) => _buildApp(_store.currentUser),
+      ),
+    );
+  }
+
+  Widget _buildApp(PortalUser? user) {
     return MaterialApp(
       title: 'Pasukan Alumni · Career Connect',
       debugShowCheckedModeBanner: false,
@@ -38,9 +59,14 @@ class _SambungAppState extends State<SambungApp> {
         ),
         fontFamily: 'Roboto',
       ),
-      home: _isLoggedIn
-          ? PortalShell(onLogout: () => setState(() => _isLoggedIn = false))
-          : LoginScreen(onLogin: () => setState(() => _isLoggedIn = true)),
+      // Tanpa login langsung ke Beranda (mode tamu). Login hanya diminta
+      // saat melamar / aksi pribadi lain, lihat [ensureSignedIn].
+      home: user?.isAdmin ?? false
+          ? AdminShell(key: ValueKey(user!.id), onLogout: _store.signOut)
+          : PortalShell(
+              key: const ValueKey('portal'),
+              onLogout: _store.signOut,
+            ),
     );
   }
 }
@@ -56,93 +82,87 @@ class PortalShell extends StatefulWidget {
 
 class _PortalShellState extends State<PortalShell> {
   int _currentIndex = 0;
-  String _jobSearchQuery = '';
-  final Set<String> _savedJobIds = {'job-1'};
-  final List<ApplicationItem> _applications = [
-    ApplicationItem(
-      job: sampleJobs[1],
-      status: 'Review HR',
-      appliedAt: 'Dikirim 2 hari lalu',
-      stepIndex: 1,
-    ),
-  ];
 
-  void _toggleSave(String jobId) {
-    setState(() {
-      if (!_savedJobIds.add(jobId)) {
-        _savedJobIds.remove(jobId);
-      }
-    });
-  }
-
-  void _applyJob(JobItem job) {
-    if (_applications.any((item) => item.job.id == job.id)) {
-      return;
-    }
-    setState(() {
-      _applications.insert(
-        0,
-        ApplicationItem(
-          job: job,
-          status: 'Terkirim',
-          appliedAt: 'Baru saja',
-          stepIndex: 0,
-        ),
-      );
-    });
-    showPortalSnackBar(
+  Future<void> _toggleSave(String jobId) async {
+    final ok = await ensureSignedIn(
       context,
-      'Lamaran untuk ${job.title} berhasil dikirim.',
+      reason: 'Masuk untuk menyimpan lowongan.',
     );
+    if (!ok || !mounted) return;
+    PortalScope.read(context).toggleSave(jobId);
   }
 
-  void _openJobsWithSearch(String query) {
-    setState(() {
-      _jobSearchQuery = query;
-      _currentIndex = 1;
-    });
+  Future<void> _applyJob(JobItem job) async {
+    final ok = await ensureSignedIn(
+      context,
+      reason: 'Masuk dulu untuk mengirim lamaran ke ${job.company}.',
+    );
+    if (!ok || !mounted) return;
+    if (PortalScope.read(context).applyJob(job)) {
+      showPortalSnackBar(
+        context,
+        'Lamaran untuk ${job.title} berhasil dikirim.',
+      );
+    }
+  }
+
+  void _logout() {
+    setState(() => _currentIndex = 0);
+    widget.onLogout();
   }
 
   @override
   Widget build(BuildContext context) {
-    final appliedIds = _applications.map((item) => item.job.id).toSet();
+    final store = PortalScope.of(context);
+    final user = store.currentUser;
+    final jobs = store.approvedJobs;
+    final savedIds = store.savedJobIds;
+    final appliedIds = store.appliedJobIds;
     final pages = <Widget>[
-      HomeTab(
-        jobs: sampleJobs,
-        trainings: sampleTrainings,
-        savedJobIds: _savedJobIds,
-        appliedJobIds: appliedIds,
-        onToggleSave: _toggleSave,
-        onApplyJob: _applyJob,
-        onNavigateTab: (index) => setState(() => _currentIndex = index),
-        onSearchJobs: _openJobsWithSearch,
-      ),
+      HomeTab(onNavigateTab: (index) => setState(() => _currentIndex = index)),
       JobsTab(
-        jobs: sampleJobs,
-        savedJobIds: _savedJobIds,
+        jobs: jobs,
+        savedJobIds: savedIds,
         appliedJobIds: appliedIds,
-        initialQuery: _jobSearchQuery,
+        initialQuery: '',
         onToggleSave: _toggleSave,
         onApplyJob: _applyJob,
       ),
-      ApplicationsTab(
-        applications: _applications,
-        onBrowseJobs: () => setState(() => _currentIndex = 1),
-        onOpenJob: (job) => openJobDetailPage(
-          context: context,
-          job: job,
-          savedJobIds: _savedJobIds,
-          appliedJobIds: appliedIds,
-          onToggleSave: _toggleSave,
-          onApplyJob: _applyJob,
-        ),
-      ),
+      user == null
+          ? const GuestPrompt(
+              title: 'Lamaran Saya',
+              message:
+                  'Masuk untuk mengirim lamaran dan memantau progres seleksi.',
+              icon: Icons.description_outlined,
+            )
+          : ApplicationsTab(
+              applications: store.applications,
+              onBrowseJobs: () => setState(() => _currentIndex = 1),
+              onOpenJob: (job) => openJobDetailPage(
+                context: context,
+                job: job,
+                savedJobIds: savedIds,
+                appliedJobIds: appliedIds,
+                onToggleSave: _toggleSave,
+                onApplyJob: _applyJob,
+              ),
+            ),
       const TrainingTab(trainings: sampleTrainings),
-      ProfileTab(
-        savedCount: _savedJobIds.length,
-        appliedCount: _applications.length,
-        onLogout: widget.onLogout,
-      ),
+      user == null
+          ? const GuestPrompt(
+              title: 'Profil',
+              message:
+                  'Masuk sebagai anggota PAMAS untuk melamar, menyimpan '
+                  'lowongan, dan mengajukan info loker.',
+              icon: Icons.person_outline_rounded,
+            )
+          : ProfileTab(
+              user: user,
+              submittedJobs: store.jobsSubmittedBy(user.id),
+              savedCount: savedIds.length,
+              appliedCount: store.applications.length,
+              onLogout: _logout,
+            ),
     ];
 
     return Scaffold(
@@ -158,10 +178,7 @@ class _PortalShellState extends State<PortalShell> {
 }
 
 class _PortalBottomNavBar extends StatelessWidget {
-  const _PortalBottomNavBar({
-    required this.currentIndex,
-    required this.onTap,
-  });
+  const _PortalBottomNavBar({required this.currentIndex, required this.onTap});
 
   final int currentIndex;
   final ValueChanged<int> onTap;

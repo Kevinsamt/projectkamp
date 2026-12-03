@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/job_detail_page.dart';
+import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
@@ -245,10 +246,7 @@ class _CompanyDirectoryCard extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.textMuted,
-            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
           ],
         ),
       ),
@@ -282,6 +280,8 @@ class CompanyDetailPage extends StatefulWidget {
 class _CompanyDetailPageState extends State<CompanyDetailPage> {
   @override
   Widget build(BuildContext context) {
+    // Berlangganan store: tampilan ikut berubah setelah login / melamar.
+    PortalScope.of(context);
     final companyJobs = widget.allJobs
         .where((job) => job.companyId == widget.company.id)
         .toList();
@@ -327,10 +327,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                               Flexible(
                                 child: Text(
                                   widget.company.name,
-                                  style: headingStyle(
-                                    19,
-                                    color: Colors.white,
-                                  ),
+                                  style: headingStyle(19, color: Colors.white),
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -421,10 +418,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
             ),
             child: Text(
               widget.company.about,
-              style: bodyMutedStyle(
-                size: 13.5,
-                color: AppColors.textPrimary,
-              ),
+              style: bodyMutedStyle(size: 13.5, color: AppColors.textPrimary),
             ),
           ),
           const SizedBox(height: 24),
