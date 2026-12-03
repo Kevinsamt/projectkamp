@@ -4,30 +4,45 @@ import 'package:flutter/material.dart';
 
 enum JobBadgeType { officialPartner, alumniReferral }
 
-/// Status moderasi lowongan. Hanya [approved] yang tampil ke publik.
-enum JobStatus { pending, approved, rejected }
-
-extension JobStatusLabel on JobStatus {
-  String get label => switch (this) {
-    JobStatus.pending => 'Menunggu Verifikasi',
-    JobStatus.approved => 'Tayang',
-    JobStatus.rejected => 'Ditolak',
-  };
-}
-
 /// PAMAS bersifat publik: semua pengguna adalah anggota, tanpa pembedaan
-/// alumni/mahasiswa atau angkatan. Admin hanya untuk pengelola portal.
-enum UserRole { anggota, admin }
+/// alumni/mahasiswa atau angkatan.
+///
+/// - [staff]: pantau akun, verifikasi pendaftar, kelola postingan.
+/// - [admin]: semua akses staff + unggah lowongan resmi, atur peran,
+///   batasi/blokir akun, upload data.
+enum UserRole { anggota, staff, admin }
 
 extension UserRoleLabel on UserRole {
   String get label => switch (this) {
     UserRole.anggota => 'Anggota',
+    UserRole.staff => 'Staff',
     UserRole.admin => 'Admin',
   };
 }
 
-/// Anggota PAMAS (Pasukan Alumni & Mahasiswa Sofyan Tan) yang terdaftar.
-/// Hanya kontak yang terdaftar di sini yang bisa menerima OTP & masuk.
+/// Status akun anggota.
+enum AccountStatus {
+  /// Mendaftar sendiri, menunggu verifikasi staff.
+  pending,
+  active,
+
+  /// Bisa masuk & melihat, tapi tidak bisa posting/komentar/melamar.
+  restricted,
+
+  /// Diblokir: tidak bisa masuk.
+  banned,
+}
+
+extension AccountStatusLabel on AccountStatus {
+  String get label => switch (this) {
+    AccountStatus.pending => 'Perlu verifikasi',
+    AccountStatus.active => 'Aktif',
+    AccountStatus.restricted => 'Dibatasi',
+    AccountStatus.banned => 'Diblokir',
+  };
+}
+
+/// Anggota PAMAS (Pasukan Alumni & Mahasiswa Sofyan Tan).
 class PortalUser {
   const PortalUser({
     required this.id,
@@ -36,7 +51,11 @@ class PortalUser {
     required this.whatsapp,
     required this.role,
     this.university = '',
-    this.isActive = true,
+    this.status = AccountStatus.active,
+    this.education = '',
+    this.skills = '',
+    this.workPreference = '',
+    this.summary = '',
   });
 
   final String id;
@@ -47,9 +66,31 @@ class PortalUser {
 
   /// Universitas asal, tampil di bawah nama pada postingan & profil.
   final String university;
-  final bool isActive;
+  final AccountStatus status;
+
+  /// Pendidikan & jurusan, mis. "S1 Teknik Informatika".
+  final String education;
+
+  /// Keahlian & pengalaman, dipisah koma.
+  final String skills;
+
+  /// Lokasi & preferensi kerja, mis. "Medan / Remote · Full-time".
+  final String workPreference;
+
+  /// Ringkasan kualifikasi singkat.
+  final String summary;
 
   bool get isAdmin => role == UserRole.admin;
+  bool get isStaff => role == UserRole.staff;
+
+  /// Staff & admin masuk ke panel pengelola, bukan portal anggota.
+  bool get canModerate => isAdmin || isStaff;
+
+  /// Bisa masuk aplikasi (semua kecuali yang diblokir).
+  bool get isActive => status != AccountStatus.banned;
+
+  /// Boleh posting, komentar, dan melamar.
+  bool get canParticipate => status == AccountStatus.active;
 
   String get initials => initialsOf(name);
 
@@ -59,7 +100,11 @@ class PortalUser {
     String? whatsapp,
     UserRole? role,
     String? university,
-    bool? isActive,
+    AccountStatus? status,
+    String? education,
+    String? skills,
+    String? workPreference,
+    String? summary,
   }) {
     return PortalUser(
       id: id,
@@ -68,7 +113,11 @@ class PortalUser {
       whatsapp: whatsapp ?? this.whatsapp,
       role: role ?? this.role,
       university: university ?? this.university,
-      isActive: isActive ?? this.isActive,
+      status: status ?? this.status,
+      education: education ?? this.education,
+      skills: skills ?? this.skills,
+      workPreference: workPreference ?? this.workPreference,
+      summary: summary ?? this.summary,
     );
   }
 }
@@ -135,10 +184,6 @@ class JobItem {
     required this.requirements,
     required this.benefits,
     this.verified = true,
-    this.status = JobStatus.approved,
-    this.submittedBy = 'admin',
-    this.submitterName = 'Admin PAMAS',
-    this.rejectionReason,
   });
 
   final String id;
@@ -159,15 +204,6 @@ class JobItem {
   final List<String> benefits;
   final bool verified;
 
-  /// Status moderasi. Lowongan yang diajukan anggota masuk sebagai
-  /// [JobStatus.pending] dan baru tayang setelah disetujui admin.
-  final JobStatus status;
-
-  /// ID pengguna yang mengajukan lowongan.
-  final String submittedBy;
-  final String submitterName;
-  final String? rejectionReason;
-
   JobItem copyWith({
     String? title,
     String? location,
@@ -177,9 +213,6 @@ class JobItem {
     String? description,
     List<String>? requirements,
     List<String>? benefits,
-    JobStatus? status,
-    String? rejectionReason,
-    bool clearRejectionReason = false,
   }) {
     return JobItem(
       id: id,
@@ -199,12 +232,6 @@ class JobItem {
       requirements: requirements ?? this.requirements,
       benefits: benefits ?? this.benefits,
       verified: verified,
-      status: status ?? this.status,
-      submittedBy: submittedBy,
-      submitterName: submitterName,
-      rejectionReason: clearRejectionReason
-          ? null
-          : rejectionReason ?? this.rejectionReason,
     );
   }
 }
@@ -331,7 +358,13 @@ String initialsOf(String name) {
   return letters.isEmpty ? '?' : letters;
 }
 
-enum NotificationType { like, comment, jobApproved, jobRejected }
+enum NotificationType {
+  like,
+  comment,
+
+  /// Akun diverifikasi / dibatasi, atau postingan dihapus admin.
+  moderation,
+}
 
 /// Notifikasi untuk satu anggota (ikon lonceng di bar atas).
 class AppNotification {
@@ -616,12 +649,23 @@ const sampleUsers = <PortalUser>[
     role: UserRole.admin,
   ),
   PortalUser(
+    id: 'u-staff',
+    name: 'Nadia Putri',
+    email: 'nadia.staff@gmail.com',
+    whatsapp: '6281200000002',
+    role: UserRole.staff,
+  ),
+  PortalUser(
     id: 'u-andi',
     name: 'Andi Pratama',
     email: 'andi@example.com',
     whatsapp: '6281234567890',
     role: UserRole.anggota,
     university: 'Universitas Sumatera Utara',
+    education: 'S1 Teknik Informatika',
+    skills: 'Flutter, Digital marketing, Meta Ads, analisis data',
+    workPreference: 'Medan / Remote · Full-time',
+    summary: 'Developer junior yang tertarik pada produk digital.',
   ),
   PortalUser(
     id: 'u-sari',
@@ -630,6 +674,22 @@ const sampleUsers = <PortalUser>[
     whatsapp: '6281298765432',
     role: UserRole.anggota,
     university: 'Universitas Negeri Medan',
+    education: 'S1 Manajemen',
+    skills: 'Microsoft Excel, administrasi, arsip digital',
+    workPreference: 'Medan · Management Trainee',
+  ),
+  PortalUser(
+    id: 'u-rizky',
+    name: 'Rizky Ramadhan',
+    email: 'rizky.ramadhan@gmail.com',
+    whatsapp: '6281377788899',
+    role: UserRole.anggota,
+    status: AccountStatus.pending,
+    university: 'Universitas HKBP Nommensen',
+    education: 'D3 Akuntansi',
+    skills: 'Pembukuan, Microsoft Excel',
+    workPreference: 'Deli Serdang, Sumatera Utara',
+    summary: 'Baru lulus, mencari posisi staff keuangan.',
   ),
 ];
 
@@ -641,9 +701,9 @@ const samplePosts = <FeedPost>[
     category: PostCategory.pengumuman,
     createdAgo: '1 jam lalu',
     content:
-        'Halo Pasukan! Mulai bulan ini setiap info lowongan yang dibagikan '
-        'anggota akan diverifikasi admin dulu sebelum tayang di tab Lowongan. '
-        'Yuk terus berbagi peluang untuk sesama anggota PAMAS.',
+        'Halo Pasukan! Semua lowongan di tab Lowongan diunggah langsung oleh '
+        'admin PAMAS, jadi dipastikan resmi. Yuk saling berbagi cerita dan '
+        'semangat di Beranda.',
     likedBy: {'u-andi', 'u-sari'},
     media: [
       PostMedia(
@@ -705,35 +765,6 @@ const sampleNotifications = <AppNotification>[
     message: 'Sari Lubis menyukai postinganmu.',
     createdAgo: '2 jam lalu',
     postId: 'post-2',
-  ),
-];
-
-/// Contoh lowongan yang diajukan anggota dan masih menunggu verifikasi admin.
-const samplePendingJobs = <JobItem>[
-  JobItem(
-    id: 'job-p1',
-    companyId: 'pt-musim-mas',
-    title: 'Management Trainee Supply Chain',
-    company: 'PT Musim Mas',
-    location: 'Medan, Sumatera Utara',
-    workType: 'Full-time',
-    workMode: 'On-site',
-    postedAgo: 'Diajukan 3 jam lalu',
-    badgeType: JobBadgeType.alumniReferral,
-    badgeLabel: 'Alumni Referral',
-    logoText: 'M',
-    logoSubtext: 'MUSIM MAS',
-    logoColor: Color(0xFF059669),
-    description:
-        'Program pengembangan 12 bulan untuk lulusan baru di divisi rantai pasok, rotasi ke gudang, logistik, dan perencanaan produksi.',
-    requirements: [
-      'S1 Teknik Industri, Manajemen, atau bidang relevan.',
-      'IPK minimal 3,00 dan bersedia rotasi lokasi.',
-    ],
-    benefits: ['Mentoring langsung dari alumni senior'],
-    status: JobStatus.pending,
-    submittedBy: 'u-sari',
-    submitterName: 'Sari Lubis',
   ),
 ];
 

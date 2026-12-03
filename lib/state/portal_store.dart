@@ -15,23 +15,15 @@ class PortalStore extends ChangeNotifier {
   final OtpService otpService;
 
   final List<PortalUser> _users = [...sampleUsers];
-  final List<JobItem> _jobs = [...sampleJobs, ...samplePendingJobs];
+  final List<JobItem> _jobs = [...sampleJobs];
   PortalUser? _currentUser;
   int _idCounter = 0;
 
   PortalUser? get currentUser => _currentUser;
   List<PortalUser> get users => List.unmodifiable(_users);
-  List<JobItem> get allJobs => List.unmodifiable(_jobs);
 
-  /// Lowongan yang sudah diverifikasi admin — satu-satunya yang tampil publik.
-  List<JobItem> get approvedJobs =>
-      _jobs.where((j) => j.status == JobStatus.approved).toList();
-
-  List<JobItem> get pendingJobs =>
-      _jobs.where((j) => j.status == JobStatus.pending).toList();
-
-  List<JobItem> jobsSubmittedBy(String userId) =>
-      _jobs.where((j) => j.submittedBy == userId).toList();
+  /// Semua lowongan (diunggah admin, sudah resmi).
+  List<JobItem> get jobs => List.unmodifiable(_jobs);
 
   String _nextId(String prefix) =>
       '$prefix-${DateTime.now().microsecondsSinceEpoch}-${_idCounter++}';
@@ -100,6 +92,7 @@ class PortalStore extends ChangeNotifier {
 
   /// Mengembalikan `false` bila sudah pernah melamar.
   bool applyJob(JobItem job) {
+    if (!(_currentUser?.canParticipate ?? false)) return false;
     if (!appliedJobIds.add(job.id)) return false;
     applications.insert(
       0,
@@ -116,63 +109,23 @@ class PortalStore extends ChangeNotifier {
 
   // ------------------------------------------------------------ Lowongan
 
-  /// Anggota mengajukan lowongan → masuk antrean verifikasi admin.
-  /// Admin yang memposting langsung tayang.
-  JobItem submitJob(JobDraft draft) {
-    final user = _currentUser;
-    final byAdmin = user?.isAdmin ?? false;
-    final job = draft.toJob(
-      id: _nextId('job'),
-      status: byAdmin ? JobStatus.approved : JobStatus.pending,
-      submittedBy: user?.id ?? 'anon',
-      submitterName: user?.name ?? 'Anonim',
-      postedAgo: byAdmin ? 'Baru saja' : 'Diajukan baru saja',
-    );
+  /// Lowongan hanya diunggah admin, jadi semuanya resmi dan langsung tayang.
+  /// Mengembalikan `null` bila yang memanggil bukan admin.
+  JobItem? postJob(JobDraft draft) {
+    if (!(_currentUser?.isAdmin ?? false)) return null;
+    final job = draft.toJob(id: _nextId('job'), postedAgo: 'Baru saja');
     _jobs.insert(0, job);
     notifyListeners();
     return job;
   }
 
-  void approveJob(String jobId) {
-    _updateJob(
-      jobId,
-      (job) => job.copyWith(
-        status: JobStatus.approved,
-        postedAgo: 'Baru saja',
-        clearRejectionReason: true,
-      ),
-    );
-    final job = _jobs.where((j) => j.id == jobId).firstOrNull;
-    if (job != null) {
-      _notify(
-        job.submittedBy,
-        NotificationType.jobApproved,
-        'Lowongan "${job.title}" disetujui admin dan sudah tayang.',
-        jobId: jobId,
-      );
-    }
+  void updateJob(JobItem updated) {
+    if (!(_currentUser?.isAdmin ?? false)) return;
+    _updateJob(updated.id, (_) => updated);
   }
-
-  void rejectJob(String jobId, String reason) {
-    _updateJob(
-      jobId,
-      (job) =>
-          job.copyWith(status: JobStatus.rejected, rejectionReason: reason),
-    );
-    final job = _jobs.where((j) => j.id == jobId).firstOrNull;
-    if (job != null) {
-      _notify(
-        job.submittedBy,
-        NotificationType.jobRejected,
-        'Lowongan "${job.title}" ditolak admin: $reason',
-        jobId: jobId,
-      );
-    }
-  }
-
-  void updateJob(JobItem updated) => _updateJob(updated.id, (_) => updated);
 
   void deleteJob(String jobId) {
+    if (!(_currentUser?.isAdmin ?? false)) return;
     _jobs.removeWhere((j) => j.id == jobId);
     notifyListeners();
   }
@@ -207,6 +160,7 @@ class PortalStore extends ChangeNotifier {
     final user = _currentUser;
     final text = content.trim();
     if (user == null || (text.isEmpty && media.isEmpty)) return null;
+    if (!user.canParticipate) return null;
     if (!MediaLimits.isWithinLimits(media)) return null;
     final post = FeedPost(
       id: _nextId('post'),
@@ -214,7 +168,7 @@ class PortalStore extends ChangeNotifier {
       authorName: user.name,
       content: text,
       createdAgo: 'Baru saja',
-      category: user.isAdmin ? PostCategory.pengumuman : category,
+      category: user.canModerate ? PostCategory.pengumuman : category,
       media: List.unmodifiable(media),
     );
     _posts.insert(0, post);
@@ -246,7 +200,7 @@ class PortalStore extends ChangeNotifier {
   void addComment(String postId, String text) {
     final user = _currentUser;
     final body = text.trim();
-    if (user == null || body.isEmpty) return;
+    if (user == null || body.isEmpty || !user.canParticipate) return;
     _updatePost(
       postId,
       (post) => post.copyWith(
@@ -330,14 +284,46 @@ class PortalStore extends ChangeNotifier {
   /// Hanya penulis atau admin yang boleh menghapus.
   bool canDeletePost(FeedPost post) {
     final user = _currentUser;
-    return user != null && (user.isAdmin || user.id == post.authorId);
+    return user != null && (user.canModerate || user.id == post.authorId);
   }
 
+  /// Penulis menghapus postingannya sendiri, atau staff/admin menghapus
+  /// postingan yang tidak relevan (penulis diberi notifikasi).
   void deletePost(String postId) {
     final post = findPost(postId);
     if (post == null || !canDeletePost(post)) return;
     _posts.removeWhere((p) => p.id == postId);
     notifyListeners();
+    if (post.authorId != _currentUser?.id) {
+      _notify(
+        post.authorId,
+        NotificationType.moderation,
+        'Postinganmu dihapus admin karena tidak sesuai aturan komunitas.',
+      );
+    }
+  }
+
+  /// Penulis komentar, pemilik postingan, atau staff/admin.
+  bool canDeleteComment(FeedPost post, FeedComment comment) {
+    final user = _currentUser;
+    return user != null &&
+        (user.canModerate ||
+            user.id == comment.authorId ||
+            user.id == post.authorId);
+  }
+
+  void deleteComment(String postId, String commentId) {
+    final post = findPost(postId);
+    final comment = post?.comments.where((c) => c.id == commentId).firstOrNull;
+    if (post == null || comment == null || !canDeleteComment(post, comment)) {
+      return;
+    }
+    _updatePost(
+      postId,
+      (p) => p.copyWith(
+        comments: p.comments.where((c) => c.id != commentId).toList(),
+      ),
+    );
   }
 
   void _updatePost(String postId, FeedPost Function(FeedPost) change) {
@@ -373,7 +359,12 @@ class PortalStore extends ChangeNotifier {
   }
 
   /// Anggota yang boleh muncul di pencarian & profil publik.
-  bool isPublicMember(PortalUser user) => user.isActive && !user.isAdmin;
+  /// Staff/admin, pendaftar yang belum diverifikasi, dan akun diblokir
+  /// tidak tampil ke publik.
+  bool isPublicMember(PortalUser user) =>
+      user.role == UserRole.anggota &&
+      (user.status == AccountStatus.active ||
+          user.status == AccountStatus.restricted);
 
   /// Profil publik anggota, `null` untuk admin / akun nonaktif / tak dikenal.
   PortalUser? publicMemberById(String userId) {
@@ -389,6 +380,79 @@ class PortalStore extends ChangeNotifier {
     _users[index] = updated;
     if (_currentUser?.id == updated.id) _currentUser = updated;
     notifyListeners();
+  }
+
+  /// Pendaftaran mandiri (setelah OTP). Akun berstatus menunggu verifikasi
+  /// staff. Mengembalikan `null` bila email/nomor sudah terdaftar.
+  PortalUser? registerMember({
+    required String name,
+    required String email,
+    required String whatsapp,
+    String university = '',
+    String education = '',
+    String skills = '',
+    String workPreference = '',
+  }) {
+    final taken = _users.any(
+      (u) =>
+          u.email.toLowerCase() == email.trim().toLowerCase() ||
+          normalizePhone(u.whatsapp) == normalizePhone(whatsapp),
+    );
+    if (taken) return null;
+    final user = PortalUser(
+      id: _nextId('u'),
+      name: name.trim(),
+      email: email.trim(),
+      whatsapp: normalizePhone(whatsapp),
+      role: UserRole.anggota,
+      status: AccountStatus.pending,
+      university: university.trim(),
+      education: education.trim(),
+      skills: skills.trim(),
+      workPreference: workPreference.trim(),
+    );
+    _users.add(user);
+    notifyListeners();
+    return user;
+  }
+
+  /// Anggota memperbarui profilnya sendiri.
+  void updateMyProfile(PortalUser updated) {
+    final me = _currentUser;
+    if (me == null || me.id != updated.id) return;
+    // Peran & status tidak bisa diubah sendiri.
+    updateUser(updated.copyWith(role: me.role, status: me.status));
+  }
+
+  /// Staff boleh memverifikasi pendaftar; mengubah ke dibatasi/diblokir
+  /// (atau membuka kembali) hanya admin.
+  bool canSetStatus(PortalUser target, AccountStatus status) {
+    final user = _currentUser;
+    if (user == null || !user.canModerate || target.id == user.id) {
+      return false;
+    }
+    if (target.canModerate && !user.isAdmin) return false;
+    if (user.isAdmin) return true;
+    return target.status == AccountStatus.pending &&
+        status == AccountStatus.active;
+  }
+
+  void setAccountStatus(String userId, AccountStatus status) {
+    final target = userById(userId);
+    if (target == null || !canSetStatus(target, status)) return;
+    updateUser(target.copyWith(status: status));
+    final message = switch (status) {
+      AccountStatus.active when target.status == AccountStatus.pending =>
+        'Akunmu sudah diverifikasi. Selamat bergabung di PAMAS!',
+      AccountStatus.active => 'Pembatasan akunmu sudah dicabut.',
+      AccountStatus.restricted =>
+        'Akunmu dibatasi admin: sementara tidak bisa posting, komentar, '
+            'atau melamar.',
+      _ => null,
+    };
+    if (message != null) {
+      _notify(userId, NotificationType.moderation, message);
+    }
   }
 
   /// Tambah anggota hasil upload data. Kontak yang sudah terdaftar dilewati.
@@ -444,13 +508,7 @@ class JobDraft {
   final List<String> requirements;
   final List<String> benefits;
 
-  JobItem toJob({
-    required String id,
-    required JobStatus status,
-    required String submittedBy,
-    required String submitterName,
-    required String postedAgo,
-  }) {
+  JobItem toJob({required String id, required String postedAgo}) {
     final partner = company.partner;
     final name = partner?.name ?? company.customName.trim();
     final initials = name
@@ -481,9 +539,6 @@ class JobDraft {
       requirements: requirements,
       benefits: benefits,
       verified: partner != null,
-      status: status,
-      submittedBy: submittedBy,
-      submitterName: submitterName,
     );
   }
 }

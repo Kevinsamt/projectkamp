@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
-import 'package:sambung_app/screens/my_submissions_page.dart';
+import 'package:sambung_app/screens/edit_profile_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
+import 'package:sambung_app/widgets/profile_details.dart';
 
 class ProfileTab extends StatelessWidget {
   const ProfileTab({
     required this.user,
-    required this.submittedJobs,
     required this.savedCount,
     required this.appliedCount,
     required this.onLogout,
@@ -15,16 +15,12 @@ class ProfileTab extends StatelessWidget {
   });
 
   final PortalUser user;
-  final List<JobItem> submittedJobs;
   final int savedCount;
   final int appliedCount;
   final VoidCallback onLogout;
 
   @override
   Widget build(BuildContext context) {
-    final pendingCount = submittedJobs
-        .where((j) => j.status == JobStatus.pending)
-        .length;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
       children: [
@@ -71,12 +67,14 @@ class ProfileTab extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        const Icon(
-                          Icons.verified_rounded,
-                          size: 17,
-                          color: AppColors.accent,
-                        ),
+                        if (user.status == AccountStatus.active) ...[
+                          const SizedBox(width: 6),
+                          const Icon(
+                            Icons.verified_rounded,
+                            size: 17,
+                            color: AppColors.accent,
+                          ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 3),
@@ -95,15 +93,28 @@ class ProfileTab extends StatelessWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.emeraldSoft,
+                        color: switch (user.status) {
+                          AccountStatus.active => AppColors.emeraldSoft,
+                          AccountStatus.pending => AppColors.amberSoft,
+                          _ => AppColors.tagBg,
+                        },
                         borderRadius: BorderRadius.circular(7),
                       ),
-                      child: const Text(
-                        'Siap Kerja · Terverifikasi',
+                      child: Text(
+                        switch (user.status) {
+                          AccountStatus.active => 'Terverifikasi',
+                          AccountStatus.pending => 'Menunggu verifikasi staff',
+                          AccountStatus.restricted => 'Akun dibatasi',
+                          AccountStatus.banned => 'Diblokir',
+                        },
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.emerald,
+                          color: switch (user.status) {
+                            AccountStatus.active => AppColors.emerald,
+                            AccountStatus.pending => AppColors.amber,
+                            _ => AppColors.textSecondary,
+                          },
                         ),
                       ),
                     ),
@@ -133,15 +144,15 @@ class ProfileTab extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
+        ProfileDetailsCard(user: user, showUniversity: false),
+        const SizedBox(height: 10),
         _ProfileMenuTile(
-          icon: Icons.post_add_rounded,
-          title: 'Lowongan yang Saya Ajukan',
-          subtitle: submittedJobs.isEmpty
-              ? 'Bagikan info loker · diverifikasi admin'
-              : '${submittedJobs.length} pengajuan · $pendingCount menunggu verifikasi',
+          icon: Icons.manage_accounts_outlined,
+          title: 'Edit profil',
+          subtitle: 'Universitas, pendidikan, keahlian, preferensi kerja',
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const MySubmissionsPage()),
+            MaterialPageRoute<void>(builder: (_) => const EditProfilePage()),
           ),
         ),
         const SizedBox(height: 10),
@@ -162,16 +173,6 @@ class ProfileTab extends StatelessWidget {
           onTap: () => showPortalSnackBar(
             context,
             'Menampilkan daftar sertifikat alumni.',
-          ),
-        ),
-        const SizedBox(height: 10),
-        _ProfileMenuTile(
-          icon: Icons.tune_rounded,
-          title: 'Preferensi Karier',
-          subtitle: 'Medan / Remote · Full-time',
-          onTap: () => showPortalSnackBar(
-            context,
-            'Preferensi karier dapat diubah kapan saja.',
           ),
         ),
         const SizedBox(height: 18),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/otp_verification_page.dart';
+import 'package:sambung_app/screens/register_page.dart';
 import 'package:sambung_app/services/otp_service.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -8,13 +9,33 @@ import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Pastikan pengguna sudah login. Tamu akan dibawa ke [LoginScreen];
 /// mengembalikan `true` bila setelahnya sudah masuk sebagai anggota (bukan
-/// admin — admin langsung dialihkan ke panel admin).
+/// staff/admin — mereka langsung dialihkan ke panel pengelola).
 Future<bool> ensureSignedIn(BuildContext context, {String? reason}) async {
   final store = PortalScope.read(context);
   if (store.currentUser != null) return true;
   await openLoginScreen(context, reason: reason);
   final user = store.currentUser;
-  return user != null && !user.isAdmin;
+  return user != null && !user.canModerate;
+}
+
+/// Seperti [ensureSignedIn], tapi juga mensyaratkan akun aktif: pendaftar
+/// yang belum diverifikasi dan akun yang dibatasi tidak bisa posting,
+/// berkomentar, atau melamar.
+Future<bool> ensureCanParticipate(
+  BuildContext context, {
+  required String reason,
+}) async {
+  final ok = await ensureSignedIn(context, reason: reason);
+  if (!ok || !context.mounted) return false;
+  final user = PortalScope.read(context).currentUser!;
+  if (user.canParticipate) return true;
+  showPortalSnackBar(
+    context,
+    user.status == AccountStatus.pending
+        ? 'Akunmu masih menunggu verifikasi staff PAMAS.'
+        : 'Akunmu sedang dibatasi admin. Hubungi admin PAMAS.',
+  );
+  return false;
 }
 
 Future<void> openLoginScreen(BuildContext context, {String? reason}) {
@@ -26,9 +47,9 @@ Future<void> openLoginScreen(BuildContext context, {String? reason}) {
   );
 }
 
-/// Login anggota PAMAS: hanya kontak yang terdaftar (diunggah admin) yang bisa
-/// menerima kode OTP lewat WhatsApp atau Gmail. Dibuka sebagai halaman di atas
-/// Beranda dan menutup sendiri setelah berhasil masuk.
+/// Masuk / daftar anggota PAMAS dengan kode OTP WhatsApp atau Gmail. Kontak
+/// yang belum terdaftar diarahkan ke formulir pendaftaran setelah OTP.
+/// Dibuka sebagai halaman di atas Beranda dan menutup sendiri setelah masuk.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({this.reason, super.key});
 
@@ -55,17 +76,30 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  /// Ganti Gmail ↔ WhatsApp: kosongkan isian & pesan error kanal sebelumnya.
+  void _switchChannel({required bool whatsapp}) {
+    if (whatsapp == _useWhatsApp) return;
+    _formKey.currentState?.reset();
+    _addressController.clear();
+    setState(() {
+      _useWhatsApp = whatsapp;
+      _accountError = null;
+    });
+  }
+
   void _completeLogin(PortalStore store, PortalUser user) {
     showPortalSnackBar(
       context,
-      user.isAdmin
-          ? 'Login admin berhasil. Selamat bekerja, ${user.name}!'
+      user.canModerate
+          ? 'Masuk sebagai ${user.role.label}. Selamat bekerja, ${user.name}!'
+          : user.status == AccountStatus.pending
+          ? 'Pendaftaran berhasil. Akunmu menunggu verifikasi staff.'
           : 'Login berhasil. Selamat datang kembali, ${user.name.split(' ').first}!',
     );
     store.signIn(user);
     final navigator = Navigator.of(context);
-    if (user.isAdmin) {
-      // Admin langsung ke panel admin, tutup semua halaman publik.
+    if (user.canModerate) {
+      // Staff/admin langsung ke panel, tutup semua halaman publik.
       navigator.popUntil((route) => route.isFirst);
     } else {
       navigator.pop();
@@ -86,19 +120,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final store = PortalScope.read(context);
     final contact = _addressController.text.trim();
-    final user = store.findUserByContact(_channel, contact);
-    if (user == null) {
-      setState(
-        () => _accountError = _useWhatsApp
-            ? 'Nomor belum terdaftar sebagai anggota PAMAS. Hubungi admin.'
-            : 'Email belum terdaftar sebagai anggota PAMAS. Hubungi admin.',
-      );
-      return;
-    }
-    if (!user.isActive) {
-      setState(
-        () => _accountError = 'Akun dinonaktifkan. Hubungi admin PAMAS.',
-      );
+    final existing = store.findUserByContact(_channel, contact);
+    if (existing != null && !existing.isActive) {
+      setState(() => _accountError = 'Akun diblokir. Hubungi admin PAMAS.');
       return;
     }
 
@@ -116,7 +140,18 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     );
-    if (verified == true && mounted) _completeLogin(store, user);
+    if (verified != true || !mounted) return;
+    if (existing != null) {
+      _completeLogin(store, existing);
+      return;
+    }
+    // Kontak baru → lengkapi pendaftaran.
+    final registered = await Navigator.of(context).push<PortalUser>(
+      MaterialPageRoute(
+        builder: (_) => RegisterPage(channel: _channel, contact: destination),
+      ),
+    );
+    if (registered != null && mounted) _completeLogin(store, registered);
   }
 
   @override
@@ -330,18 +365,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           _LoginMethodTab(
                             label: 'Gmail',
                             selected: !_useWhatsApp,
-                            onTap: () => setState(() {
-                              _useWhatsApp = false;
-                              _accountError = null;
-                            }),
+                            onTap: () => _switchChannel(whatsapp: false),
                           ),
                           _LoginMethodTab(
                             label: 'WhatsApp',
                             selected: _useWhatsApp,
-                            onTap: () => setState(() {
-                              _useWhatsApp = true;
-                              _accountError = null;
-                            }),
+                            onTap: () => _switchChannel(whatsapp: true),
                           ),
                         ],
                       ),
@@ -442,7 +471,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 16),
                     const Center(
                       child: Text(
-                        'Akun demo: andi@example.com (alumni) · '
+                        'Belum terdaftar? Masukkan kontakmu, lalu lengkapi '
+                        'pendaftaran setelah OTP.\nDemo: andi@example.com · '
+                        'nadia.staff@gmail.com (staff) · '
                         'admin.pamas@gmail.com (admin)',
                         textAlign: TextAlign.center,
                         style: TextStyle(

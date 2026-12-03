@@ -28,8 +28,8 @@ class AdminPostsTab extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Postingan anggota tampil langsung di Beranda. Hapus lewat menu ⋯ '
-          'bila melanggar aturan komunitas.',
+          'Pantau postingan anggota di Beranda. Hapus lewat menu ⋯ bila '
+          'tidak relevan; penulis akan diberi notifikasi.',
           style: bodyMutedStyle(size: 13),
         ),
         const SizedBox(height: 14),

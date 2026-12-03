@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/admin/admin_jobs_tab.dart';
 import 'package:sambung_app/screens/admin/admin_posts_tab.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
 import 'package:sambung_app/screens/admin/admin_users_tab.dart';
-import 'package:sambung_app/screens/admin/admin_verification_tab.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
-/// Panel admin PAMAS (aplikasi perantara): verifikasi & posting lowongan,
-/// kelola pengguna, dan upload data anggota. Hanya bisa diakses setelah login
-/// OTP WhatsApp/Gmail dengan akun berperan admin.
+enum _Page { dashboard, jobs, posts, members }
+
+/// Panel pengelola PAMAS (masuk lewat OTP): pantau semua akun, kelola
+/// postingan anggota, dan (khusus admin) unggah lowongan resmi.
+///
+/// - Staff: verifikasi pendaftar, hapus postingan yang tidak relevan.
+/// - Admin: semua akses staff + unggah/kelola lowongan, atur peran,
+///   batasi/blokir akun, upload data anggota.
 class AdminShell extends StatefulWidget {
   const AdminShell({required this.onLogout, super.key});
 
@@ -21,74 +26,99 @@ class AdminShell extends StatefulWidget {
 }
 
 class _AdminShellState extends State<AdminShell> {
-  int _index = 0;
+  _Page _page = _Page.dashboard;
 
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
-    final pendingCount = store.pendingJobs.length;
+    final isAdmin = store.currentUser?.isAdmin ?? false;
+    final pendingMembers = store.users
+        .where((u) => u.status == AccountStatus.pending)
+        .length;
+
+    // Lowongan hanya dikelola admin, jadi tab-nya tidak tampil untuk staff.
     final pages = [
-      _AdminDashboard(onNavigate: (i) => setState(() => _index = i)),
-      const AdminVerificationTab(),
-      const AdminJobsTab(),
-      const AdminUsersTab(),
-      const AdminPostsTab(),
+      _Page.dashboard,
+      if (isAdmin) _Page.jobs,
+      _Page.posts,
+      _Page.members,
     ];
+    final index = pages.indexOf(_page).clamp(0, pages.length - 1);
+
+    Widget body(_Page page) => switch (page) {
+      _Page.dashboard => _Dashboard(
+        onNavigate: (p) => setState(() => _page = p),
+      ),
+      _Page.jobs => const AdminJobsTab(),
+      _Page.posts => const AdminPostsTab(),
+      _Page.members => const AdminUsersTab(),
+    };
+
+    NavigationDestination destination(_Page page) {
+      final (icon, selected, label, count) = switch (page) {
+        _Page.dashboard => (
+          Icons.dashboard_outlined,
+          Icons.dashboard_rounded,
+          'Dasbor',
+          0,
+        ),
+        _Page.jobs => (
+          Icons.work_outline_rounded,
+          Icons.work_rounded,
+          'Lowongan',
+          0,
+        ),
+        _Page.posts => (
+          Icons.forum_outlined,
+          Icons.forum_rounded,
+          'Postingan',
+          0,
+        ),
+        _Page.members => (
+          Icons.group_outlined,
+          Icons.group_rounded,
+          'Anggota',
+          pendingMembers,
+        ),
+      };
+      return NavigationDestination(
+        icon: Badge(
+          isLabelVisible: count > 0,
+          label: Text('$count'),
+          child: Icon(icon),
+        ),
+        selectedIcon: Badge(
+          isLabelVisible: count > 0,
+          label: Text('$count'),
+          child: Icon(selected),
+        ),
+        label: label,
+      );
+    }
 
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
             PortalTopBar(
-              initials: store.currentUser?.initials ?? 'AD',
+              initials: store.currentUser?.initials ?? '?',
               onAvatarTap: () => _confirmLogout(context),
             ),
             Expanded(
-              child: IndexedStack(index: _index, children: pages),
+              child: IndexedStack(
+                index: index,
+                children: [for (final p in pages) body(p)],
+              ),
             ),
           ],
         ),
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
+        selectedIndex: index,
         backgroundColor: AppColors.surface,
         indicatorColor: AppColors.brandSoft,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard_rounded),
-            label: 'Dasbor',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: pendingCount > 0,
-              label: Text('$pendingCount'),
-              child: const Icon(Icons.fact_check_outlined),
-            ),
-            selectedIcon: Badge(
-              isLabelVisible: pendingCount > 0,
-              label: Text('$pendingCount'),
-              child: const Icon(Icons.fact_check_rounded),
-            ),
-            label: 'Verifikasi',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.work_outline_rounded),
-            selectedIcon: Icon(Icons.work_rounded),
-            label: 'Lowongan',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.group_outlined),
-            selectedIcon: Icon(Icons.group_rounded),
-            label: 'Pengguna',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.forum_outlined),
-            selectedIcon: Icon(Icons.forum_rounded),
-            label: 'Postingan',
-          ),
-        ],
+        onDestinationSelected: (i) => setState(() => _page = pages[i]),
+        destinations: [for (final p in pages) destination(p)],
       ),
     );
   }
@@ -97,7 +127,7 @@ class _AdminShellState extends State<AdminShell> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Keluar dari panel admin?'),
+        title: const Text('Keluar dari panel?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -114,24 +144,28 @@ class _AdminShellState extends State<AdminShell> {
   }
 }
 
-class _AdminDashboard extends StatelessWidget {
-  const _AdminDashboard({required this.onNavigate});
+class _Dashboard extends StatelessWidget {
+  const _Dashboard({required this.onNavigate});
 
-  final ValueChanged<int> onNavigate;
+  final ValueChanged<_Page> onNavigate;
 
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
-    final user = store.currentUser;
-    final members = store.users.where((u) => !u.isAdmin).toList();
+    final user = store.currentUser!;
+    final members = store.users.where((u) => u.role == UserRole.anggota);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
       children: [
-        Text('Panel Admin PAMAS', style: headingStyle(24)),
+        Text('Panel ${user.role.label} PAMAS', style: headingStyle(24)),
         const SizedBox(height: 4),
         Text(
-          'Masuk sebagai ${user?.name ?? '-'} · terverifikasi OTP',
+          user.isAdmin
+              ? 'Pantau semua akun, kelola postingan anggota, dan unggah '
+                    'lowongan resmi.'
+              : 'Pantau akun, verifikasi pendaftar, dan kelola postingan '
+                    'anggota.',
           style: bodyMutedStyle(size: 13),
         ),
         const SizedBox(height: 18),
@@ -144,32 +178,36 @@ class _AdminDashboard extends StatelessWidget {
           childAspectRatio: 1.6,
           children: [
             _StatCard(
-              label: 'Menunggu verifikasi',
-              value: store.pendingJobs.length,
-              icon: Icons.hourglass_top_rounded,
-              color: AppColors.amber,
-              onTap: () => onNavigate(1),
-            ),
-            _StatCard(
-              label: 'Lowongan tayang',
-              value: store.approvedJobs.length,
-              icon: Icons.work_rounded,
-              color: AppColors.emerald,
-              onTap: () => onNavigate(2),
-            ),
-            _StatCard(
-              label: 'Anggota terdaftar',
-              value: members.length,
+              label: 'Anggota aktif',
+              value: members
+                  .where((u) => u.status == AccountStatus.active)
+                  .length,
               icon: Icons.group_rounded,
-              color: AppColors.blue,
-              onTap: () => onNavigate(3),
+              color: AppColors.emerald,
+              onTap: () => onNavigate(_Page.members),
             ),
             _StatCard(
-              label: 'Akun nonaktif',
-              value: members.where((u) => !u.isActive).length,
-              icon: Icons.person_off_rounded,
-              color: AppColors.danger,
-              onTap: () => onNavigate(3),
+              label: 'Pendaftar menunggu',
+              value: members
+                  .where((u) => u.status == AccountStatus.pending)
+                  .length,
+              icon: Icons.person_add_alt_1_rounded,
+              color: AppColors.amber,
+              onTap: () => onNavigate(_Page.members),
+            ),
+            _StatCard(
+              label: 'Postingan',
+              value: store.posts.length,
+              icon: Icons.forum_rounded,
+              color: AppColors.blue,
+              onTap: () => onNavigate(_Page.posts),
+            ),
+            _StatCard(
+              label: 'Lowongan resmi',
+              value: store.jobs.length,
+              icon: Icons.work_rounded,
+              color: AppColors.brand,
+              onTap: user.isAdmin ? () => onNavigate(_Page.jobs) : null,
             ),
           ],
         ),
@@ -177,37 +215,33 @@ class _AdminDashboard extends StatelessWidget {
         Text('Aksi cepat', style: headingStyle(16)),
         const SizedBox(height: 10),
         _QuickAction(
-          icon: Icons.fact_check_rounded,
-          title: 'Verifikasi lowongan',
-          subtitle: 'Setujui atau tolak lowongan yang diajukan anggota',
-          onTap: () => onNavigate(1),
-        ),
-        _QuickAction(
-          icon: Icons.post_add_rounded,
-          title: 'Posting lowongan baru',
-          subtitle: 'Lowongan dari admin langsung tayang',
-          onTap: () => openAdminPostJob(context),
-        ),
-        _QuickAction(
-          icon: Icons.upload_file_rounded,
-          title: 'Upload data anggota',
-          subtitle: 'Impor daftar anggota PAMAS (CSV)',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const AdminUploadPage()),
-          ),
-        ),
-        _QuickAction(
-          icon: Icons.campaign_rounded,
-          title: 'Moderasi postingan',
-          subtitle: 'Buat pengumuman atau hapus postingan yang melanggar',
-          onTap: () => onNavigate(4),
-        ),
-        _QuickAction(
           icon: Icons.manage_accounts_rounded,
-          title: 'Edit pengguna',
-          subtitle: 'Ubah data, peran, atau nonaktifkan akun',
-          onTap: () => onNavigate(3),
+          title: 'Pantau akun',
+          subtitle: 'Verifikasi pendaftar, lihat profil, batasi akun',
+          onTap: () => onNavigate(_Page.members),
         ),
+        _QuickAction(
+          icon: Icons.forum_rounded,
+          title: 'Kelola postingan',
+          subtitle: 'Hapus postingan yang tidak relevan',
+          onTap: () => onNavigate(_Page.posts),
+        ),
+        if (user.isAdmin) ...[
+          _QuickAction(
+            icon: Icons.post_add_rounded,
+            title: 'Unggah lowongan',
+            subtitle: 'Langsung tayang sebagai lowongan resmi',
+            onTap: () => openAdminPostJob(context),
+          ),
+          _QuickAction(
+            icon: Icons.upload_file_rounded,
+            title: 'Upload data anggota',
+            subtitle: 'Impor daftar anggota PAMAS (CSV)',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const AdminUploadPage()),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -226,18 +260,18 @@ class _StatCard extends StatelessWidget {
   final int value;
   final IconData icon;
   final Color color;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.border),
         ),
         child: Column(
@@ -279,7 +313,7 @@ class _QuickAction extends StatelessWidget {
       child: Material(
         color: AppColors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           side: const BorderSide(color: AppColors.border),
         ),
         child: ListTile(

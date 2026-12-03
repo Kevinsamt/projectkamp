@@ -40,7 +40,7 @@ class InitialsAvatar extends StatelessWidget {
 
 /// Buka halaman tulis postingan (minta login dulu bila tamu).
 Future<void> openCreatePost(BuildContext context) async {
-  final ok = await ensureSignedIn(
+  final ok = await ensureCanParticipate(
     context,
     reason: 'Masuk untuk membuat postingan.',
   );
@@ -549,6 +549,7 @@ class _FeedPostCardState extends State<FeedPostCard> {
                 ),
                 if (store.canDeletePost(post))
                   PopupMenuButton<String>(
+                    key: Key('post-menu-${post.id}'),
                     tooltip: 'Opsi postingan',
                     icon: const Icon(
                       Icons.more_horiz_rounded,
@@ -815,6 +816,19 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                                 ),
                               ),
                             ),
+                            if (store.canDeleteComment(post, c))
+                              IconButton(
+                                key: Key('comment-delete-${c.id}'),
+                                tooltip: 'Hapus komentar',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 18,
+                                  color: AppColors.textMuted,
+                                ),
+                                onPressed: () =>
+                                    store.deleteComment(post.id, c.id),
+                              ),
                           ],
                         );
                       },
@@ -825,7 +839,17 @@ class _CommentsSheetState extends State<_CommentsSheet> {
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-                child: user == null
+                child: user != null && !user.canParticipate
+                    ? Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(
+                          user.status == AccountStatus.pending
+                              ? 'Akunmu menunggu verifikasi staff sebelum bisa berkomentar.'
+                              : 'Akunmu sedang dibatasi, tidak bisa berkomentar.',
+                          style: bodyMutedStyle(size: 12.5),
+                        ),
+                      )
+                    : user == null
                     ? FilledButton(
                         onPressed: () {
                           // Context sheet tidak valid lagi setelah pop,

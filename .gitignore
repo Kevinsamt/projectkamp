@@ -50,3 +50,4 @@ app.*.map.json
 # Tidak ikut repo
 php/
 .claude/
+admin-staff-panel-web/

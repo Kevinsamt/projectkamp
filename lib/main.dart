@@ -53,7 +53,7 @@ class _SambungAppState extends State<SambungApp> {
       theme: _buildTheme(),
       // Tanpa login langsung ke Beranda (mode tamu). Login hanya diminta
       // saat melamar / aksi pribadi lain, lihat [ensureSignedIn].
-      home: user?.isAdmin ?? false
+      home: user?.canModerate ?? false
           ? AdminShell(key: ValueKey(user!.id), onLogout: _store.signOut)
           : PortalShell(
               key: const ValueKey('portal'),
@@ -148,7 +148,7 @@ class _PortalShellState extends State<PortalShell> {
   }
 
   Future<void> _applyJob(JobItem job) async {
-    final ok = await ensureSignedIn(
+    final ok = await ensureCanParticipate(
       context,
       reason: 'Masuk dulu untuk mengirim lamaran ke ${job.company}.',
     );
@@ -170,7 +170,7 @@ class _PortalShellState extends State<PortalShell> {
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
     final user = store.currentUser;
-    final jobs = store.approvedJobs;
+    final jobs = store.jobs;
     final savedIds = store.savedJobIds;
     final appliedIds = store.appliedJobIds;
     final pages = <Widget>[
@@ -208,12 +208,11 @@ class _PortalShellState extends State<PortalShell> {
               title: 'Profil',
               message:
                   'Masuk sebagai anggota PAMAS untuk melamar, menyimpan '
-                  'lowongan, dan mengajukan info loker.',
+                  'lowongan, dan berbagi di Beranda.',
               icon: Icons.person_outline_rounded,
             )
           : ProfileTab(
               user: user,
-              submittedJobs: store.jobsSubmittedBy(user.id),
               savedCount: savedIds.length,
               appliedCount: store.applications.length,
               onLogout: _logout,

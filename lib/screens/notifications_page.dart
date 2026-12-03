@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
-import 'package:sambung_app/screens/my_submissions_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
@@ -73,13 +72,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   void _open(AppNotification n) {
-    if (n.postId != null) {
-      showCommentsSheet(context, n.postId!);
-    } else if (n.jobId != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const MySubmissionsPage()),
-      );
-    }
+    if (n.postId != null) showCommentsSheet(context, n.postId!);
   }
 
   @override
@@ -104,8 +97,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
               icon: Icons.notifications_off_outlined,
               title: 'Anda belum masuk',
               message:
-                  'Masuk lewat tab Profil untuk melihat notifikasi suka, '
-                  'komentar, dan status lowongan yang Anda ajukan.',
+                  'Masuk lewat tab Profil untuk melihat notifikasi suka '
+                  'dan komentar.',
               action: FilledButton(
                 onPressed: () {
                   Navigator.of(context).pop();
@@ -120,8 +113,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
               icon: Icons.notifications_none_rounded,
               title: 'Belum ada notifikasi',
               message:
-                  'Notifikasi muncul saat postinganmu disukai/dikomentari '
-                  'atau lowongan yang kamu ajukan diverifikasi admin.',
+                  'Notifikasi muncul saat postinganmu disukai atau '
+                  'dikomentari, dan saat ada kabar soal akunmu.',
             )
           : ListView.separated(
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -187,15 +180,10 @@ class _TypeIcon extends StatelessWidget {
         AppColors.accent,
         AppColors.brandSoft,
       ),
-      NotificationType.jobApproved => (
-        Icons.check_circle_rounded,
-        AppColors.emerald,
-        AppColors.emeraldSoft,
-      ),
-      NotificationType.jobRejected => (
-        Icons.cancel_rounded,
-        AppColors.danger,
-        AppColors.dangerSoft,
+      NotificationType.moderation => (
+        Icons.shield_outlined,
+        AppColors.textSecondary,
+        AppColors.tagBg,
       ),
     };
     return Container(

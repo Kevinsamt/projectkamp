@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
+import 'package:sambung_app/widgets/profile_details.dart';
 
 /// Kolom pencarian anggota di atas feed Beranda. Ketuk → halaman pencarian.
 class MemberSearchBar extends StatelessWidget {
@@ -213,6 +214,8 @@ class MemberProfilePage extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 12),
+                ProfileDetailsCard(user: user, showUniversity: false),
                 const SizedBox(height: 18),
                 Text('Postingan', style: headingStyle(16)),
                 const SizedBox(height: 10),

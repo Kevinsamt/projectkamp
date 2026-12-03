@@ -9,7 +9,6 @@ import 'package:sambung_app/services/media_service.dart';
 import 'package:sambung_app/services/otp_service.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
-import 'package:sambung_app/widgets/moderation_widgets.dart';
 
 void _usePhoneSize(WidgetTester tester) {
   tester.view.physicalSize = const Size(420, 3200);
@@ -132,7 +131,7 @@ void main() {
     expect(find.textContaining('Rp'), findsNothing);
   });
 
-  testWidgets('OTP login: validates, rejects unregistered, needs right code', (
+  testWidgets('OTP login: validates email and needs the right code', (
     tester,
   ) async {
     _usePhoneSize(tester);
@@ -142,11 +141,6 @@ void main() {
     await tester.tap(find.text('Kirim kode via Gmail'));
     await tester.pumpAndSettle();
     expect(find.text('Masukkan alamat email yang valid'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextFormField), 'orang.asing@gmail.com');
-    await tester.tap(find.text('Kirim kode via Gmail'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('belum terdaftar'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField), 'andi@example.com');
     await tester.tap(find.text('Kirim kode via Gmail'));
@@ -220,61 +214,42 @@ void main() {
     expect(find.text('Panel Admin PAMAS'), findsOneWidget);
     expect(find.text('Kabar Pasukan'), findsNothing);
 
-    await tester.tap(find.text('Postingan'));
+    // Panel: Dasbor, Lowongan, Postingan, Anggota — tanpa laporan/verifikasi
+    // lowongan.
+    expect(find.text('Moderasi'), findsNothing);
+    expect(find.text('Verifikasi'), findsNothing);
+    await tester.tap(find.text('Postingan').last);
     await tester.pumpAndSettle();
     expect(find.text('Pengumuman'), findsWidgets);
   });
 
-  testWidgets('Submitted job stays hidden until admin approves it', (
-    tester,
-  ) async {
+  testWidgets('Members cannot submit jobs; only admin uploads', (tester) async {
     _usePhoneSize(tester);
-    final store = PortalStore();
-    addTearDown(store.dispose);
-    await tester.pumpWidget(SambungApp(store: store));
+    await tester.pumpWidget(const SambungApp());
     await _loginWithGoogle(tester);
-
-    // Alumni mengajukan lowongan.
     await tester.tap(find.text('Lowongan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Punya info loker? Ajukan di sini'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('job-title')),
-      'Teller Cabang Medan',
-    );
-    await tester.enterText(find.byKey(const Key('job-location')), 'Medan');
-    await tester.enterText(
-      find.byKey(const Key('job-description')),
-      'Melayani transaksi nasabah.',
-    );
-    await tester.tap(find.byKey(const Key('job-submit')));
-    await tester.pumpAndSettle();
+    expect(find.textContaining('Ajukan'), findsNothing);
 
-    expect(find.textContaining('menunggu verifikasi admin'), findsOneWidget);
-    expect(find.text('Teller Cabang Medan'), findsNothing);
-    expect(
-      store.allJobs.firstWhere((j) => j.title == 'Teller Cabang Medan').status,
-      JobStatus.pending,
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    const draft = JobDraft(
+      title: 'Teller Cabang Medan',
+      company: CompanyChoice.custom('PT Contoh'),
+      location: 'Medan',
+      workType: 'Full-time',
+      workMode: 'On-site',
+      description: 'Melayani transaksi nasabah.',
+      requirements: [],
+      benefits: [],
     );
-
-    // Admin memverifikasi.
-    await _logoutAlumni(tester);
-    await _loginWithOtp(tester, contact: 'admin.pamas@gmail.com');
-    await tester.tap(find.text('Verifikasi').last);
-    await tester.pumpAndSettle();
-
-    final card = find.ancestor(
-      of: find.text('Teller Cabang Medan'),
-      matching: find.byType(ModerationJobCard),
-    );
-    await tester.tap(find.descendant(of: card, matching: find.text('Setujui')));
-    await tester.pumpAndSettle();
-
-    expect(
-      store.approvedJobs.map((j) => j.title),
-      contains('Teller Cabang Medan'),
-    );
+    store.signIn(store.userById('u-andi')!);
+    expect(store.postJob(draft), isNull);
+    store.signIn(store.userById('u-staff')!);
+    expect(store.postJob(draft), isNull);
+    store.signIn(store.userById('u-admin')!);
+    expect(store.postJob(draft), isNotNull);
+    expect(store.jobs.first.title, 'Teller Cabang Medan');
   });
 
   testWidgets('Job detail opens PT profile; companies list works', (
@@ -589,7 +564,7 @@ void main() {
     expect(badge, findsNothing);
   });
 
-  test('Likes, comments and job reviews notify the right person', () {
+  test('Likes, comments and admin removals notify the right person', () {
     final store = PortalStore();
     final andi = store.userById('u-andi')!;
     final sari = store.userById('u-sari')!;
@@ -604,9 +579,9 @@ void main() {
     store.toggleLike('post-3');
     expect(store.myNotifications, isEmpty);
 
-    // Admin menyetujui loker yang diajukan Sari.
+    // Admin menghapus postingan Sari yang tidak relevan.
     store.signIn(admin);
-    store.approveJob('job-p1');
+    store.deletePost('post-3');
 
     store.signIn(andi);
     expect(store.unreadNotificationCount, 4); // 2 contoh + suka + komentar
@@ -615,7 +590,161 @@ void main() {
     expect(store.unreadNotificationCount, 0);
 
     store.signIn(sari);
-    expect(store.myNotifications.single.type, NotificationType.jobApproved);
+    expect(store.myNotifications.single.type, NotificationType.moderation);
     store.dispose();
+  });
+
+  testWidgets(
+    'New contact registers via OTP and waits for staff verification',
+    (tester) async {
+      _usePhoneSize(tester);
+      final store = PortalStore();
+      addTearDown(store.dispose);
+      await tester.pumpWidget(SambungApp(store: store));
+
+      await _loginWithOtp(tester, contact: 'budi.baru@gmail.com');
+      expect(find.text('Daftar Anggota'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('register-name')),
+        'Budi Baru',
+      );
+      // Login via Gmail → nomor WA tetap wajib diisi.
+      await tester.enterText(
+        find.byKey(const Key('register-phone')),
+        '081355566677',
+      );
+      await tester.tap(find.byKey(const Key('register-submit')));
+      await tester.pumpAndSettle();
+
+      final budi = store.currentUser!;
+      expect(budi.name, 'Budi Baru');
+      expect(budi.status, AccountStatus.pending);
+      expect(find.text('Menunggu verifikasi staff'), findsOneWidget);
+
+      // Belum diverifikasi → belum bisa posting.
+      await _goToBeranda(tester);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mulai posting, Budi...'));
+      await tester.pumpAndSettle();
+      expect(find.text('Buat Postingan'), findsNothing);
+      expect(
+        find.text('Akunmu masih menunggu verifikasi staff PAMAS.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('Staff verifies a registrant but cannot block accounts', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+
+    await _loginWithOtp(tester, contact: 'nadia.staff@gmail.com');
+    expect(find.text('Panel Staff PAMAS'), findsOneWidget);
+
+    await tester.tap(find.text('Anggota').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rizky Ramadhan'));
+    await tester.pumpAndSettle();
+    expect(find.text('D3 Akuntansi'), findsOneWidget);
+    expect(find.text('Blokir akun'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('member-verify')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ya'));
+    await tester.pumpAndSettle();
+    expect(store.userById('u-rizky')!.status, AccountStatus.active);
+  });
+
+  testWidgets('Admin panel groups jobs per company', (tester) async {
+    _usePhoneSize(tester);
+    await tester.pumpWidget(const SambungApp());
+    await _loginWithOtp(tester, contact: 'admin.pamas@gmail.com');
+
+    await tester.tap(find.text('Lowongan').last);
+    await tester.pumpAndSettle();
+    expect(find.text('PT Musim Mas · 1 posisi'), findsOneWidget);
+
+    // Tambah posisi kedua untuk perusahaan yang sama → langsung tayang.
+    final musimMas = find.ancestor(
+      of: find.text('PT Musim Mas · 1 posisi'),
+      matching: find.byType(Row),
+    );
+    await tester.tap(
+      find.descendant(of: musimMas, matching: find.text('Tambah posisi')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('job-title')), 'Staff Gudang');
+    await tester.enterText(find.byKey(const Key('job-location')), 'Medan');
+    await tester.enterText(
+      find.byKey(const Key('job-description')),
+      'Mengelola stok gudang.',
+    );
+    await tester.tap(find.byKey(const Key('job-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('PT Musim Mas · 2 posisi'), findsOneWidget);
+  });
+
+  test('Only admin can restrict or block accounts', () {
+    final store = PortalStore();
+    final staff = store.userById('u-staff')!;
+    final admin = store.userById('u-admin')!;
+    final andi = store.userById('u-andi')!;
+
+    // Staff tidak bisa membatasi akun.
+    store.signIn(staff);
+    store.setAccountStatus(andi.id, AccountStatus.restricted);
+    expect(store.userById(andi.id)!.status, AccountStatus.active);
+
+    store.signIn(admin);
+    store.setAccountStatus(andi.id, AccountStatus.restricted);
+
+    store.signIn(store.userById(andi.id)!);
+    expect(store.currentUser!.canParticipate, isFalse);
+    expect(store.createPost('Halo', PostCategory.berbagi), isNull);
+
+    // Akun diblokir tidak tampil di pencarian publik.
+    store.signIn(admin);
+    store.setAccountStatus(andi.id, AccountStatus.banned);
+    expect(store.searchMembers('andi'), isEmpty);
+    store.dispose();
+  });
+
+  testWidgets('Banned account cannot log in', (tester) async {
+    _usePhoneSize(tester);
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    store.signIn(store.userById('u-admin')!);
+    store.setAccountStatus('u-sari', AccountStatus.banned);
+    store.signOut();
+    await tester.pumpWidget(SambungApp(store: store));
+
+    await _openLogin(tester);
+    await tester.enterText(find.byType(TextFormField), 'sari.lubis@gmail.com');
+    await tester.tap(find.text('Kirim kode via Gmail'));
+    await tester.pumpAndSettle();
+    expect(find.text('Akun diblokir. Hubungi admin PAMAS.'), findsOneWidget);
+  });
+
+  testWidgets('Switching Gmail/WhatsApp clears the previous error', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    await tester.pumpWidget(const SambungApp());
+    await _openLogin(tester);
+
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pump();
+    await tester.tap(find.text('Kirim kode via WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan nomor WhatsApp yang valid'), findsOneWidget);
+
+    await tester.tap(find.text('Gmail'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan nomor WhatsApp yang valid'), findsNothing);
   });
 }

@@ -12,9 +12,10 @@ const jobWorkModes = ['On-site', 'Hybrid', 'Remote'];
 /// Mode baru: mengembalikan [JobDraft]. Mode edit ([initial] diisi):
 /// mengembalikan [JobItem] yang sudah diperbarui (perusahaan tidak bisa diubah).
 class JobFormPage extends StatefulWidget {
-  const JobFormPage({required this.isAdmin, this.initial, super.key});
+  const JobFormPage({this.initial, this.initialCompanyId, super.key});
 
-  final bool isAdmin;
+  /// Perusahaan yang dipilih awal (mis. "Tambah posisi" di grup perusahaan).
+  final String? initialCompanyId;
   final JobItem? initial;
 
   @override
@@ -37,7 +38,7 @@ class _JobFormPageState extends State<JobFormPage> {
   late final _benefits = TextEditingController(
     text: widget.initial?.benefits.join('\n'),
   );
-  late String _companyId = sampleCompanies.first.id;
+  late String _companyId = widget.initialCompanyId ?? sampleCompanies.first.id;
   late String _workType = widget.initial?.workType ?? jobWorkTypes.first;
   late String _workMode = widget.initial?.workMode ?? jobWorkModes.first;
 
@@ -130,11 +131,7 @@ class _JobFormPageState extends State<JobFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _isEdit
-        ? 'Edit Lowongan'
-        : widget.isAdmin
-        ? 'Posting Lowongan'
-        : 'Ajukan Lowongan';
+    final title = _isEdit ? 'Edit Lowongan' : 'Unggah Lowongan';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -152,32 +149,6 @@ class _JobFormPageState extends State<JobFormPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           children: [
-            if (!widget.isAdmin && !_isEdit)
-              Container(
-                margin: const EdgeInsets.only(top: 6),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.blueSoft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 18,
-                      color: AppColors.blue,
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Lowongan tidak langsung tayang. Admin PAMAS akan '
-                        'memverifikasi terlebih dahulu.',
-                        style: TextStyle(fontSize: 12.5, color: AppColors.blue),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             _label('Posisi'),
             TextFormField(
               key: const Key('job-title'),
@@ -310,13 +281,7 @@ class _JobFormPageState extends State<JobFormPage> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: Text(
-                  _isEdit
-                      ? 'Simpan perubahan'
-                      : widget.isAdmin
-                      ? 'Posting sekarang'
-                      : 'Kirim untuk diverifikasi',
-                ),
+                child: Text(_isEdit ? 'Simpan perubahan' : 'Unggah lowongan'),
               ),
             ),
           ],

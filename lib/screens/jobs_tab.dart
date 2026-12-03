@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
-import 'package:sambung_app/screens/my_submissions_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_navigation.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
@@ -107,24 +106,8 @@ class _JobsTabState extends State<JobsTab> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Peluang terverifikasi dari jaringan alumni dan mitra perusahaan.',
+          'Lowongan resmi yang diunggah admin PAMAS.',
           style: bodyMutedStyle(size: 13),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () => openSubmitJobForm(context),
-            icon: const Icon(Icons.post_add_rounded, size: 18),
-            label: const Text('Punya info loker? Ajukan di sini'),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.accent,
-              padding: EdgeInsets.zero,
-              textStyle: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
         ),
         const SizedBox(height: 8),
         TextField(

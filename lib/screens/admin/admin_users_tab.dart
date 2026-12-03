@@ -3,9 +3,32 @@ import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/feed_widgets.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
+import 'package:sambung_app/widgets/profile_details.dart';
 
-/// Daftar anggota & admin; admin bisa mengedit data, peran, dan status akun.
+enum _MemberFilter { pending, all, restricted, banned, team }
+
+extension on _MemberFilter {
+  String get label => switch (this) {
+    _MemberFilter.pending => 'Perlu verifikasi',
+    _MemberFilter.all => 'Semua',
+    _MemberFilter.restricted => 'Dibatasi',
+    _MemberFilter.banned => 'Diblokir',
+    _MemberFilter.team => 'Staff & Admin',
+  };
+
+  bool matches(PortalUser u) => switch (this) {
+    _MemberFilter.pending => u.status == AccountStatus.pending,
+    _MemberFilter.all => true,
+    _MemberFilter.restricted => u.status == AccountStatus.restricted,
+    _MemberFilter.banned => u.status == AccountStatus.banned,
+    _MemberFilter.team => u.canModerate,
+  };
+}
+
+/// Daftar anggota. Staff: tinjau profil & verifikasi pendaftar.
+/// Admin: + edit data, atur peran (termasuk staff), batasi/blokir akun.
 class AdminUsersTab extends StatefulWidget {
   const AdminUsersTab({super.key});
 
@@ -15,6 +38,7 @@ class AdminUsersTab extends StatefulWidget {
 
 class _AdminUsersTabState extends State<AdminUsersTab> {
   final _search = TextEditingController();
+  _MemberFilter _filter = _MemberFilter.pending;
 
   @override
   void dispose() {
@@ -25,34 +49,42 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
+    final isAdmin = store.currentUser?.isAdmin ?? false;
     final q = _search.text.trim().toLowerCase();
     final users = store.users.where((u) {
+      if (!_filter.matches(u)) return false;
       if (q.isEmpty) return true;
-      return u.name.toLowerCase().contains(q) ||
-          u.email.toLowerCase().contains(q) ||
-          u.whatsapp.contains(q);
+      return [
+        u.name,
+        u.email,
+        u.whatsapp,
+        u.university,
+        u.education,
+        u.skills,
+      ].any((f) => f.toLowerCase().contains(q));
     }).toList();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
       children: [
         Row(
           children: [
-            Expanded(child: Text('Pengguna', style: headingStyle(24))),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const AdminUploadPage(),
+            Expanded(child: Text('Anggota', style: headingStyle(24))),
+            if (isAdmin)
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AdminUploadPage(),
+                  ),
                 ),
+                icon: const Icon(Icons.upload_file_rounded, size: 18),
+                label: const Text('Upload data'),
               ),
-              icon: const Icon(Icons.upload_file_rounded, size: 18),
-              label: const Text('Upload data'),
-            ),
           ],
         ),
         const SizedBox(height: 4),
         Text(
-          'Hanya anggota terdaftar yang bisa login dengan OTP.',
+          'Verifikasi pendaftar dan tinjau profil lengkap anggota.',
           style: bodyMutedStyle(size: 13),
         ),
         const SizedBox(height: 12),
@@ -60,68 +92,160 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
           controller: _search,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            hintText: 'Cari nama, email, atau nomor WA',
+            hintText: 'Cari nama, email, pendidikan, atau keahlian',
             prefixIcon: const Icon(Icons.search_rounded),
             filled: true,
             fillColor: AppColors.surface,
+            isDense: true,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: AppColors.border),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: AppColors.border),
             ),
           ),
         ),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final f in _MemberFilter.values)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(
+                      f == _MemberFilter.pending
+                          ? '${f.label} (${store.users.where(f.matches).length})'
+                          : f.label,
+                    ),
+                    selected: _filter == f,
+                    showCheckmark: false,
+                    labelStyle: TextStyle(
+                      color: _filter == f
+                          ? Colors.white
+                          : AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                    ),
+                    onSelected: (_) => setState(() => _filter = f),
+                  ),
+                ),
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
+        if (users.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Center(
+              child: Text(
+                'Tidak ada anggota di kategori ini.',
+                style: bodyMutedStyle(size: 13),
+              ),
+            ),
+          ),
         for (final user in users)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Material(
               color: AppColors.surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
                 side: const BorderSide(color: AppColors.border),
               ),
               child: ListTile(
-                onTap: () => _edit(context, store, user),
-                leading: CircleAvatar(
-                  backgroundColor: user.isActive
-                      ? AppColors.brandSoft
-                      : AppColors.tagBg,
-                  child: Text(
-                    user.initials,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: user.isActive
-                          ? AppColors.accent
-                          : AppColors.textMuted,
-                    ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => MemberReviewPage(userId: user.id),
                   ),
                 ),
+                leading: InitialsAvatar(name: user.name),
                 title: Text(
                   user.name,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    decoration: user.isActive
-                        ? null
-                        : TextDecoration.lineThrough,
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: Text(
-                  '${user.role.label}${user.isActive ? '' : ' · Nonaktif'}'
-                  '${user.university.isEmpty ? '' : ' · ${user.university}'}\n'
-                  '${user.email} · +${user.whatsapp}',
+                  [
+                    if (user.canModerate) user.role.label,
+                    if (user.university.isNotEmpty) user.university,
+                    if (user.education.isNotEmpty) user.education,
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: bodyMutedStyle(size: 12),
                 ),
-                isThreeLine: true,
-                trailing: const Icon(Icons.edit_outlined, size: 18),
+                trailing: _StatusChip(status: user.status),
               ),
             ),
           ),
       ],
     );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.status});
+
+  final AccountStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (status) {
+      AccountStatus.pending => (AppColors.amberSoft, AppColors.amber),
+      AccountStatus.active => (AppColors.emeraldSoft, AppColors.emerald),
+      AccountStatus.restricted => (AppColors.tagBg, AppColors.textSecondary),
+      AccountStatus.banned => (AppColors.dangerSoft, AppColors.danger),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        status.label,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+      ),
+    );
+  }
+}
+
+/// Profil lengkap anggota untuk staff/admin, beserta aksi sesuai peran.
+class MemberReviewPage extends StatelessWidget {
+  const MemberReviewPage({required this.userId, super.key});
+
+  final String userId;
+
+  Future<void> _setStatus(
+    BuildContext context,
+    PortalStore store,
+    PortalUser user,
+    AccountStatus status,
+    String confirmText,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(confirmText),
+        content: Text('${user.name} → ${status.label}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Ya'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    store.setAccountStatus(user.id, status);
+    showPortalSnackBar(context, 'Status ${user.name}: ${status.label}.');
   }
 
   Future<void> _edit(
@@ -148,6 +272,163 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
     store.updateUser(updated);
     showPortalSnackBar(context, 'Data ${updated.name} diperbarui.');
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = PortalScope.of(context);
+    final user = store.userById(userId);
+    final me = store.currentUser;
+    if (user == null || me == null) {
+      return const Scaffold(body: Center(child: Text('Tidak ditemukan.')));
+    }
+    final posts = store.posts.where((p) => p.authorId == user.id).length;
+
+    final actions = <Widget>[
+      if (store.canSetStatus(user, AccountStatus.active) &&
+          user.status == AccountStatus.pending)
+        FilledButton.icon(
+          key: const Key('member-verify'),
+          onPressed: () => _setStatus(
+            context,
+            store,
+            user,
+            AccountStatus.active,
+            'Verifikasi akun?',
+          ),
+          icon: const Icon(Icons.verified_rounded, size: 18),
+          label: const Text('Verifikasi akun'),
+        ),
+      if (me.isAdmin && user.id != me.id) ...[
+        if (user.status == AccountStatus.active)
+          OutlinedButton.icon(
+            onPressed: () => _setStatus(
+              context,
+              store,
+              user,
+              AccountStatus.restricted,
+              'Batasi akun?',
+            ),
+            icon: const Icon(Icons.block_flipped, size: 18),
+            label: const Text('Batasi akun'),
+          ),
+        if (user.status == AccountStatus.restricted ||
+            user.status == AccountStatus.banned)
+          OutlinedButton.icon(
+            onPressed: () => _setStatus(
+              context,
+              store,
+              user,
+              AccountStatus.active,
+              'Pulihkan akun?',
+            ),
+            icon: const Icon(Icons.restore_rounded, size: 18),
+            label: const Text('Pulihkan akun'),
+          ),
+        if (user.status != AccountStatus.banned)
+          OutlinedButton.icon(
+            onPressed: () => _setStatus(
+              context,
+              store,
+              user,
+              AccountStatus.banned,
+              'Blokir akun?',
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.danger,
+              side: const BorderSide(color: AppColors.danger),
+            ),
+            icon: const Icon(Icons.gpp_bad_outlined, size: 18),
+            label: const Text('Blokir akun'),
+          ),
+      ],
+    ];
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        title: Text('Profil anggota', style: headingStyle(18)),
+        actions: [
+          if (me.isAdmin)
+            IconButton(
+              tooltip: 'Edit data',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _edit(context, store, user),
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          Row(
+            children: [
+              InitialsAvatar(name: user.name, size: 56),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(user.name, style: headingStyle(19)),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        _StatusChip(status: user.status),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            '${user.role.label} · $posts postingan',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: bodyMutedStyle(size: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          // Kontak hanya untuk staff/admin, tidak tampil di profil publik.
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(user.email, style: const TextStyle(fontSize: 13.5)),
+                const SizedBox(height: 4),
+                Text(
+                  '+${user.whatsapp}',
+                  style: const TextStyle(fontSize: 13.5),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          ProfileDetailsCard(user: user),
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Wrap(spacing: 8, runSpacing: 8, children: actions),
+          ],
+          if (!me.isAdmin && user.status != AccountStatus.pending)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text(
+                'Pembatasan & pemblokiran akun hanya bisa dilakukan admin.',
+                style: bodyMutedStyle(size: 12),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _EditUserSheet extends StatefulWidget {
@@ -172,7 +453,6 @@ class _EditUserSheetState extends State<_EditUserSheet> {
   late final _phone = TextEditingController(text: widget.user.whatsapp);
   late final _university = TextEditingController(text: widget.user.university);
   late UserRole _role = widget.user.role;
-  late bool _active = widget.user.isActive;
   String? _contactError;
 
   @override
@@ -200,7 +480,6 @@ class _EditUserSheetState extends State<_EditUserSheet> {
         whatsapp: normalizePhone(_phone.text),
         role: _role,
         university: _university.text.trim(),
-        isActive: _active,
       ),
     );
   }
@@ -216,7 +495,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Edit pengguna', style: headingStyle(19)),
+              Text('Edit data anggota', style: headingStyle(19)),
               const SizedBox(height: 14),
               TextFormField(
                 controller: _name,
@@ -249,19 +528,17 @@ class _EditUserSheetState extends State<_EditUserSheet> {
                 key: const Key('edit-user-university'),
                 controller: _university,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Universitas',
-                  hintText: 'cth. Universitas Sumatera Utara',
-                ),
+                decoration: const InputDecoration(labelText: 'Universitas'),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<UserRole>(
+                key: const Key('edit-user-role'),
                 initialValue: _role,
                 decoration: InputDecoration(
                   labelText: 'Peran',
                   helperText: widget.isSelf
                       ? 'Anda tidak bisa mengubah peran akun sendiri'
-                      : null,
+                      : 'Staff: pantau akun, verifikasi pendaftar, kelola postingan',
                 ),
                 items: [
                   for (final r in UserRole.values)
@@ -271,24 +548,10 @@ class _EditUserSheetState extends State<_EditUserSheet> {
                     ? null
                     : (v) => setState(() => _role = v!),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Akun aktif'),
-                subtitle: Text(
-                  widget.isSelf
-                      ? 'Anda tidak bisa menonaktifkan akun sendiri'
-                      : 'Akun nonaktif tidak bisa menerima OTP / login',
-                ),
-                value: _active,
-                onChanged: widget.isSelf
-                    ? null
-                    : (v) => setState(() => _active = v),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               FilledButton(
                 onPressed: _save,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brand,
                   minimumSize: const Size.fromHeight(48),
                 ),
                 child: const Text('Simpan'),

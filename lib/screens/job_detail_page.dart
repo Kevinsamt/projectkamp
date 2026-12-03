@@ -34,7 +34,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
       MaterialPageRoute<void>(
         builder: (_) => CompanyDetailPage(
           company: company,
-          allJobs: PortalScope.read(context).approvedJobs,
+          allJobs: PortalScope.read(context).jobs,
           savedJobIds: widget.savedJobIds,
           appliedJobIds: widget.appliedJobIds,
           onToggleSave: (id) {
