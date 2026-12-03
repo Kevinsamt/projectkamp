@@ -172,7 +172,7 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
                       size: 16,
                       color: row.user != null
                           ? AppColors.emerald
-                          : const Color(0xFFDC2626),
+                          : AppColors.danger,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -194,7 +194,7 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
             icon: const Icon(Icons.upload_rounded),
             label: Text('Impor $valid anggota'),
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.navy,
+              backgroundColor: AppColors.brand,
               minimumSize: const Size.fromHeight(48),
             ),
           ),

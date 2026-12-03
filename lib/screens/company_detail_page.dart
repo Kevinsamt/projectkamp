@@ -303,7 +303,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: AppColors.navy,
+              color: AppColors.brand,
               borderRadius: BorderRadius.circular(22),
             ),
             child: Column(
@@ -334,7 +334,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                               const Icon(
                                 Icons.verified_rounded,
                                 size: 18,
-                                color: AppColors.mint,
+                                color: Colors.white,
                               ),
                             ],
                           ),
@@ -343,7 +343,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                             widget.company.industry,
                             style: const TextStyle(
                               fontSize: 12.5,
-                              color: Color(0xFFCBD5E1),
+                              color: Color(0xFFF3D3D8),
                             ),
                           ),
                         ],
@@ -483,30 +483,26 @@ class _DarkChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: highlight
-            ? AppColors.mint.withValues(alpha: 0.16)
+            ? Colors.white.withValues(alpha: 0.22)
             : Colors.white.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: highlight
-              ? AppColors.mint.withValues(alpha: 0.35)
+              ? Colors.white.withValues(alpha: 0.5)
               : Colors.white.withValues(alpha: 0.16),
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 14,
-            color: highlight ? AppColors.mint : Colors.white,
-          ),
+          Icon(icon, size: 14, color: Colors.white),
           const SizedBox(width: 6),
           Text(
             label,
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
-              color: highlight ? AppColors.mint : Colors.white,
+              color: Colors.white,
             ),
           ),
         ],
@@ -531,7 +527,7 @@ class _InfoRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 18, color: AppColors.teal),
+        Icon(icon, size: 18, color: AppColors.accent),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

@@ -48,7 +48,7 @@ class MySubmissionsPage extends StatelessWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => openSubmitJobForm(context),
-        backgroundColor: AppColors.navy,
+        backgroundColor: AppColors.brand,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
         label: const Text('Ajukan Loker'),

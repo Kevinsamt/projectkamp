@@ -63,7 +63,7 @@ class TrainingDetailPage extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.bannerTeal : AppColors.bannerSage,
+              color: isDark ? AppColors.bannerDark : AppColors.bannerLight,
               borderRadius: BorderRadius.circular(22),
             ),
             child: Column(
@@ -75,7 +75,7 @@ class TrainingDetailPage extends StatelessWidget {
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.0,
-                    color: isDark ? const Color(0xFFB5E4DA) : AppColors.teal,
+                    color: isDark ? const Color(0xFFF9C9CF) : AppColors.accent,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -83,7 +83,7 @@ class TrainingDetailPage extends StatelessWidget {
                   training.title,
                   style: headingStyle(
                     22,
-                    color: isDark ? Colors.white : AppColors.navy,
+                    color: isDark ? Colors.white : AppColors.brand,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -135,7 +135,7 @@ class TrainingDetailPage extends StatelessWidget {
                       const Icon(
                         Icons.play_circle_outline_rounded,
                         size: 19,
-                        color: AppColors.teal,
+                        color: AppColors.accent,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -174,7 +174,7 @@ class TrainingDetailPage extends StatelessWidget {
                 'Melanjutkan modul "${training.title}".',
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.navy,
+                backgroundColor: AppColors.brand,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),

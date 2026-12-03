@@ -14,13 +14,12 @@ class MemberSearchBar extends StatelessWidget {
       onTap: () => Navigator.of(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => const MemberSearchPage())),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: const Row(
           children: [
@@ -28,7 +27,7 @@ class MemberSearchBar extends StatelessWidget {
             SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Cari anggota PAMAS...',
+                'Cari anggota',
                 style: TextStyle(color: AppColors.textMuted, fontSize: 13.5),
               ),
             ),

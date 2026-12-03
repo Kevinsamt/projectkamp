@@ -45,7 +45,7 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
               onPressed: () => openAdminPostJob(context),
               icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text('Posting'),
-              style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
             ),
           ],
         ),
@@ -89,7 +89,7 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
                 onPressed: () => _delete(context, store, job),
                 icon: const Icon(
                   Icons.delete_outline_rounded,
-                  color: Color(0xFFDC2626),
+                  color: AppColors.danger,
                 ),
               ),
               OutlinedButton.icon(
@@ -137,9 +137,7 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-            ),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             child: const Text('Hapus'),
           ),
         ],

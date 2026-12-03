@@ -50,15 +50,7 @@ class _SambungAppState extends State<SambungApp> {
     return MaterialApp(
       title: 'Pasukan Alumni · Career Connect',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: AppColors.background,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.navy,
-          surface: AppColors.surface,
-        ),
-        fontFamily: 'Roboto',
-      ),
+      theme: _buildTheme(),
       // Tanpa login langsung ke Beranda (mode tamu). Login hanya diminta
       // saat melamar / aksi pribadi lain, lihat [ensureSignedIn].
       home: user?.isAdmin ?? false
@@ -69,6 +61,69 @@ class _SambungAppState extends State<SambungApp> {
             ),
     );
   }
+}
+
+/// Tema merah PAMAS: komponen bawaan (tombol, chip, input, progress, switch)
+/// otomatis memakai warna merek tanpa perlu diatur satu per satu.
+ThemeData _buildTheme() {
+  final scheme = ColorScheme.fromSeed(
+    seedColor: AppColors.brand,
+    primary: AppColors.brand,
+    onPrimary: Colors.white,
+    secondary: AppColors.accent,
+    error: AppColors.danger,
+    surface: AppColors.surface,
+  );
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: AppColors.background,
+    fontFamily: 'Roboto',
+    appBarTheme: const AppBarTheme(
+      foregroundColor: AppColors.textPrimary,
+      iconTheme: IconThemeData(color: AppColors.brand),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.brand,
+        foregroundColor: Colors.white,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: AppColors.accent),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.brand,
+        side: const BorderSide(color: AppColors.brandBorder),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      selectedColor: AppColors.brand,
+      backgroundColor: AppColors.surface,
+      side: const BorderSide(color: AppColors.border),
+      secondaryLabelStyle: const TextStyle(color: Colors.white),
+      checkmarkColor: Colors.white,
+    ),
+    inputDecorationTheme: const InputDecorationTheme(
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+        borderSide: BorderSide(color: AppColors.accent, width: 1.6),
+      ),
+    ),
+    textSelectionTheme: const TextSelectionThemeData(
+      cursorColor: AppColors.accent,
+      selectionColor: AppColors.brandBorder,
+      selectionHandleColor: AppColors.accent,
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: AppColors.accent,
+    ),
+    navigationBarTheme: const NavigationBarThemeData(
+      indicatorColor: AppColors.brandSoft,
+    ),
+    badgeTheme: const BadgeThemeData(backgroundColor: AppColors.accent),
+  );
 }
 
 class PortalShell extends StatefulWidget {
@@ -201,7 +256,7 @@ class _PortalBottomNavBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 64,
+          height: 62,
           child: Row(
             children: [
               for (var i = 0; i < _items.length; i++)
@@ -213,12 +268,12 @@ class _PortalBottomNavBar extends StatelessWidget {
                       children: [
                         Icon(
                           currentIndex == i ? _items[i].$2 : _items[i].$1,
-                          size: 22,
+                          size: 24,
                           color: currentIndex == i
-                              ? AppColors.teal
+                              ? AppColors.brand
                               : AppColors.textSecondary,
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text(
                           _items[i].$3,
                           maxLines: 1,
@@ -229,7 +284,7 @@ class _PortalBottomNavBar extends StatelessWidget {
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                             color: currentIndex == i
-                                ? AppColors.teal
+                                ? AppColors.accent
                                 : AppColors.textSecondary,
                           ),
                         ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/media_service.dart';
 import 'package:sambung_app/services/otp_service.dart';
+import 'package:sambung_app/theme/app_colors.dart';
 
 /// State aplikasi (in-memory) untuk prototipe: anggota, lowongan, sesi login.
 ///
@@ -475,7 +476,7 @@ class JobDraft {
           : 'Alumni Referral',
       logoText: partner?.logoText ?? (initials.isEmpty ? '?' : initials),
       logoSubtext: partner?.logoSubtext ?? '',
-      logoColor: partner?.logoColor ?? const Color(0xFF0F766E),
+      logoColor: partner?.logoColor ?? AppColors.accent,
       description: description.trim(),
       requirements: requirements,
       benefits: benefits,

@@ -63,7 +63,7 @@ class AdminVerificationTab extends StatelessWidget {
                 OutlinedButton(
                   onPressed: () => _reject(context, store, job),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFDC2626),
+                    foregroundColor: AppColors.danger,
                     side: const BorderSide(color: Color(0xFFFECACA)),
                   ),
                   child: const Text('Tolak'),
@@ -168,9 +168,7 @@ class _RejectDialogState extends State<_RejectDialog> {
             }
             Navigator.pop(context, reason);
           },
-          style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFDC2626),
-          ),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
           child: const Text('Tolak'),
         ),
       ],

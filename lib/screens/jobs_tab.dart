@@ -88,7 +88,7 @@ class _JobsTabState extends State<JobsTab> {
               icon: const Icon(Icons.apartment_rounded, size: 16),
               label: const Text('Lihat PT'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.teal,
+                foregroundColor: AppColors.accent,
                 side: const BorderSide(color: AppColors.border),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -117,7 +117,7 @@ class _JobsTabState extends State<JobsTab> {
             icon: const Icon(Icons.post_add_rounded, size: 18),
             label: const Text('Punya info loker? Ajukan di sini'),
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.teal,
+              foregroundColor: AppColors.accent,
               padding: EdgeInsets.zero,
               textStyle: const TextStyle(
                 fontSize: 12.5,
@@ -177,7 +177,7 @@ class _JobsTabState extends State<JobsTab> {
                   child: ChoiceChip(
                     label: Text(filter),
                     selected: _selectedFilter == filter,
-                    selectedColor: AppColors.navy,
+                    selectedColor: AppColors.brand,
                     backgroundColor: AppColors.surface,
                     labelStyle: TextStyle(
                       fontSize: 12.5,
@@ -188,7 +188,7 @@ class _JobsTabState extends State<JobsTab> {
                     ),
                     side: BorderSide(
                       color: _selectedFilter == filter
-                          ? AppColors.navy
+                          ? AppColors.brand
                           : AppColors.border,
                     ),
                     showCheckmark: false,

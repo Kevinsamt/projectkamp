@@ -21,9 +21,9 @@ class InitialsAvatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColors.sageSoft,
+        color: AppColors.brandSoft,
         shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFD5E4DB)),
+        border: Border.all(color: AppColors.brandBorder),
       ),
       alignment: Alignment.center,
       child: Text(
@@ -31,7 +31,7 @@ class InitialsAvatar extends StatelessWidget {
         style: TextStyle(
           fontSize: size * 0.32,
           fontWeight: FontWeight.w700,
-          color: AppColors.teal,
+          color: AppColors.accent,
         ),
       ),
     );
@@ -181,7 +181,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                       context,
                     ).pop((_controller.text, _category, List.of(_media)))
                   : null,
-              style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
               child: const Text('Posting'),
             ),
           ),
@@ -447,9 +447,7 @@ class _FeedPostCardState extends State<FeedPostCard> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-            ),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             child: const Text('Hapus'),
           ),
         ],
@@ -482,7 +480,7 @@ class _FeedPostCardState extends State<FeedPostCard> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isAnnouncement
-              ? AppColors.teal.withValues(alpha: 0.35)
+              ? AppColors.accent.withValues(alpha: 0.35)
               : AppColors.border,
         ),
       ),
@@ -525,7 +523,7 @@ class _FeedPostCardState extends State<FeedPostCard> {
                               const Icon(
                                 Icons.verified_rounded,
                                 size: 15,
-                                color: AppColors.tealLight,
+                                color: AppColors.accent,
                               ),
                             ],
                           ],
@@ -844,7 +842,7 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                           );
                         },
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.navy,
+                          backgroundColor: AppColors.brand,
                         ),
                         child: const Text('Masuk untuk berkomentar'),
                       )
@@ -869,7 +867,7 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                             onPressed: () => _send(store),
                             icon: const Icon(
                               Icons.send_rounded,
-                              color: AppColors.teal,
+                              color: AppColors.accent,
                             ),
                           ),
                         ],

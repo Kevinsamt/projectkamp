@@ -3,13 +3,15 @@ import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 
-/// Bar atas dengan logo. Portal publik menampilkan ikon notifikasi (login
-/// cukup lewat tab Profil); panel admin menampilkan avatar inisial.
+/// Bar atas merah PAMAS. Portal publik menampilkan ikon notifikasi (login
+/// cukup lewat tab Profil); panel admin menampilkan avatar.
+/// [bottom] (opsional) ikut berada di dalam bar, mis. kolom pencarian.
 class PortalTopBar extends StatelessWidget {
   const PortalTopBar({
     this.onAvatarTap,
     this.onNotificationsTap,
     this.initials,
+    this.bottom,
     super.key,
   });
 
@@ -18,100 +20,77 @@ class PortalTopBar extends StatelessWidget {
 
   /// Diisi = tampilkan avatar (panel admin); `null` = ikon notifikasi.
   final String? initials;
+  final Widget? bottom;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.divider)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: AppColors.navy,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: const Icon(
-              Icons.school_rounded,
-              color: Colors.white,
-              size: 21,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+    return ColoredBox(
+      color: AppColors.brand,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 10, 8, bottom == null ? 10 : 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                RichText(
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  text: const TextSpan(
-                    style: TextStyle(
-                      fontSize: 17,
-                      letterSpacing: -0.4,
-                      color: AppColors.navy,
-                    ),
-                    children: [
-                      TextSpan(
-                        text: 'pasukan',
-                        style: TextStyle(fontWeight: FontWeight.w800),
+                const Icon(Icons.school_rounded, color: Colors.white, size: 24),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: RichText(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    text: const TextSpan(
+                      style: TextStyle(
+                        fontSize: 18,
+                        letterSpacing: -0.3,
+                        color: Colors.white,
                       ),
-                      TextSpan(
-                        text: 'alumni',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textSecondary,
+                      children: [
+                        TextSpan(
+                          text: 'pasukan',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        TextSpan(
+                          text: 'alumni',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w400,
+                            color: Color(0xD9FFFFFF),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (initials == null)
+                  NotificationBell(onTap: onNotificationsTap ?? () {})
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: InkWell(
+                      onTap: onAvatarTap,
+                      customBorder: const CircleBorder(),
+                      child: CircleAvatar(
+                        radius: 17,
+                        backgroundColor: Colors.white,
+                        child: Text(
+                          initials!,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.brand,
+                          ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 1),
-                const Text(
-                  'CAREER CONNECT',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
               ],
             ),
-          ),
-          const SizedBox(width: 8),
-          if (initials == null)
-            NotificationBell(onTap: onNotificationsTap ?? () {})
-          else
-            InkWell(
-              onTap: onAvatarTap,
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColors.sageSoft,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFD5E4DB)),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  initials!,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.teal,
-                  ),
-                ),
-              ),
-            ),
-        ],
+            if (bottom != null) ...[
+              const SizedBox(height: 10),
+              Padding(padding: const EdgeInsets.only(right: 8), child: bottom!),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -161,7 +140,7 @@ class PortalSectionHeader extends StatelessWidget {
               child: const Icon(
                 Icons.arrow_forward_rounded,
                 size: 17,
-                color: AppColors.teal,
+                color: AppColors.accent,
               ),
             ),
           ),
@@ -322,7 +301,7 @@ class JobOpportunityCard extends StatelessWidget {
                           ? Icons.bookmark_rounded
                           : Icons.bookmark_border_rounded,
                       size: 20,
-                      color: isSaved ? AppColors.teal : AppColors.textMuted,
+                      color: isSaved ? AppColors.accent : AppColors.textMuted,
                     ),
                   ),
                 ),
@@ -355,7 +334,7 @@ class JobOpportunityCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         color: onCompanyTap != null
-                            ? AppColors.teal
+                            ? AppColors.accent
                             : AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
@@ -374,7 +353,7 @@ class JobOpportunityCard extends StatelessWidget {
                     const Icon(
                       Icons.chevron_right_rounded,
                       size: 15,
-                      color: AppColors.teal,
+                      color: AppColors.accent,
                     ),
                   ],
                 ],
@@ -488,9 +467,9 @@ class TrainingBannerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = training.darkBanner;
-    final bannerBg = isDark ? AppColors.bannerTeal : AppColors.bannerSage;
-    final headlineColor = isDark ? Colors.white : AppColors.navy;
-    final eyebrowColor = isDark ? const Color(0xFFB5E4DA) : AppColors.teal;
+    final bannerBg = isDark ? AppColors.bannerDark : AppColors.bannerLight;
+    final headlineColor = isDark ? Colors.white : AppColors.brand;
+    final eyebrowColor = isDark ? const Color(0xFFF9C9CF) : AppColors.accent;
 
     return GestureDetector(
       onTap: onTap,
@@ -528,7 +507,7 @@ class TrainingBannerCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: (isDark ? Colors.white : AppColors.teal)
+                          color: (isDark ? Colors.white : AppColors.accent)
                               .withValues(alpha: 0.12),
                           width: 1.4,
                         ),
@@ -544,11 +523,11 @@ class TrainingBannerCard extends StatelessWidget {
                         width: 68,
                         height: 68,
                         decoration: BoxDecoration(
-                          color: (isDark ? Colors.white : AppColors.teal)
+                          color: (isDark ? Colors.white : AppColors.accent)
                               .withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: (isDark ? Colors.white : AppColors.teal)
+                            color: (isDark ? Colors.white : AppColors.accent)
                                 .withValues(alpha: 0.18),
                           ),
                         ),
@@ -557,7 +536,7 @@ class TrainingBannerCard extends StatelessWidget {
                               ? Icons.auto_awesome_outlined
                               : Icons.bar_chart_rounded,
                           size: 32,
-                          color: (isDark ? Colors.white : AppColors.teal)
+                          color: (isDark ? Colors.white : AppColors.accent)
                               .withValues(alpha: 0.5),
                         ),
                       ),
@@ -589,12 +568,13 @@ class TrainingBannerCard extends StatelessWidget {
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: (isDark ? Colors.white : AppColors.teal)
-                                    .withValues(alpha: 0.14),
+                                color:
+                                    (isDark ? Colors.white : AppColors.accent)
+                                        .withValues(alpha: 0.14),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color:
-                                      (isDark ? Colors.white : AppColors.teal)
+                                      (isDark ? Colors.white : AppColors.accent)
                                           .withValues(alpha: 0.28),
                                 ),
                               ),
@@ -603,7 +583,9 @@ class TrainingBannerCard extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : AppColors.teal,
+                                  color: isDark
+                                      ? Colors.white
+                                      : AppColors.accent,
                                 ),
                               ),
                             ),
@@ -631,8 +613,9 @@ class TrainingBannerCard extends StatelessWidget {
                               height: 4,
                               margin: const EdgeInsets.only(right: 8),
                               decoration: BoxDecoration(
-                                color: (isDark ? Colors.white : AppColors.teal)
-                                    .withValues(alpha: 0.45),
+                                color:
+                                    (isDark ? Colors.white : AppColors.accent)
+                                        .withValues(alpha: 0.45),
                                 borderRadius: BorderRadius.circular(2),
                               ),
                             ),
@@ -655,7 +638,7 @@ class TrainingBannerCard extends StatelessWidget {
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.0,
-                      color: AppColors.tealLight,
+                      color: AppColors.accent,
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -688,7 +671,7 @@ class TrainingBannerCard extends StatelessWidget {
                         value: training.progress,
                         minHeight: 6,
                         backgroundColor: AppColors.tagBg,
-                        color: AppColors.tealLight,
+                        color: AppColors.accent,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -697,7 +680,7 @@ class TrainingBannerCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.teal,
+                        color: AppColors.accent,
                       ),
                     ),
                   ],
@@ -718,7 +701,7 @@ void showPortalSnackBar(BuildContext context, String message) {
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.navy,
+        backgroundColor: AppColors.brand,
       ),
     );
 }

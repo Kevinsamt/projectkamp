@@ -301,7 +301,7 @@ class _JobFormPageState extends State<JobFormPage> {
                 key: const Key('job-submit'),
                 onPressed: _submit,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.navy,
+                  backgroundColor: AppColors.brand,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),

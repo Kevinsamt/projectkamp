@@ -26,19 +26,18 @@ class HomeTab extends StatelessWidget {
             context,
             onOpenProfile: () => onNavigateTab(4),
           ),
+          bottom: const MemberSearchBar(),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const MemberSearchBar(),
-              const SizedBox(height: 12),
               _Composer(onJobsTap: () => onNavigateTab(1)),
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Text('Kabar Pasukan', style: headingStyle(17)),
+                  Text('Kabar Pasukan', style: headingStyle(16)),
                   const Spacer(),
                   Text(
                     '${posts.length} postingan',
@@ -147,7 +146,7 @@ class _Composer extends StatelessWidget {
                   onPressed: () => openCreatePost(context),
                   icon: const Icon(
                     Icons.edit_note_rounded,
-                    color: AppColors.teal,
+                    color: AppColors.accent,
                   ),
                   label: const Text('Tulis'),
                   style: TextButton.styleFrom(

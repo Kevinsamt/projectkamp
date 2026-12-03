@@ -18,12 +18,11 @@ class NotificationBell extends StatelessWidget {
       key: const Key('notification-bell'),
       tooltip: 'Notifikasi',
       onPressed: onTap,
-      style: IconButton.styleFrom(
-        backgroundColor: AppColors.tagBg,
-        foregroundColor: AppColors.navy,
-      ),
+      color: Colors.white,
       icon: Badge(
         isLabelVisible: unread > 0,
+        backgroundColor: Colors.white,
+        textColor: AppColors.brand,
         label: Text('$unread'),
         child: const Icon(Icons.notifications_none_rounded),
       ),
@@ -112,7 +111,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   Navigator.of(context).pop();
                   widget.onOpenProfile();
                 },
-                style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
                 child: const Text('Buka Profil'),
               ),
             )
@@ -185,8 +184,8 @@ class _TypeIcon extends StatelessWidget {
       ),
       NotificationType.comment => (
         Icons.mode_comment_rounded,
-        AppColors.teal,
-        AppColors.sageSoft,
+        AppColors.accent,
+        AppColors.brandSoft,
       ),
       NotificationType.jobApproved => (
         Icons.check_circle_rounded,
@@ -195,8 +194,8 @@ class _TypeIcon extends StatelessWidget {
       ),
       NotificationType.jobRejected => (
         Icons.cancel_rounded,
-        const Color(0xFFDC2626),
-        const Color(0xFFFEF2F2),
+        AppColors.danger,
+        AppColors.dangerSoft,
       ),
     };
     return Container(

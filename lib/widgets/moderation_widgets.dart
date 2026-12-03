@@ -22,8 +22,8 @@ class JobStatusBadge extends StatelessWidget {
         Icons.check_circle_outline_rounded,
       ),
       JobStatus.rejected => (
-        const Color(0xFFFEF2F2),
-        const Color(0xFFDC2626),
+        AppColors.dangerSoft,
+        AppColors.danger,
         Icons.cancel_outlined,
       ),
     };

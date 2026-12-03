@@ -1,29 +1,34 @@
 import 'package:flutter/material.dart';
 
-/// Color tokens and typography helpers matching the Pasukan Alumni Career Connect UI.
+/// Palet PAMAS: satu warna merah merek + abu-abu netral.
+///
+/// Ganti kode merah merek cukup di [brand]; seluruh layar memakai token ini.
 abstract final class AppColors {
-  static const background = Color(0xFFF8FAFC);
+  static const background = Color(0xFFF4F4F5);
   static const surface = Colors.white;
-  static const border = Color(0xFFE6ECF2);
-  static const divider = Color(0xFFEEF2F6);
+  static const border = Color(0xFFE4E4E7);
+  static const divider = Color(0xFFEEEEF0);
 
-  static const navy = Color(0xFF0D253F);
-  static const navyLight = Color(0xFF143659);
-  static const teal = Color(0xFF0F766E);
-  static const tealLight = Color(0xFF0D9488);
-  static const mint = Color(0xFF6EE7C0);
-  static const mintBright = Color(0xFF2DD4BF);
-  static const sageSoft = Color(0xFFE6EFEA);
-  static const bannerTeal = Color(0xFF104943);
-  static const bannerSage = Color(0xFFE4EFE6);
+  /// Merah merek: header, tombol, ikon aktif, tautan.
+  static const brand = Color(0xFFC62828);
 
-  static const textPrimary = Color(0xFF0F172A);
-  static const textSecondary = Color(0xFF64748B);
-  static const textMuted = Color(0xFF94A3B8);
+  /// Alias [brand] untuk ikon/tautan/sorotan.
+  static const accent = brand;
 
-  static const tagBg = Color(0xFFF1F5F9);
-  static const tagText = Color(0xFF475569);
+  /// Latar merah sangat muda (avatar, chip terpilih, pesan info).
+  static const brandSoft = Color(0xFFFDECEC);
+  static const brandBorder = Color(0xFFF5C9C9);
+  static const bannerDark = brand;
+  static const bannerLight = brandSoft;
 
+  static const textPrimary = Color(0xFF18181B);
+  static const textSecondary = Color(0xFF52525B);
+  static const textMuted = Color(0xFFA1A1AA);
+
+  static const tagBg = Color(0xFFF4F4F5);
+  static const tagText = Color(0xFF3F3F46);
+
+  // Warna status (sengaja bukan merah agar tidak tertukar dengan merek).
   static const blue = Color(0xFF2563EB);
   static const blueSoft = Color(0xFFEFF6FF);
   static const emerald = Color(0xFF059669);
@@ -31,9 +36,11 @@ abstract final class AppColors {
   static const purple = Color(0xFF8B5CF6);
   static const amber = Color(0xFFD97706);
   static const amberSoft = Color(0xFFFFFBEB);
+  static const danger = Color(0xFFDC2626);
+  static const dangerSoft = Color(0xFFFEF2F2);
 }
 
-TextStyle headingStyle(double size, {Color color = AppColors.navy}) =>
+TextStyle headingStyle(double size, {Color color = AppColors.textPrimary}) =>
     TextStyle(
       fontSize: size,
       fontWeight: FontWeight.w800,

@@ -141,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: AppColors.navy,
+                            color: AppColors.brand,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
@@ -159,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 style: TextStyle(
                                   fontSize: 18,
                                   letterSpacing: -0.4,
-                                  color: AppColors.navy,
+                                  color: AppColors.brand,
                                 ),
                                 children: [
                                   TextSpan(
@@ -196,7 +196,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             onPressed: () => Navigator.of(context).pop(),
                             icon: const Icon(
                               Icons.close_rounded,
-                              color: AppColors.navy,
+                              color: AppColors.brand,
                             ),
                           ),
                       ],
@@ -208,15 +208,16 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.blueSoft,
+                          color: AppColors.brandSoft,
                           borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.brandBorder),
                         ),
                         child: Row(
                           children: [
                             const Icon(
                               Icons.lock_outline_rounded,
                               size: 18,
-                              color: AppColors.blue,
+                              color: AppColors.accent,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -225,7 +226,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.blue,
+                                  color: AppColors.brand,
                                 ),
                               ),
                             ),
@@ -240,7 +241,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           width: 6,
                           height: 6,
                           decoration: const BoxDecoration(
-                            color: AppColors.mintBright,
+                            color: AppColors.brand,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -264,7 +265,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           TextSpan(text: 'Langkah baru,\nmasa depan baru'),
                           TextSpan(
                             text: '.',
-                            style: TextStyle(color: AppColors.mintBright),
+                            style: TextStyle(color: AppColors.brand),
                           ),
                         ],
                       ),
@@ -283,7 +284,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
                         label: const Text('Lanjut dengan Google'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.navy,
+                          foregroundColor: AppColors.brand,
                           backgroundColor: AppColors.surface,
                           side: const BorderSide(
                             color: AppColors.border,
@@ -421,7 +422,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: FilledButton(
                         onPressed: _sending ? null : _sendCode,
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.navy,
+                          backgroundColor: AppColors.brand,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -481,7 +482,7 @@ class _LoginMethodTab extends StatelessWidget {
           onPressed: onTap,
           style: TextButton.styleFrom(
             foregroundColor: selected
-                ? AppColors.navy
+                ? AppColors.brand
                 : AppColors.textSecondary,
             backgroundColor: selected ? AppColors.surface : Colors.transparent,
             shape: RoundedRectangleBorder(
@@ -543,7 +544,7 @@ class GuestPrompt extends StatelessWidget {
                 child: FilledButton(
                   onPressed: () => openLoginScreen(context),
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.navy,
+                    backgroundColor: AppColors.brand,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),

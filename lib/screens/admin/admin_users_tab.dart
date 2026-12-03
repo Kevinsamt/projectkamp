@@ -88,14 +88,14 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                 onTap: () => _edit(context, store, user),
                 leading: CircleAvatar(
                   backgroundColor: user.isActive
-                      ? AppColors.sageSoft
+                      ? AppColors.brandSoft
                       : AppColors.tagBg,
                   child: Text(
                     user.initials,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: user.isActive
-                          ? AppColors.teal
+                          ? AppColors.accent
                           : AppColors.textMuted,
                     ),
                   ),
@@ -288,7 +288,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
               FilledButton(
                 onPressed: _save,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.navy,
+                  backgroundColor: AppColors.brand,
                   minimumSize: const Size.fromHeight(48),
                 ),
                 child: const Text('Simpan'),

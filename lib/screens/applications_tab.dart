@@ -53,7 +53,7 @@ class ApplicationsTab extends StatelessWidget {
                 FilledButton(
                   onPressed: onBrowseJobs,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.navy,
+                    backgroundColor: AppColors.brand,
                   ),
                   child: const Text('Cari Lowongan'),
                 ),
@@ -146,7 +146,7 @@ class _ApplicationCard extends StatelessWidget {
                       height: 5,
                       decoration: BoxDecoration(
                         color: i <= application.stepIndex
-                            ? AppColors.tealLight
+                            ? AppColors.accent
                             : AppColors.tagBg,
                         borderRadius: BorderRadius.circular(4),
                       ),

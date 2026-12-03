@@ -52,7 +52,7 @@ class _AdminShellState extends State<AdminShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         backgroundColor: AppColors.surface,
-        indicatorColor: AppColors.sageSoft,
+        indicatorColor: AppColors.brandSoft,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: [
           const NavigationDestination(
@@ -168,7 +168,7 @@ class _AdminDashboard extends StatelessWidget {
               label: 'Akun nonaktif',
               value: members.where((u) => !u.isActive).length,
               icon: Icons.person_off_rounded,
-              color: const Color(0xFFDC2626),
+              color: AppColors.danger,
               onTap: () => onNavigate(3),
             ),
           ],
@@ -284,7 +284,7 @@ class _QuickAction extends StatelessWidget {
         ),
         child: ListTile(
           onTap: onTap,
-          leading: Icon(icon, color: AppColors.navy),
+          leading: Icon(icon, color: AppColors.brand),
           title: Text(
             title,
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),

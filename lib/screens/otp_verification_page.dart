@@ -170,7 +170,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
               fontSize: 26,
               fontWeight: FontWeight.w800,
               letterSpacing: 12,
-              color: AppColors.navy,
+              color: AppColors.brand,
             ),
             decoration: InputDecoration(
               counterText: '',
@@ -232,7 +232,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
             child: FilledButton(
               onPressed: _verifying ? null : _verify,
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.navy,
+                backgroundColor: AppColors.brand,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),

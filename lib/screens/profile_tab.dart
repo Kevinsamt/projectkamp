@@ -43,9 +43,9 @@ class ProfileTab extends StatelessWidget {
                 width: 62,
                 height: 62,
                 decoration: BoxDecoration(
-                  color: AppColors.sageSoft,
+                  color: AppColors.brandSoft,
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFD5E4DB)),
+                  border: Border.all(color: AppColors.brandBorder),
                 ),
                 alignment: Alignment.center,
                 child: Text(
@@ -53,7 +53,7 @@ class ProfileTab extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.teal,
+                    color: AppColors.accent,
                   ),
                 ),
               ),
@@ -75,7 +75,7 @@ class ProfileTab extends StatelessWidget {
                         const Icon(
                           Icons.verified_rounded,
                           size: 17,
-                          color: AppColors.tealLight,
+                          color: AppColors.accent,
                         ),
                       ],
                     ),
@@ -183,7 +183,7 @@ class ProfileTab extends StatelessWidget {
             icon: const Icon(Icons.logout_rounded, size: 18),
             label: const Text('Keluar'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFDC2626),
+              foregroundColor: AppColors.danger,
               backgroundColor: AppColors.surface,
               side: const BorderSide(color: Color(0xFFFECACA)),
               shape: RoundedRectangleBorder(
@@ -227,10 +227,10 @@ class _ProfileMetricCard extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: AppColors.sageSoft,
+              color: AppColors.brandSoft,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 18, color: AppColors.teal),
+            child: Icon(icon, size: 18, color: AppColors.accent),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -283,7 +283,7 @@ class _ProfileMenuTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: AppColors.navy),
+            Icon(icon, size: 22, color: AppColors.brand),
             const SizedBox(width: 14),
             Expanded(
               child: Column(

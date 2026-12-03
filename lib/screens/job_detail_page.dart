@@ -74,7 +74,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
             },
             icon: Icon(
               isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-              color: isSaved ? AppColors.teal : AppColors.navy,
+              color: isSaved ? AppColors.accent : AppColors.brand,
             ),
           ),
         ],
@@ -144,7 +144,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: AppColors.teal.withValues(alpha: 0.35),
+                    color: AppColors.accent.withValues(alpha: 0.35),
                   ),
                 ),
                 child: Row(
@@ -191,7 +191,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.sageSoft,
+                        color: AppColors.brandSoft,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Row(
@@ -202,14 +202,14 @@ class _JobDetailPageState extends State<JobDetailPage> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.teal,
+                              color: AppColors.accent,
                             ),
                           ),
                           SizedBox(width: 3),
                           Icon(
                             Icons.arrow_forward_rounded,
                             size: 14,
-                            color: AppColors.teal,
+                            color: AppColors.accent,
                           ),
                         ],
                       ),
@@ -268,7 +268,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                             setState(() {});
                           },
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.navy,
+                      backgroundColor: AppColors.brand,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -315,7 +315,7 @@ class _BulletCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 17, color: AppColors.teal),
+                Icon(icon, size: 17, color: AppColors.accent),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(

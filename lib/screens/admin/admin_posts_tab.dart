@@ -22,7 +22,7 @@ class AdminPostsTab extends StatelessWidget {
               onPressed: () => openCreateAnnouncement(context),
               icon: const Icon(Icons.campaign_rounded, size: 18),
               label: const Text('Pengumuman'),
-              style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
             ),
           ],
         ),
