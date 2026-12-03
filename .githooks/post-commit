@@ -1,0 +1,33 @@
+#!/bin/sh
+# Otomatis tarik update terbaru lalu push setelah setiap commit.
+set -e
+
+if [ "${GIT_AUTOSYNC_SKIP:-0}" = "1" ]; then
+  exit 0
+fi
+
+BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+if [ -z "$BRANCH" ] || [ "$BRANCH" = "HEAD" ]; then
+  exit 0
+fi
+
+# Lewati jika sedang rebase/merge.
+GIT_DIR=$(git rev-parse --git-dir)
+if [ -d "$GIT_DIR/rebase-merge" ] || [ -d "$GIT_DIR/rebase-apply" ] || [ -f "$GIT_DIR/MERGE_HEAD" ]; then
+  exit 0
+fi
+
+if git remote get-url origin >/dev/null 2>&1; then
+  echo "[git-sync] Fetch & sinkronisasi origin/$BRANCH..."
+  if git fetch origin "$BRANCH" --quiet 2>/dev/null; then
+    BEHIND=$(git rev-list --count "HEAD..origin/$BRANCH" 2>/dev/null || echo "0")
+    if [ "$BEHIND" != "0" ]; then
+      if ! GIT_AUTOSYNC_SKIP=1 git pull --rebase --autostash origin "$BRANCH"; then
+        git rebase --abort >/dev/null 2>&1 || true
+        echo "[git-sync] Konflik terdeteksi saat tarik update. Commit lokal tetap aman; selesaikan konflik manual lalu push."
+        exit 0
+      fi
+    fi
+  fi
+  git push -u origin "$BRANCH" || echo "[git-sync] Push gagal (cek koneksi/auth); akan dicoba lagi oleh auto-sync."
+fi

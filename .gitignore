@@ -54,3 +54,4 @@ admin-staff-panel-web/
 server/.env
 server/data/
 release/
+scripts/autosync.log
