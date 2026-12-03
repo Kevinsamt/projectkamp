@@ -28,6 +28,16 @@ class AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<AdminShell> {
   _Page _page = _Page.dashboard;
+  bool _syncedOnce = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_syncedOnce) {
+      _syncedOnce = true;
+      PortalScope.read(context).refreshUsersFromServer();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

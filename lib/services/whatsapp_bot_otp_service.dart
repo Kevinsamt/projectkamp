@@ -35,6 +35,13 @@ class WhatsAppBotOtpService implements OtpService {
   static const _timeout = Duration(seconds: 12);
 
   ({String number, String keyword, int ttlMinutes})? _config;
+  String? _lastOtpProof;
+
+  String? takeOtpProof() {
+    final proof = _lastOtpProof;
+    _lastOtpProof = null;
+    return proof;
+  }
 
   Future<({String number, String keyword, int ttlMinutes})>
   _loadConfig() async {
@@ -89,7 +96,10 @@ class WhatsAppBotOtpService implements OtpService {
             }),
           )
           .timeout(_timeout);
-      if (res.statusCode == 200) return OtpVerifyResult.success;
+      if (res.statusCode == 200) {
+        _lastOtpProof = res.headers['x-otp-proof'];
+        return OtpVerifyResult.success;
+      }
       final error = (jsonDecode(res.body) as Map<String, dynamic>)['error'];
       return switch (error) {
         'invalid' => OtpVerifyResult.invalid,

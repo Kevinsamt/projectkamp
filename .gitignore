@@ -52,4 +52,5 @@ php/
 .claude/
 admin-staff-panel-web/
 server/.env
+server/data/
 release/

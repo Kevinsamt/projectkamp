@@ -70,15 +70,27 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
         Row(
           children: [
             Expanded(child: Text('Anggota', style: headingStyle(24))),
+            if (store.userApi != null)
+              IconButton(
+                tooltip: 'Segarkan dari server',
+                onPressed: () async {
+                  await store.refreshUsersFromServer();
+                  if (context.mounted) {
+                    showPortalSnackBar(context, 'Data anggota disegarkan.');
+                  }
+                },
+                icon: const Icon(Icons.refresh_rounded, color: AppColors.brand),
+              ),
             if (isAdmin)
               OutlinedButton.icon(
+                key: const Key('admin-open-add-member'),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const AdminUploadPage(),
                   ),
                 ),
-                icon: const Icon(Icons.upload_file_rounded, size: 18),
-                label: const Text('Upload data'),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                label: const Text('Tambah anggota'),
               ),
           ],
         ),

@@ -189,6 +189,72 @@ class PortalUser {
       showInSearch: showInSearch ?? this.showInSearch,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'email': email,
+    'whatsapp': whatsapp,
+    'role': role.name,
+    'status': status.name,
+    'university': university,
+    if (gender != null) 'gender': gender!.name,
+    'birthPlace': birthPlace,
+    if (birthDate != null) 'birthDate': birthDate!.toIso8601String(),
+    'city': city,
+    'educationLevel': educationLevel,
+    'major': major,
+    'graduationYear': graduationYear,
+    'experience': experience,
+    'skills': skills,
+    'workPreference': workPreference,
+    'summary': summary,
+    'notifyLikes': notifyLikes,
+    'notifyComments': notifyComments,
+    'showInSearch': showInSearch,
+  };
+
+  factory PortalUser.fromJson(Map<String, dynamic> json) {
+    final roleName = '${json['role'] ?? 'anggota'}';
+    final statusName = '${json['status'] ?? 'active'}';
+    final genderName = json['gender'];
+    final birthRaw = json['birthDate'];
+    return PortalUser(
+      id: '${json['id'] ?? ''}',
+      name: '${json['name'] ?? ''}',
+      email: '${json['email'] ?? ''}',
+      whatsapp: '${json['whatsapp'] ?? ''}',
+      role: UserRole.values.firstWhere(
+        (r) => r.name == roleName,
+        orElse: () => UserRole.anggota,
+      ),
+      status: AccountStatus.values.firstWhere(
+        (s) => s.name == statusName,
+        orElse: () => AccountStatus.active,
+      ),
+      university: '${json['university'] ?? ''}',
+      gender: genderName == 'lakiLaki'
+          ? Gender.lakiLaki
+          : genderName == 'perempuan'
+          ? Gender.perempuan
+          : null,
+      birthPlace: '${json['birthPlace'] ?? ''}',
+      birthDate: birthRaw is String && birthRaw.isNotEmpty
+          ? DateTime.tryParse(birthRaw)
+          : null,
+      city: '${json['city'] ?? ''}',
+      educationLevel: '${json['educationLevel'] ?? ''}',
+      major: '${json['major'] ?? ''}',
+      graduationYear: '${json['graduationYear'] ?? ''}',
+      experience: '${json['experience'] ?? ''}',
+      skills: '${json['skills'] ?? ''}',
+      workPreference: '${json['workPreference'] ?? ''}',
+      summary: '${json['summary'] ?? ''}',
+      notifyLikes: json['notifyLikes'] != false,
+      notifyComments: json['notifyComments'] != false,
+      showInSearch: json['showInSearch'] != false,
+    );
+  }
 }
 
 /// Format tanggal Indonesia sederhana, mis. "17 Agustus 2001".
@@ -322,6 +388,58 @@ class JobItem {
       verified: verified,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'companyId': companyId,
+    'title': title,
+    'company': company,
+    'location': location,
+    'workType': workType,
+    'workMode': workMode,
+    'postedAgo': postedAgo,
+    'badgeType': badgeType.name,
+    'badgeLabel': badgeLabel,
+    'logoText': logoText,
+    'logoSubtext': logoSubtext,
+    'logoColor': logoColor.toARGB32(),
+    'description': description,
+    'requirements': requirements,
+    'benefits': benefits,
+    'verified': verified,
+  };
+
+  factory JobItem.fromJson(Map<String, dynamic> json) {
+    final badgeName = '${json['badgeType'] ?? 'officialPartner'}';
+    final colorRaw = json['logoColor'];
+    return JobItem(
+      id: '${json['id'] ?? ''}',
+      companyId: '${json['companyId'] ?? ''}',
+      title: '${json['title'] ?? ''}',
+      company: '${json['company'] ?? ''}',
+      location: '${json['location'] ?? ''}',
+      workType: '${json['workType'] ?? 'Full-time'}',
+      workMode: '${json['workMode'] ?? 'On-site'}',
+      postedAgo: '${json['postedAgo'] ?? 'Baru saja'}',
+      badgeType: JobBadgeType.values.firstWhere(
+        (b) => b.name == badgeName,
+        orElse: () => JobBadgeType.officialPartner,
+      ),
+      badgeLabel: '${json['badgeLabel'] ?? 'Mitra Resmi Aspirasi'}',
+      logoText: '${json['logoText'] ?? ''}',
+      logoSubtext: '${json['logoSubtext'] ?? ''}',
+      logoColor: Color(colorRaw is int ? colorRaw : 0xFF0D253F),
+      description: '${json['description'] ?? ''}',
+      requirements: [
+        for (final r in (json['requirements'] as List<dynamic>?) ?? const [])
+          '$r',
+      ],
+      benefits: [
+        for (final b in (json['benefits'] as List<dynamic>?) ?? const []) '$b',
+      ],
+      verified: json['verified'] != false,
+    );
+  }
 }
 
 /// Kategori postingan di feed Beranda.
@@ -350,6 +468,22 @@ class FeedComment {
   final String authorName;
   final String text;
   final String createdAgo;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'authorId': authorId,
+    'authorName': authorName,
+    'text': text,
+    'createdAgo': createdAgo,
+  };
+
+  factory FeedComment.fromJson(Map<String, dynamic> json) => FeedComment(
+    id: '${json['id'] ?? ''}',
+    authorId: '${json['authorId'] ?? ''}',
+    authorName: '${json['authorName'] ?? ''}',
+    text: '${json['text'] ?? ''}',
+    createdAgo: '${json['createdAgo'] ?? ''}',
+  );
 }
 
 enum PostMediaType { image, video }
@@ -391,6 +525,16 @@ class PostMedia {
   bool get isVideo => type == PostMediaType.video;
   bool get wasCompressed =>
       originalSizeBytes != null && originalSizeBytes! > sizeBytes;
+
+  Map<String, dynamic> toJson() => {
+    'type': type.name,
+    'assetPath': ?assetPath,
+  };
+
+  factory PostMedia.fromJson(Map<String, dynamic> json) => PostMedia(
+    type: json['type'] == 'video' ? PostMediaType.video : PostMediaType.image,
+    assetPath: json['assetPath'] as String?,
+  );
 }
 
 String formatBytes(int bytes) {
@@ -436,6 +580,48 @@ class FeedPost {
       likedBy: likedBy ?? this.likedBy,
       comments: comments ?? this.comments,
       media: media,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'authorId': authorId,
+    'authorName': authorName,
+    'content': content,
+    'createdAgo': createdAgo,
+    'category': category.name,
+    'likedBy': likedBy.toList(),
+    'comments': [for (final c in comments) c.toJson()],
+    'media': [
+      for (final m in media)
+        if (m.assetPath != null) m.toJson(),
+    ],
+  };
+
+  factory FeedPost.fromJson(Map<String, dynamic> json) {
+    final catName = '${json['category'] ?? 'berbagi'}';
+    return FeedPost(
+      id: '${json['id'] ?? ''}',
+      authorId: '${json['authorId'] ?? ''}',
+      authorName: '${json['authorName'] ?? ''}',
+      content: '${json['content'] ?? ''}',
+      createdAgo: '${json['createdAgo'] ?? ''}',
+      category: PostCategory.values.firstWhere(
+        (c) => c.name == catName,
+        orElse: () => PostCategory.berbagi,
+      ),
+      likedBy: {
+        for (final id in (json['likedBy'] as List<dynamic>?) ?? const []) '$id',
+      },
+      comments: [
+        for (final c in (json['comments'] as List<dynamic>?) ?? const [])
+          if (c is Map<String, dynamic>) FeedComment.fromJson(c),
+      ],
+      media: [
+        for (final m in (json['media'] as List<dynamic>?) ?? const [])
+          if (m is Map<String, dynamic> && m['assetPath'] != null)
+            PostMedia.fromJson(m),
+      ],
     );
   }
 }
@@ -498,6 +684,23 @@ class PostReport {
     note: note,
     status: status,
   );
+
+  factory PostReport.fromJson(Map<String, dynamic> json) {
+    final statusName = '${json['status'] ?? 'pending'}';
+    return PostReport(
+      id: '${json['id'] ?? ''}',
+      postId: '${json['postId'] ?? ''}',
+      reporterId: '${json['reporterId'] ?? ''}',
+      reporterName: '${json['reporterName'] ?? ''}',
+      reason: '${json['reason'] ?? ''}',
+      note: '${json['note'] ?? ''}',
+      createdAgo: '${json['createdAgo'] ?? ''}',
+      status: ReportStatus.values.firstWhere(
+        (s) => s.name == statusName,
+        orElse: () => ReportStatus.pending,
+      ),
+    );
+  }
 }
 
 /// Contoh laporan yang menunggu ditinjau admin.
@@ -546,6 +749,23 @@ class AppNotification {
     jobId: jobId,
     isRead: true,
   );
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) {
+    final typeName = '${json['type'] ?? 'like'}';
+    return AppNotification(
+      id: '${json['id'] ?? ''}',
+      userId: '${json['userId'] ?? ''}',
+      type: NotificationType.values.firstWhere(
+        (t) => t.name == typeName,
+        orElse: () => NotificationType.like,
+      ),
+      message: '${json['message'] ?? ''}',
+      createdAgo: '${json['createdAgo'] ?? ''}',
+      postId: json['postId'] as String?,
+      jobId: json['jobId'] as String?,
+      isRead: json['isRead'] == true,
+    );
+  }
 }
 
 class TrainingItem {
@@ -590,6 +810,14 @@ class ApplicationItem {
   final String status;
   final String appliedAt;
   final int stepIndex;
+
+  factory ApplicationItem.fromJson(Map<String, dynamic> json) =>
+      ApplicationItem(
+        job: JobItem.fromJson(json['job'] as Map<String, dynamic>),
+        status: '${json['status'] ?? 'Terkirim'}',
+        appliedAt: '${json['appliedAt'] ?? 'Baru saja'}',
+        stepIndex: (json['stepIndex'] as num?)?.toInt() ?? 0,
+      );
 }
 
 const sampleCompanies = <CompanyInfo>[

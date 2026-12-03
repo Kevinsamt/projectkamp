@@ -47,6 +47,8 @@ class _RegisterPageState extends State<RegisterPage> {
         ? widget.verifiedContact
         : '',
   );
+  final _password = TextEditingController();
+  bool _obscurePassword = true;
   String? _contactError;
 
   // Pendidikan
@@ -77,6 +79,7 @@ class _RegisterPageState extends State<RegisterPage> {
       _city,
       _email,
       _phone,
+      _password,
       _university,
       _major,
       _gradYear,
@@ -195,7 +198,14 @@ class _RegisterPageState extends State<RegisterPage> {
       if (verified != true || !mounted) return;
     }
 
-    final user = store.registerMember(_draft());
+    final user = store.userApi != null
+        ? await store.registerMemberWithServer(
+            _draft(),
+            channel: _otpChannel,
+            password: _password.text,
+          )
+        : store.registerMember(_draft(), password: _password.text);
+    if (!mounted) return;
     if (user == null) {
       showPortalSnackBar(context, 'Email atau nomor WhatsApp sudah terdaftar.');
       setState(() => _step = 1);
@@ -408,6 +418,29 @@ class _RegisterPageState extends State<RegisterPage> {
               return n < 10 || n > 15 ? 'Nomor tidak valid' : null;
             },
           ),
+          _gap(),
+          TextFormField(
+            key: const Key('register-password'),
+            controller: _password,
+            obscureText: _obscurePassword,
+            decoration: _decoration(
+              'Kata sandi *',
+              hint: 'Minimal 6 karakter',
+            ).copyWith(
+              suffixIcon: IconButton(
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+              ),
+            ),
+            validator: (v) => (v ?? '').length < 6
+                ? 'Kata sandi minimal 6 karakter'
+                : null,
+          ),
           if (_contactError != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -418,7 +451,7 @@ class _RegisterPageState extends State<RegisterPage> {
             ),
           const SizedBox(height: 8),
           Text(
-            'Keduanya dipakai untuk masuk dengan kode OTP.',
+            'Email, nomor WhatsApp, dan kata sandi dipakai untuk masuk.',
             style: bodyMutedStyle(size: 12),
           ),
         ],

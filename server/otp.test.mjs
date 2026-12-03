@@ -197,3 +197,218 @@ test('SERVER_PORT dari panel dipakai & host 0.0.0.0', async () => {
   assert.equal(config.port, 25565);
   assert.equal(config.host, '0.0.0.0');
 });
+
+test('user & role: login OTP WA, register anggota, admin ubah role & tersimpan ke disk', async () => {
+  const { mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { UserStore } = await import('./user_store.mjs');
+
+  const dir = mkdtempSync(join(tmpdir(), 'pamas-users-'));
+  const dataFile = join(dir, 'users.json');
+
+  // 1. Verifikasi OTP WA untuk Admin lalu login & ubah role Andi -> staff.
+  await withServer(async (base) => {
+    const store = new OtpStore({ secret: SECRET, random: () => 246810 });
+    const userStore = new UserStore({ dataFile });
+    const s = createApp(CONFIG, { store, userStore });
+    s.listen(0, '127.0.0.1');
+    await once(s, 'listening');
+    const url = `http://127.0.0.1:${s.address().port}`;
+    try {
+      // Tanpa login: hanya anggota publik aktif, kontak disembunyikan.
+      let res = await fetch(`${url}/api/users`);
+      assert.equal(res.status, 200);
+      let list = (await res.json()).users;
+      assert.equal(list.some((u) => u.id === 'u-admin'), false);
+      assert.equal(list.find((u) => u.id === 'u-andi').email, undefined);
+
+      // Login Admin via WhatsApp OTP proof.
+      await fetch(`${url}/api/whatsapp/incoming`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
+        body: JSON.stringify({ from: '6281200000001', text: 'PAMAS' }),
+      });
+      res = await fetch(`${url}/api/otp/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: '6281200000001', code: '246810' }),
+      });
+      const otpProof = res.headers.get('x-otp-proof');
+      assert.equal((await res.json()).verified, true);
+      assert.ok(otpProof);
+
+      // Tidak bisa login WA tanpa proof yang valid.
+      const badLogin = await fetch(`${url}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ channel: 'whatsapp', contact: '6281200000001', otpProof: 'salah' }),
+      });
+      assert.equal(badLogin.status, 401);
+
+      res = await fetch(`${url}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ channel: 'whatsapp', contact: '6281200000001', otpProof }),
+      });
+      assert.equal(res.status, 200);
+      const { token: adminToken, user: adminUser } = await res.json();
+      assert.equal(adminUser.role, 'admin');
+
+      // Admin menjadikan Andi sebagai staff.
+      res = await fetch(`${url}/api/users/u-andi`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ role: 'staff' }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal((await res.json()).user.role, 'staff');
+
+      // Anggota biasa tidak boleh ubah role sendiri via /api/me.
+      res = await fetch(`${url}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ channel: 'email', contact: 'sari.lubis@gmail.com' }),
+      });
+      const { token: sariToken } = await res.json();
+      res = await fetch(`${url}/api/me`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${sariToken}`,
+        },
+        body: JSON.stringify({ role: 'admin', city: 'Binjai' }),
+      });
+      assert.equal(res.status, 200);
+      const updatedSari = (await res.json()).user;
+      assert.equal(updatedSari.role, 'anggota');
+      assert.equal(updatedSari.city, 'Binjai');
+
+      // Admin posting lowongan baru → muncul di /api/portal.
+      res = await fetch(`${url}/api/jobs`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          companyId: 'pt-bank-sumut',
+          title: 'Frontend Flutter Engineer',
+          company: 'PT Bank Sumut',
+          location: 'Medan, Sumatera Utara',
+          workType: 'Full-time',
+          workMode: 'Hybrid',
+          badgeType: 'officialPartner',
+          badgeLabel: 'Mitra Resmi Aspirasi',
+          logoText: '»',
+          logoSubtext: 'banksumut',
+          logoColor: 0xFF1D4ED8,
+          description: 'Membangun aplikasi mobile perbankan.',
+          requirements: ['Flutter'],
+          benefits: ['BPJS'],
+        }),
+      });
+      assert.equal(res.status, 201);
+      res = await fetch(`${url}/api/portal`);
+      assert.equal((await res.json()).jobs.some((j) => j.title === 'Frontend Flutter Engineer'), true);
+    } finally {
+      s.close();
+    }
+  });
+
+  // 2. Simulasi server restart: muat ulang dari file JSON, role Andi tetap 'staff'.
+  const reloaded = new UserStore({ dataFile });
+  assert.equal(reloaded.findById('u-andi').role, 'staff');
+  assert.equal(reloaded.findById('u-sari').city, 'Binjai');
+
+  // 3. Login pakai email / nomor WA + password & daftar anggota baru dengan password.
+  await withServer(async () => {
+    const store = new OtpStore({ secret: SECRET, random: () => 246810 });
+    const s = createApp(CONFIG, { store, userStore: reloaded });
+    s.listen(0, '127.0.0.1');
+    await once(s, 'listening');
+    const url = `http://127.0.0.1:${s.address().port}`;
+    try {
+      // Salah sandi ditolak.
+      let res = await fetch(`${url}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ mode: 'password', contact: 'admin.pamas@gmail.com', password: 'salah' }),
+      });
+      assert.equal(res.status, 401);
+
+      // Benar pakai nomor WA / email.
+      res = await fetch(`${url}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ mode: 'password', contact: '081200000001', password: 'pamas123' }),
+      });
+      assert.equal(res.status, 200);
+      const adminBody = await res.json();
+      assert.equal(adminBody.user.role, 'admin');
+      assert.equal(adminBody.user.passwordHash, undefined);
+
+      // Register anggota baru pakai password lalu login lagi pakai password.
+      res = await fetch(`${url}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          channel: 'email',
+          password: 'rahasia123',
+          user: {
+            name: 'Budi Siregar',
+            email: 'budi@gmail.com',
+            whatsapp: '081355556666',
+          },
+        }),
+      });
+      assert.equal(res.status, 201);
+      res = await fetch(`${url}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ mode: 'password', contact: 'budi@gmail.com', password: 'rahasia123' }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal((await res.json()).user.name, 'Budi Siregar');
+
+      // Admin tambah akun satu per satu dengan role staff + kata sandi.
+      res = await fetch(`${url}/api/users`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${adminBody.token}`,
+        },
+        body: JSON.stringify({
+          name: 'Dewi Anggraini',
+          email: 'dewi.staff@gmail.com',
+          whatsapp: '081366667777',
+          university: 'USU',
+          role: 'staff',
+          password: 'staffpassword1',
+        }),
+      });
+      assert.equal(res.status, 201);
+      const createdDewi = (await res.json()).user;
+      assert.equal(createdDewi.role, 'staff');
+      assert.equal(createdDewi.status, 'active');
+
+      // Akun baru langsung bisa login pakai password.
+      res = await fetch(`${url}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'password',
+          contact: 'dewi.staff@gmail.com',
+          password: 'staffpassword1',
+        }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal((await res.json()).user.role, 'staff');
+    } finally {
+      s.close();
+    }
+  });
+});
