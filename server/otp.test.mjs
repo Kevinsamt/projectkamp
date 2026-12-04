@@ -238,7 +238,29 @@ test('konfigurasi: kata kunci default, alias, dan secret contoh ditolak', async 
   assert.match(problems.join(), /OTP_KEYWORDS/);
 });
 
-test('user & role: login OTP WA, register anggota, admin ubah role & tersimpan ke disk', async () => {
+/** Satu pintu masuk: sandi → kode dari bot WA → verifikasi → login + bukti OTP. */
+async function loginTwoStep(url, contact, password, code) {
+  const post = (path, body, headers = {}) =>
+    fetch(`${url}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+  let res = await post('/api/auth/login', { contact, password });
+  assert.equal(res.status, 401);
+  const { error, otpPhone } = await res.json();
+  assert.equal(error, 'otp_required');
+  await post('/api/whatsapp/incoming', { from: otpPhone, text: 'PAMAS' }, {
+    'x-bot-webhook-secret': SECRET,
+  });
+  res = await post('/api/otp/verify', { phone: otpPhone, code });
+  assert.equal(res.status, 200);
+  const otpProof = res.headers.get('x-otp-proof');
+  assert.ok(otpProof);
+  return post('/api/auth/login', { contact, password, otpProof });
+}
+
+test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role & tersimpan', async () => {
   const { mkdtempSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -263,37 +285,46 @@ test('user & role: login OTP WA, register anggota, admin ubah role & tersimpan k
       assert.equal(list.some((u) => u.id === 'u-admin'), false);
       assert.equal(list.find((u) => u.id === 'u-andi').email, undefined);
 
-      // Login Admin via WhatsApp OTP proof.
+      const login = (body) =>
+        fetch(`${url}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+
+      // Tanpa kata sandi tidak bisa masuk (dulu cukup email / bukti OTP saja).
+      res = await login({ channel: 'email', contact: 'admin.pamas@gmail.com' });
+      assert.equal(res.status, 401);
+      res = await login({ channel: 'whatsapp', contact: '6281200000001', otpProof: 'x' });
+      assert.equal(res.status, 401);
+
+      // Sandi benar tapi bukti OTP palsu → tetap diminta OTP.
+      res = await login({ contact: 'admin.pamas@gmail.com', password: 'pamas123', otpProof: 'salah' });
+      assert.equal(res.status, 401);
+      assert.deepEqual(await res.json(), { error: 'otp_required', otpPhone: '6281200000001' });
+
+      // Bukti OTP milik nomor lain (Andi) tidak bisa dipakai untuk akun admin.
       await fetch(`${url}/api/whatsapp/incoming`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
-        body: JSON.stringify({ from: '6281200000001', text: 'PAMAS' }),
+        body: JSON.stringify({ from: '6281234567890', text: 'PAMAS' }),
       });
       res = await fetch(`${url}/api/otp/verify`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ phone: '6281200000001', code: '246810' }),
+        body: JSON.stringify({ phone: '6281234567890', code: '246810' }),
       });
-      const otpProof = res.headers.get('x-otp-proof');
-      assert.equal((await res.json()).verified, true);
-      assert.ok(otpProof);
+      const andiProof = res.headers.get('x-otp-proof');
+      assert.ok(andiProof);
+      res = await login({ contact: 'admin.pamas@gmail.com', password: 'pamas123', otpProof: andiProof });
+      assert.equal(res.status, 401);
 
-      // Tidak bisa login WA tanpa proof yang valid.
-      const badLogin = await fetch(`${url}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ channel: 'whatsapp', contact: '6281200000001', otpProof: 'salah' }),
-      });
-      assert.equal(badLogin.status, 401);
-
-      res = await fetch(`${url}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ channel: 'whatsapp', contact: '6281200000001', otpProof }),
-      });
+      // Satu pintu: sandi benar + OTP ke nomor WhatsApp admin.
+      res = await loginTwoStep(url, 'admin.pamas@gmail.com', 'pamas123', '246810');
       assert.equal(res.status, 200);
       const { token: adminToken, user: adminUser } = await res.json();
       assert.equal(adminUser.role, 'admin');
+      assert.equal(adminUser.passwordHash, undefined);
 
       // Admin menjadikan Andi sebagai staff.
       res = await fetch(`${url}/api/users/u-andi`, {
@@ -308,11 +339,8 @@ test('user & role: login OTP WA, register anggota, admin ubah role & tersimpan k
       assert.equal((await res.json()).user.role, 'staff');
 
       // Anggota biasa tidak boleh ubah role sendiri via /api/me.
-      res = await fetch(`${url}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ channel: 'email', contact: 'sari.lubis@gmail.com' }),
-      });
+      res = await loginTwoStep(url, 'sari.lubis@gmail.com', 'pamas123', '246810');
+      assert.equal(res.status, 200);
       const { token: sariToken } = await res.json();
       res = await fetch(`${url}/api/me`, {
         method: 'PATCH',
@@ -381,11 +409,7 @@ test('user & role: login OTP WA, register anggota, admin ubah role & tersimpan k
       assert.equal(res.status, 401);
 
       // Benar pakai nomor WA / email.
-      res = await fetch(`${url}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mode: 'password', contact: '081200000001', password: 'pamas123' }),
-      });
+      res = await loginTwoStep(url, '081200000001', 'pamas123', '246810');
       assert.equal(res.status, 200);
       const adminBody = await res.json();
       assert.equal(adminBody.user.role, 'admin');
@@ -406,11 +430,7 @@ test('user & role: login OTP WA, register anggota, admin ubah role & tersimpan k
         }),
       });
       assert.equal(res.status, 201);
-      res = await fetch(`${url}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mode: 'password', contact: 'budi@gmail.com', password: 'rahasia123' }),
-      });
+      res = await loginTwoStep(url, 'budi@gmail.com', 'rahasia123', '246810');
       assert.equal(res.status, 200);
       assert.equal((await res.json()).user.name, 'Budi Siregar');
 
@@ -436,15 +456,7 @@ test('user & role: login OTP WA, register anggota, admin ubah role & tersimpan k
       assert.equal(createdDewi.status, 'active');
 
       // Akun baru langsung bisa login pakai password.
-      res = await fetch(`${url}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'password',
-          contact: 'dewi.staff@gmail.com',
-          password: 'staffpassword1',
-        }),
-      });
+      res = await loginTwoStep(url, 'dewi.staff@gmail.com', 'staffpassword1', '246810');
       assert.equal(res.status, 200);
       assert.equal((await res.json()).user.role, 'staff');
     } finally {

@@ -36,7 +36,6 @@ class _JobsTabState extends State<JobsTab> {
 
   late final TextEditingController _queryController;
   final _searchFocusNode = FocusNode();
-  final _listingsAnchorKey = GlobalKey();
   String _selectedPosition = _allPosition;
   String _selectedCity = _allCity;
   String _selectedWorkType = _allWorkType;
@@ -65,18 +64,6 @@ class _JobsTabState extends State<JobsTab> {
     super.dispose();
   }
 
-  void _scrollToListings() {
-    final anchorContext = _listingsAnchorKey.currentContext;
-    if (anchorContext != null) {
-      Scrollable.ensureVisible(
-        anchorContext,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
-    }
-    _searchFocusNode.requestFocus();
-  }
-
   void _resetFilters() {
     _queryController.clear();
     setState(() {
@@ -90,8 +77,14 @@ class _JobsTabState extends State<JobsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final positions = [_allPosition, ...{for (final j in widget.jobs) j.title}];
-    final cities = [_allCity, ...{for (final j in widget.jobs) j.location}];
+    final positions = [
+      _allPosition,
+      ...{for (final j in widget.jobs) j.title},
+    ];
+    final cities = [
+      _allCity,
+      ...{for (final j in widget.jobs) j.location},
+    ];
     final workTypes = [
       _allWorkType,
       ...{...jobWorkTypes, for (final j in widget.jobs) j.workType},
@@ -100,21 +93,20 @@ class _JobsTabState extends State<JobsTab> {
       _allWorkMode,
       ...{...jobWorkModes, for (final j in widget.jobs) j.workMode},
     ];
-    const sources = [
-      _allSource,
-      'Mitra Resmi',
-      'Alumni Referral',
-      'Tersimpan',
-    ];
+    const sources = [_allSource, 'Mitra Resmi', 'Alumni Referral', 'Tersimpan'];
 
-    final activePosition =
-        positions.contains(_selectedPosition) ? _selectedPosition : _allPosition;
-    final activeCity =
-        cities.contains(_selectedCity) ? _selectedCity : _allCity;
-    final activeWorkType =
-        workTypes.contains(_selectedWorkType) ? _selectedWorkType : _allWorkType;
-    final activeWorkMode =
-        workModes.contains(_selectedWorkMode) ? _selectedWorkMode : _allWorkMode;
+    final activePosition = positions.contains(_selectedPosition)
+        ? _selectedPosition
+        : _allPosition;
+    final activeCity = cities.contains(_selectedCity)
+        ? _selectedCity
+        : _allCity;
+    final activeWorkType = workTypes.contains(_selectedWorkType)
+        ? _selectedWorkType
+        : _allWorkType;
+    final activeWorkMode = workModes.contains(_selectedWorkMode)
+        ? _selectedWorkMode
+        : _allWorkMode;
     final activeSource = _selectedSource;
 
     final hasActiveFilter =
@@ -134,8 +126,7 @@ class _JobsTabState extends State<JobsTab> {
           job.location.toLowerCase().contains(query);
       final matchesPosition =
           activePosition == _allPosition || job.title == activePosition;
-      final matchesCity =
-          activeCity == _allCity || job.location == activeCity;
+      final matchesCity = activeCity == _allCity || job.location == activeCity;
       final matchesWorkType =
           activeWorkType == _allWorkType || job.workType == activeWorkType;
       final matchesWorkMode =
@@ -179,7 +170,7 @@ class _JobsTabState extends State<JobsTab> {
                   vertical: 8,
                 ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.card),
                 ),
                 textStyle: const TextStyle(
                   fontSize: 12.5,
@@ -195,10 +186,7 @@ class _JobsTabState extends State<JobsTab> {
           style: bodyMutedStyle(size: 13),
         ),
         const SizedBox(height: 16),
-        _AlumniHero(onTap: _scrollToListings),
-        const SizedBox(height: 16),
         TextField(
-          key: _listingsAnchorKey,
           controller: _queryController,
           focusNode: _searchFocusNode,
           onChanged: (_) => setState(() {}),
@@ -224,11 +212,11 @@ class _JobsTabState extends State<JobsTab> {
             filled: true,
             fillColor: AppColors.surface,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadius.control),
               borderSide: const BorderSide(color: AppColors.border),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadius.control),
               borderSide: const BorderSide(color: AppColors.border),
             ),
           ),
@@ -321,7 +309,7 @@ class _JobsTabState extends State<JobsTab> {
             padding: const EdgeInsets.all(28),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: AppColors.border),
             ),
             child: Column(
@@ -373,239 +361,6 @@ class _JobsTabState extends State<JobsTab> {
   }
 }
 
-class _AlumniHero extends StatelessWidget {
-  const _AlumniHero({required this.onTap});
-
-  final VoidCallback onTap;
-
-  static const _navy = Color(0xFF0D2944);
-  static const _navyLight = Color(0xFF193C5B);
-  static const _mint = Color(0xFF68E3C0);
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(26),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 560;
-          final photoWidth = constraints.maxWidth * (compact ? 0.37 : 0.31);
-          return Container(
-            constraints: const BoxConstraints(minHeight: 330),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [_navy, _navyLight],
-              ),
-            ),
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -44,
-                  bottom: -66,
-                  child: Container(
-                    width: 220,
-                    height: 220,
-                    decoration: BoxDecoration(
-                      color: _mint.withValues(alpha: 0.045),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: compact ? -4 : 8,
-                  bottom: compact ? 52 : 16,
-                  width: photoWidth,
-                  height: photoWidth * 1.49,
-                  child: Image.asset(
-                    'assets/images/hero_alumni.png',
-                    fit: BoxFit.contain,
-                    alignment: Alignment.bottomCenter,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
-                  child: LayoutBuilder(
-                    builder: (context, contentConstraints) {
-                      final contentWidth =
-                          contentConstraints.maxWidth * (compact ? 0.62 : 0.65);
-                      return SizedBox(
-                        width: contentWidth,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: const BoxDecoration(
-                                    color: _mint,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 9),
-                                const Expanded(
-                                  child: Text(
-                                    'TERHUBUNG. BERTUMBUH. BERDAMPAK.',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Color(0xFFA8B9C9),
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 1.0,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 20),
-                            const Text.rich(
-                              TextSpan(
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 25,
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.17,
-                                  letterSpacing: -0.7,
-                                ),
-                                children: [
-                                  TextSpan(text: 'Bukan sekadar alumni.\n'),
-                                  TextSpan(text: 'Kita adalah '),
-                                  TextSpan(
-                                    text: 'masa depan.',
-                                    style: TextStyle(color: _mint),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Temukan pekerjaan yang tepat, tingkatkan '
-                              'keahlian, dan wujudkan potensi terbaikmu '
-                              'bersama kami.',
-                              style: TextStyle(
-                                color: Color(0xFFC5D1DC),
-                                fontSize: 13.5,
-                                height: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: 18),
-                            FilledButton.icon(
-                              key: const Key('hero-find-opportunities'),
-                              onPressed: onTap,
-                              iconAlignment: IconAlignment.end,
-                              icon: const Icon(Icons.arrow_forward_rounded),
-                              label: const Text('Temukan Peluangmu'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: _mint,
-                                foregroundColor: _navy,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 13,
-                                ),
-                                textStyle: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 18),
-                            const _AlumniCommunity(),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _AlumniCommunity extends StatelessWidget {
-  const _AlumniCommunity();
-
-  static const _avatarColors = [
-    Color(0xFFFFD75E),
-    Color(0xFF9DEED4),
-    Color(0xFFE0E7F0),
-    Color(0xFF1E3A5F),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    const initials = ['RA', 'DN', 'PZ', '+'];
-    return Row(
-      children: [
-        SizedBox(
-          width: 92,
-          height: 30,
-          child: Stack(
-            children: [
-              for (var index = 0; index < initials.length; index++)
-                Positioned(
-                  left: index * 21,
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: _avatarColors[index],
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xFF12314F),
-                        width: 2,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      initials[index],
-                      style: TextStyle(
-                        color: index == 3
-                            ? Colors.white
-                            : const Color(0xFF17324D),
-                        fontSize: index == 3 ? 15 : 9,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        const Expanded(
-          child: Text.rich(
-            TextSpan(
-              style: TextStyle(color: Color(0xFFC5D1DC), fontSize: 12),
-              children: [
-                TextSpan(text: 'Bersama '),
-                TextSpan(
-                  text: '1.200+',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                TextSpan(text: ' alumni yang terus bertumbuh'),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _FilterDropdown extends StatelessWidget {
   const _FilterDropdown({
     required this.icon,
@@ -630,7 +385,7 @@ class _FilterDropdown extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: active ? AppColors.brandSoft : AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(
           color: active ? AppColors.brandBorder : AppColors.border,
         ),

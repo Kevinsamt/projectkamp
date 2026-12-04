@@ -29,7 +29,8 @@ Future<void> _goToBeranda(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Masuk via form Email / No. WhatsApp + kata sandi pada LoginScreen.
+/// Satu pintu masuk: email / nomor WhatsApp + kata sandi, lalu kode OTP
+/// WhatsApp (mode demo menampilkan kodenya di layar).
 Future<void> _submitPasswordLogin(
   WidgetTester tester, {
   String identifier = 'andi@example.com',
@@ -39,6 +40,13 @@ Future<void> _submitPasswordLogin(
   await tester.enterText(find.byKey(const Key('login-password')), password);
   await tester.tap(find.byKey(const Key('login-submit')));
   await tester.pumpAndSettle();
+  if (find.byKey(const Key('otp-input')).evaluate().isNotEmpty) {
+    await tester.enterText(
+      find.byKey(const Key('otp-input')),
+      _demoCode(tester),
+    );
+    await tester.pumpAndSettle();
+  }
 }
 
 /// Tamu: login lewat tab Profil sebagai Andi, lalu kembali ke Beranda.
@@ -48,25 +56,10 @@ Future<void> _loginWithGoogle(WidgetTester tester) async {
   await _goToBeranda(tester);
 }
 
-/// Login via OTP, membaca kode dari banner mode demo.
-Future<void> _loginWithOtp(
-  WidgetTester tester, {
-  required String contact,
-  bool whatsapp = false,
-}) async {
+/// Masuk sebagai akun tertentu dari tab Profil (kata sandi demo + OTP).
+Future<void> _loginAs(WidgetTester tester, String contact) async {
   await _openLogin(tester);
-  await tester.tap(find.byKey(const Key('login-mode-otp')));
-  await tester.pump();
-  if (whatsapp) {
-    await tester.tap(find.text('WhatsApp'));
-    await tester.pump();
-  }
-  await tester.enterText(find.byKey(const Key('login-otp-contact')), contact);
-  await tester.tap(find.textContaining('Kirim kode via'));
-  await tester.pumpAndSettle();
-  expect(find.text('Masukkan kode verifikasi'), findsOneWidget);
-  await tester.enterText(find.byKey(const Key('otp-input')), _demoCode(tester));
-  await tester.pumpAndSettle();
+  await _submitPasswordLogin(tester, identifier: contact);
 }
 
 String _demoCode(WidgetTester tester) {
@@ -168,8 +161,13 @@ void main() {
     _usePhoneSize(tester);
     await tester.pumpWidget(const SambungApp(showLanding: true));
 
-    expect(find.text('Portal karier dan komunitas PAMAS'), findsOneWidget);
-    expect(find.text('Yang bisa kamu lakukan di PAMAS'), findsOneWidget);
+    expect(
+      find.text('Lowongan resmi dan kabar sesama anggota PAMAS'),
+      findsOneWidget,
+    );
+    expect(find.text('Lowongan terbaru'), findsOneWidget);
+    // Angka karangan sudah tidak ada (anti-slop R-17).
+    expect(find.text('mitra perusahaan'), findsNothing);
     // Belum masuk portal: belum ada bar atas dengan notifikasi.
     expect(find.byKey(const Key('notification-bell')), findsNothing);
     await tester.scrollUntilVisible(
@@ -188,12 +186,18 @@ void main() {
     // Dari portal bisa kembali ke halaman informasi.
     await tester.tap(find.byKey(const Key('top-bar-info')));
     await tester.pumpAndSettle();
-    expect(find.text('Portal karier dan komunitas PAMAS'), findsOneWidget);
+    expect(
+      find.text('Lowongan resmi dan kabar sesama anggota PAMAS'),
+      findsOneWidget,
+    );
 
     // "Lihat lowongan" langsung membuka tab Lowongan.
     await tester.tap(find.byKey(const Key('landing-jobs')));
     await tester.pumpAndSettle();
-    expect(find.text('Portal karier dan komunitas PAMAS'), findsNothing);
+    expect(
+      find.text('Lowongan resmi dan kabar sesama anggota PAMAS'),
+      findsNothing,
+    );
     expect(find.text(sampleJobs.first.title), findsWidgets);
   });
 
@@ -205,7 +209,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Cara kerja'), findsWidgets);
+    expect(find.text('Cara bergabung'), findsWidgets);
     await tester.tap(find.byKey(const Key('landing-enter-header')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('notification-bell')), findsOneWidget);
@@ -217,7 +221,10 @@ void main() {
   ) async {
     _usePhoneSize(tester);
     await tester.pumpWidget(const SambungApp());
-    expect(find.text('Portal karier dan komunitas PAMAS'), findsNothing);
+    expect(
+      find.text('Lowongan resmi dan kabar sesama anggota PAMAS'),
+      findsNothing,
+    );
     expect(find.text('Kabar Pasukan'), findsOneWidget);
     expect(find.byKey(const Key('top-bar-info')), findsNothing);
   });
@@ -289,26 +296,42 @@ void main() {
     expect(find.text('Andi Pratama'), findsWidgets);
   });
 
-  testWidgets('OTP login: validates email and needs the right code', (
+  testWidgets('One login door: password first, then WhatsApp OTP', (
     tester,
   ) async {
     _usePhoneSize(tester);
     await tester.pumpWidget(const SambungApp());
     await _openLogin(tester);
-    await tester.tap(find.byKey(const Key('login-mode-otp')));
-    await tester.pump();
+    // Tidak ada lagi pilihan terpisah "Kata Sandi / Kode OTP".
+    expect(find.byKey(const Key('login-mode-otp')), findsNothing);
 
-    await tester.tap(find.text('Kirim kode via Gmail'));
+    await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pumpAndSettle();
-    expect(find.text('Masukkan alamat email yang valid'), findsOneWidget);
+    expect(
+      find.text('Masukkan email atau nomor WhatsApp yang valid'),
+      findsOneWidget,
+    );
 
+    // Sandi salah: berhenti di sini, kode OTP tidak dikirim.
     await tester.enterText(
-      find.byKey(const Key('login-otp-contact')),
+      find.byKey(const Key('login-identifier')),
       'andi@example.com',
     );
-    await tester.tap(find.text('Kirim kode via Gmail'));
+    await tester.enterText(find.byKey(const Key('login-password')), 'salah');
+    await tester.tap(find.byKey(const Key('login-submit')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Email / nomor WhatsApp atau kata sandi salah.'),
+      findsOneWidget,
+    );
+    expect(find.text('Masukkan kode verifikasi'), findsNothing);
+
+    // Sandi benar → verifikasi OTP ke nomor WhatsApp akun.
+    await tester.enterText(find.byKey(const Key('login-password')), 'pamas123');
+    await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pumpAndSettle();
     expect(find.text('Masukkan kode verifikasi'), findsOneWidget);
+    expect(find.textContaining('WhatsApp ke 6281'), findsOneWidget);
 
     final code = _demoCode(tester);
     final wrong = code == '000000' ? '111111' : '000000';
@@ -371,7 +394,7 @@ void main() {
   ) async {
     _usePhoneSize(tester);
     await tester.pumpWidget(const SambungApp());
-    await _loginWithOtp(tester, contact: '0812-0000-0001', whatsapp: true);
+    await _loginAs(tester, '0812-0000-0001');
 
     expect(find.text('Panel Admin PAMAS'), findsOneWidget);
     expect(find.text('Kabar Pasukan'), findsNothing);
@@ -606,41 +629,21 @@ void main() {
     expect(created.status, AccountStatus.active);
   });
 
-  testWidgets('Lowongan tab shows alumni hero and job listings', (
+  testWidgets('Lowongan tab shows job listings without promo banner', (
     tester,
   ) async {
     _usePhoneSize(tester);
     await tester.pumpWidget(const SambungApp());
 
     expect(find.byKey(const Key('member-search-bar')), findsNothing);
-    expect(find.byKey(const Key('hero-find-opportunities')), findsNothing);
 
     await tester.tap(find.text('Lowongan'));
     await tester.pumpAndSettle();
 
     expect(find.text('Digital Marketing Specialist'), findsOneWidget);
-
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('hero-find-opportunities')),
-      300,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.pumpAndSettle();
-
-    expect(
-      find.textContaining('Bukan sekadar alumni.', findRichText: true),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('masa depan.', findRichText: true),
-      findsOneWidget,
-    );
-    expect(find.textContaining('1.200+'), findsOneWidget);
-    expect(find.byKey(const Key('hero-find-opportunities')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('hero-find-opportunities')));
-    await tester.pumpAndSettle();
-    expect(find.text('Digital Marketing Specialist'), findsOneWidget);
+    // Tanpa angka & avatar karangan (anti-slop R-17, R-18).
+    expect(find.textContaining('1.200+'), findsNothing);
+    expect(find.byKey(const Key('hero-find-opportunities')), findsNothing);
 
     expect(find.byKey(const Key('job-filter-position')), findsOneWidget);
     expect(find.byKey(const Key('job-filter-city')), findsOneWidget);
@@ -810,18 +813,29 @@ void main() {
   });
 
   testWidgets(
-    'New contact registers via OTP and waits for staff verification',
+    'New member registers, waits for staff verification, logs in again',
     (tester) async {
       _usePhoneSize(tester);
       final store = PortalStore();
       addTearDown(store.dispose);
       await tester.pumpWidget(SambungApp(store: store));
 
-      await _loginWithOtp(tester, contact: 'budi.baru@gmail.com');
+      await _openLogin(tester);
+      await tester.tap(find.byKey(const Key('open-register')));
+      await tester.pumpAndSettle();
       expect(find.text('Daftar Anggota PAMAS'), findsOneWidget);
-      // Email sudah terverifikasi OTP → terkunci; nomor WA tetap wajib.
-      await _fillRegistration(tester, name: 'Budi Baru', phone: '081355566677');
+      await _fillRegistration(
+        tester,
+        name: 'Budi Baru',
+        email: 'budi.baru@gmail.com',
+        phone: '081355566677',
+      );
       await tester.tap(find.byKey(const Key('register-next-4')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('otp-input')),
+        _demoCode(tester),
+      );
       await tester.pumpAndSettle();
 
       final budi = store.currentUser!;
@@ -840,6 +854,18 @@ void main() {
         find.text('Akunmu masih menunggu verifikasi staff PAMAS.'),
         findsOneWidget,
       );
+
+      // Keluar, lalu masuk lagi lewat satu pintu: sandi pendaftaran + OTP.
+      await tester.pump(const Duration(seconds: 5));
+      await _logoutAlumni(tester);
+      await _loginAs(tester, 'budi.baru@gmail.com');
+      expect(store.currentUser, isNull); // sandi demo salah
+      await _submitPasswordLogin(
+        tester,
+        identifier: 'budi.baru@gmail.com',
+        password: 'sandibaru123',
+      );
+      expect(store.currentUser?.name, 'Budi Baru');
     },
   );
 
@@ -851,7 +877,7 @@ void main() {
     addTearDown(store.dispose);
     await tester.pumpWidget(SambungApp(store: store));
 
-    await _loginWithOtp(tester, contact: 'nadia.staff@gmail.com');
+    await _loginAs(tester, 'nadia.staff@gmail.com');
     expect(find.text('Panel Staff PAMAS'), findsOneWidget);
 
     await tester.tap(find.text('Anggota').last);
@@ -873,7 +899,7 @@ void main() {
   testWidgets('Admin panel groups jobs per company', (tester) async {
     _usePhoneSize(tester);
     await tester.pumpWidget(const SambungApp());
-    await _loginWithOtp(tester, contact: 'admin.pamas@gmail.com');
+    await _loginAs(tester, 'admin.pamas@gmail.com');
 
     await tester.tap(find.text('Lowongan').last);
     await tester.pumpAndSettle();
@@ -934,35 +960,10 @@ void main() {
     await tester.pumpWidget(SambungApp(store: store));
 
     await _openLogin(tester);
-    await tester.tap(find.byKey(const Key('login-mode-otp')));
-    await tester.pump();
-    await tester.enterText(
-      find.byKey(const Key('login-otp-contact')),
-      'sari.lubis@gmail.com',
-    );
-    await tester.tap(find.text('Kirim kode via Gmail'));
-    await tester.pumpAndSettle();
+    await _submitPasswordLogin(tester, identifier: 'sari.lubis@gmail.com');
     expect(find.text('Akun diblokir. Hubungi admin PAMAS.'), findsOneWidget);
-  });
-
-  testWidgets('Switching Gmail/WhatsApp clears the previous error', (
-    tester,
-  ) async {
-    _usePhoneSize(tester);
-    await tester.pumpWidget(const SambungApp());
-    await _openLogin(tester);
-    await tester.tap(find.byKey(const Key('login-mode-otp')));
-    await tester.pump();
-
-    await tester.tap(find.text('WhatsApp'));
-    await tester.pump();
-    await tester.tap(find.text('Kirim kode via WhatsApp'));
-    await tester.pumpAndSettle();
-    expect(find.text('Masukkan nomor WhatsApp yang valid'), findsOneWidget);
-
-    await tester.tap(find.text('Gmail'));
-    await tester.pumpAndSettle();
-    expect(find.text('Masukkan nomor WhatsApp yang valid'), findsNothing);
+    expect(find.text('Masukkan kode verifikasi'), findsNothing);
+    expect(store.currentUser, isNull);
   });
 
   testWidgets('Member reports a post from the ⋯ menu', (tester) async {
@@ -970,7 +971,7 @@ void main() {
     final store = PortalStore();
     addTearDown(store.dispose);
     await tester.pumpWidget(SambungApp(store: store));
-    await _loginWithOtp(tester, contact: 'sari.lubis@gmail.com');
+    await _loginAs(tester, 'sari.lubis@gmail.com');
     await _goToBeranda(tester);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
@@ -997,7 +998,7 @@ void main() {
     await tester.pumpWidget(SambungApp(store: store));
 
     // Staff tidak melihat laporan.
-    await _loginWithOtp(tester, contact: 'nadia.staff@gmail.com');
+    await _loginAs(tester, 'nadia.staff@gmail.com');
     await tester.tap(find.text('Postingan').last);
     await tester.pumpAndSettle();
     expect(find.textContaining('Postingan dilaporkan'), findsNothing);
@@ -1005,7 +1006,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Admin melihat & menghapus.
-    await _loginWithOtp(tester, contact: 'admin.pamas@gmail.com');
+    await _loginAs(tester, 'admin.pamas@gmail.com');
     await tester.tap(find.text('Postingan').last);
     await tester.pumpAndSettle();
     expect(find.text('Postingan dilaporkan (1)'), findsOneWidget);
@@ -1070,7 +1071,7 @@ void main() {
     final store = PortalStore();
     addTearDown(store.dispose);
     await tester.pumpWidget(SambungApp(store: store));
-    await _loginWithOtp(tester, contact: 'admin.pamas@gmail.com');
+    await _loginAs(tester, 'admin.pamas@gmail.com');
 
     await tester.tap(find.text('Anggota').last);
     await tester.pumpAndSettle();
@@ -1204,7 +1205,7 @@ void main() {
     final store = PortalStore();
     addTearDown(store.dispose);
     await tester.pumpWidget(SambungApp(store: store));
-    await _loginWithOtp(tester, contact: 'admin.pamas@gmail.com');
+    await _loginAs(tester, 'admin.pamas@gmail.com');
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     await openPanelSettings(tester);
@@ -1239,7 +1240,7 @@ void main() {
     final store = PortalStore();
     addTearDown(store.dispose);
     await tester.pumpWidget(SambungApp(store: store));
-    await _loginWithOtp(tester, contact: 'nadia.staff@gmail.com');
+    await _loginAs(tester, 'nadia.staff@gmail.com');
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     await openPanelSettings(tester);

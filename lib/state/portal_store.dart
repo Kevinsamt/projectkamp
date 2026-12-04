@@ -132,42 +132,21 @@ class PortalStore extends ChangeNotifier {
     }
   }
 
-  /// Login ke server PAMAS menggunakan hasil verifikasi OTP; mengembalikan
-  /// `null` jika kontak belum terdaftar atau server gagal dihubungi.
-  Future<PortalUser?> signInWithServer({
-    required OtpChannel channel,
-    required String contact,
-  }) async {
-    final api = userApi;
-    if (api == null) return findUserByContact(channel, contact);
-    try {
-      final result = await api.login(
-        channel: channel,
-        contact: contact,
-        otpProof: _takeOtpProof(),
-      );
-      if (result == null) return null;
-      _authToken = result.token;
-      final idx = _users.indexWhere((u) => u.id == result.user.id);
-      if (idx >= 0) {
-        _users[idx] = result.user;
-      } else {
-        _users.add(result.user);
-      }
-      signIn(result.user);
-      unawaited(refreshUsersFromServer());
-      unawaited(refreshPortalFromServer());
-      return result.user;
-    } on Object {
-      return null;
-    }
-  }
-
-  /// Login memakai email atau nomor WhatsApp beserta kata sandi.
-  Future<({PortalUser? user, String? error})> signInWithPassword({
+  /// Satu pintu masuk: email atau nomor WhatsApp + kata sandi, lalu
+  /// verifikasi OTP ke nomor WhatsApp akun.
+  ///
+  /// Panggilan pertama ([otpVerified] = false) memeriksa kata sandi. Bila
+  /// benar dan akun punya nomor WhatsApp, hasilnya berisi `otpPhone`:
+  /// aplikasi meminta kode OTP ke nomor itu, lalu memanggil lagi dengan
+  /// [otpVerified] = true (bukti OTP dari server ikut dikirim) untuk masuk.
+  Future<({PortalUser? user, String? error, String? otpPhone})>
+  signInWithPassword({
     required String identifier,
     required String password,
+    bool otpVerified = false,
   }) async {
+    const wrong = 'Email / nomor WhatsApp atau kata sandi salah.';
+    const banned = 'Akun diblokir. Hubungi admin PAMAS.';
     final contact = identifier.trim();
     final api = userApi;
     if (api != null) {
@@ -175,6 +154,7 @@ class PortalStore extends ChangeNotifier {
         final result = await api.loginWithPassword(
           contact: contact,
           password: password,
+          otpProof: otpVerified ? _takeOtpProof() : null,
         );
         if (result.user != null && result.token != null) {
           _authToken = result.token;
@@ -187,35 +167,46 @@ class PortalStore extends ChangeNotifier {
           signIn(result.user!);
           unawaited(refreshUsersFromServer());
           unawaited(refreshPortalFromServer());
-          return (user: result.user, error: null);
+          return (user: result.user, error: null, otpPhone: null);
+        }
+        if (result.error == 'otp_required' && result.otpPhone != null) {
+          return (
+            user: null,
+            error: otpVerified ? 'Verifikasi OTP gagal. Coba lagi.' : null,
+            otpPhone: otpVerified ? null : result.otpPhone,
+          );
         }
         return (
           user: null,
-          error: result.error == 'banned'
-              ? 'Akun diblokir. Hubungi admin PAMAS.'
-              : 'Email / nomor WhatsApp atau kata sandi salah.',
+          error: switch (result.error) {
+            'banned' => banned,
+            'rate_limited' => 'Terlalu banyak percobaan. Coba lagi nanti.',
+            _ => wrong,
+          },
+          otpPhone: null,
         );
       } on Object {
         return (
           user: null,
           error: 'Server tidak dapat dihubungi. Coba beberapa saat lagi.',
+          otpPhone: null,
         );
       }
     }
 
+    // Mode demo (tanpa server): sandi diperiksa di perangkat.
     final user = findUserByIdentifier(contact);
     final expected = user != null ? (_passwords[user.id] ?? 'pamas123') : null;
     if (user == null || expected != password) {
-      return (
-        user: null,
-        error: 'Email / nomor WhatsApp atau kata sandi salah.',
-      );
+      return (user: null, error: wrong, otpPhone: null);
     }
-    if (!user.isActive) {
-      return (user: null, error: 'Akun diblokir. Hubungi admin PAMAS.');
+    if (!user.isActive) return (user: null, error: banned, otpPhone: null);
+    final phone = normalizePhone(user.whatsapp);
+    if (!otpVerified && phone.isNotEmpty) {
+      return (user: null, error: null, otpPhone: phone);
     }
     signIn(user);
-    return (user: user, error: null);
+    return (user: user, error: null, otpPhone: null);
   }
 
   /// Muat ulang lowongan, postingan, laporan, lamaran, & notifikasi dari server.
@@ -531,7 +522,9 @@ class PortalStore extends ChangeNotifier {
     final api = userApi;
     final token = _authToken;
     if (api != null && token != null) {
-      unawaited(api.reportPost(token, postId, reason, note.trim()).catchError((_) {}));
+      unawaited(
+        api.reportPost(token, postId, reason, note.trim()).catchError((_) {}),
+      );
     }
     return true;
   }

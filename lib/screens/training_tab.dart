@@ -64,17 +64,16 @@ class TrainingDetailPage extends StatelessWidget {
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               color: isDark ? AppColors.bannerDark : AppColors.bannerLight,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(AppRadius.card),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'PASUKAN ALUMNI CLASS · ${training.category}',
+                  'Kelas PAMAS · ${training.category}',
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 1.0,
                     color: isDark ? const Color(0xFFF9C9CF) : AppColors.accent,
                   ),
                 ),
@@ -106,7 +105,7 @@ class TrainingDetailPage extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: AppColors.border),
             ),
             child: Text(
@@ -124,7 +123,7 @@ class TrainingDetailPage extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: AppColors.border),
             ),
             child: Column(
@@ -177,7 +176,7 @@ class TrainingDetailPage extends StatelessWidget {
                 backgroundColor: AppColors.brand,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
                 ),
               ),
               child: Text(

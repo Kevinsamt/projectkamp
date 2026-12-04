@@ -91,7 +91,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
     hintText: hint,
     filled: true,
     fillColor: AppColors.surface,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.control),
+    ),
   );
 
   Widget _field(
@@ -125,11 +127,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Widget _section(String title) => Padding(
     padding: const EdgeInsets.fromLTRB(2, 8, 2, 10),
     child: Text(
-      title.toUpperCase(),
+      title,
       style: const TextStyle(
-        fontSize: 11.5,
+        fontSize: 13.5,
         fontWeight: FontWeight.w700,
-        letterSpacing: 0.8,
         color: AppColors.textSecondary,
       ),
     ),

@@ -80,11 +80,11 @@ class _CompaniesListPageState extends State<CompaniesListPage> {
               filled: true,
               fillColor: AppColors.surface,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 borderSide: const BorderSide(color: AppColors.border),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 borderSide: const BorderSide(color: AppColors.border),
               ),
             ),
@@ -132,12 +132,12 @@ class _CompanyDirectoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: AppColors.border),
           boxShadow: const [
             BoxShadow(
@@ -212,7 +212,9 @@ class _CompanyDirectoryCard extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.emeraldSoft,
-                          borderRadius: BorderRadius.circular(7),
+                          borderRadius: BorderRadius.circular(
+                            AppRadius.control,
+                          ),
                         ),
                         child: Text(
                           '$openJobsCount lowongan aktif',
@@ -230,7 +232,9 @@ class _CompanyDirectoryCard extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.blueSoft,
-                          borderRadius: BorderRadius.circular(7),
+                          borderRadius: BorderRadius.circular(
+                            AppRadius.control,
+                          ),
                         ),
                         child: Text(
                           '${company.alumniCount} alumni bergabung',
@@ -304,7 +308,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: AppColors.brand,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(AppRadius.card),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -375,7 +379,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: AppColors.border),
             ),
             child: Column(
@@ -413,7 +417,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: AppColors.border),
             ),
             child: Text(
@@ -485,7 +489,7 @@ class _DarkChip extends StatelessWidget {
         color: highlight
             ? Colors.white.withValues(alpha: 0.22)
             : Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.control),
         border: Border.all(
           color: highlight
               ? Colors.white.withValues(alpha: 0.5)

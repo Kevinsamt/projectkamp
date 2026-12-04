@@ -108,11 +108,11 @@ class _JobFormPageState extends State<JobFormPage> {
     fillColor: AppColors.surface,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       borderSide: const BorderSide(color: AppColors.border),
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       borderSide: const BorderSide(color: AppColors.border),
     ),
   );
@@ -274,7 +274,7 @@ class _JobFormPageState extends State<JobFormPage> {
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.brand,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppRadius.control),
                   ),
                   textStyle: const TextStyle(
                     fontSize: 15,

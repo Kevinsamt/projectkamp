@@ -90,7 +90,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: AppColors.border),
             ),
             child: Column(
@@ -137,12 +137,12 @@ class _JobDetailPageState extends State<JobDetailPage> {
             const SizedBox(height: 16),
             InkWell(
               onTap: _openCompanyProfile,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(AppRadius.card),
                   border: Border.all(
                     color: AppColors.accent.withValues(alpha: 0.35),
                   ),
@@ -192,7 +192,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                       ),
                       decoration: BoxDecoration(
                         color: AppColors.brandSoft,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppRadius.control),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
@@ -226,7 +226,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: AppColors.border),
             ),
             child: Text(
@@ -271,7 +271,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                       backgroundColor: AppColors.brand,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(AppRadius.control),
                       ),
                     ),
                     child: Text(
@@ -306,7 +306,7 @@ class _BulletCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(

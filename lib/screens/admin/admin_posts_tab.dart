@@ -98,7 +98,7 @@ class _ReportedPost extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.brandBorder),
       ),
       child: Column(
@@ -108,7 +108,9 @@ class _ReportedPost extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             decoration: const BoxDecoration(
               color: AppColors.brandSoft,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(AppRadius.card),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,7 +127,7 @@ class _ReportedPost extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
-                      '• ${r.reason}${r.note.isEmpty ? '' : ' — ${r.note}'} '
+                      '• ${r.reason}${r.note.isEmpty ? '' : ': ${r.note}'} '
                       '(${r.reporterName}, ${r.createdAgo})',
                       style: bodyMutedStyle(size: 12.5),
                     ),

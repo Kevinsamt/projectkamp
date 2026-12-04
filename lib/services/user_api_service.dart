@@ -91,9 +91,13 @@ class UserApiService {
     );
   }
 
-  Future<({String token, PortalUser user})?> login({
-    required OtpChannel channel,
+  /// Satu pintu masuk: kata sandi dulu, lalu bukti OTP WhatsApp.
+  /// Tanpa [otpProof] server membalas `otp_required` beserta [otpPhone],
+  /// nomor WhatsApp akun yang harus diverifikasi.
+  Future<({String? token, PortalUser? user, String? error, String? otpPhone})>
+  loginWithPassword({
     required String contact,
+    required String password,
     String? otpProof,
   }) async {
     final res = await _client
@@ -101,45 +105,38 @@ class UserApiService {
           Uri.parse('$_baseUrl/auth/login'),
           headers: _headers(),
           body: jsonEncode({
-            'channel': channel.name,
-            'contact': contact,
-            'otpProof': ?otpProof,
-          }),
-        )
-        .timeout(_timeout);
-    if (res.statusCode != 200) return null;
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    final token = '${data['token'] ?? ''}';
-    final rawUser = data['user'];
-    if (token.isEmpty || rawUser is! Map<String, dynamic>) return null;
-    return (token: token, user: PortalUser.fromJson(rawUser));
-  }
-
-  Future<({String? token, PortalUser? user, String? error})> loginWithPassword({
-    required String contact,
-    required String password,
-  }) async {
-    final res = await _client
-        .post(
-          Uri.parse('$_baseUrl/auth/login'),
-          headers: _headers(),
-          body: jsonEncode({
-            'mode': 'password',
             'contact': contact,
             'password': password,
+            'otpProof': ?otpProof,
           }),
         )
         .timeout(_timeout);
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode != 200) {
-      return (token: null, user: null, error: '${data['error'] ?? 'failed'}');
+      final phone = data['otpPhone'];
+      return (
+        token: null,
+        user: null,
+        error: '${data['error'] ?? 'failed'}',
+        otpPhone: phone is String && phone.isNotEmpty ? phone : null,
+      );
     }
     final token = '${data['token'] ?? ''}';
     final rawUser = data['user'];
     if (token.isEmpty || rawUser is! Map<String, dynamic>) {
-      return (token: null, user: null, error: 'invalid_response');
+      return (
+        token: null,
+        user: null,
+        error: 'invalid_response',
+        otpPhone: null,
+      );
     }
-    return (token: token, user: PortalUser.fromJson(rawUser), error: null);
+    return (
+      token: token,
+      user: PortalUser.fromJson(rawUser),
+      error: null,
+      otpPhone: null,
+    );
   }
 
   Future<({String token, PortalUser user})?> register({
@@ -179,7 +176,9 @@ class UserApiService {
     if (res.statusCode != 200) return null;
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     final rawUser = data['user'];
-    return rawUser is Map<String, dynamic> ? PortalUser.fromJson(rawUser) : null;
+    return rawUser is Map<String, dynamic>
+        ? PortalUser.fromJson(rawUser)
+        : null;
   }
 
   Future<bool> deleteSelf(String token) async {
@@ -203,7 +202,9 @@ class UserApiService {
     if (res.statusCode != 200) return null;
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     final rawUser = data['user'];
-    return rawUser is Map<String, dynamic> ? PortalUser.fromJson(rawUser) : null;
+    return rawUser is Map<String, dynamic>
+        ? PortalUser.fromJson(rawUser)
+        : null;
   }
 
   Future<({PortalUser? user, String? error})> createUserByAdmin(
@@ -224,7 +225,9 @@ class UserApiService {
     }
     final rawUser = data['user'];
     return (
-      user: rawUser is Map<String, dynamic> ? PortalUser.fromJson(rawUser) : null,
+      user: rawUser is Map<String, dynamic>
+          ? PortalUser.fromJson(rawUser)
+          : null,
       error: null,
     );
   }
@@ -237,7 +240,9 @@ class UserApiService {
         .post(
           Uri.parse('$_baseUrl/users/import'),
           headers: _headers(token),
-          body: jsonEncode({'users': [for (final u in items) u.toJson()]}),
+          body: jsonEncode({
+            'users': [for (final u in items) u.toJson()],
+          }),
         )
         .timeout(_timeout);
     if (res.statusCode != 200) return const [];
@@ -339,9 +344,6 @@ class UserApiService {
       .timeout(_timeout);
 
   Future<void> markNotificationsRead(String token) => _client
-      .post(
-        Uri.parse('$_baseUrl/notifications/read'),
-        headers: _headers(token),
-      )
+      .post(Uri.parse('$_baseUrl/notifications/read'), headers: _headers(token))
       .timeout(_timeout);
 }

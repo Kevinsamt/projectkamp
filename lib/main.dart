@@ -81,6 +81,10 @@ class _SambungAppState extends State<SambungApp> {
   }
 }
 
+const _controlShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.all(Radius.circular(AppRadius.control)),
+);
+
 /// Tema merah PAMAS: komponen bawaan (tombol, chip, input, progress, switch)
 /// otomatis memakai warna merek tanpa perlu diatur satu per satu.
 ThemeData _buildTheme() {
@@ -101,22 +105,32 @@ ThemeData _buildTheme() {
       foregroundColor: AppColors.textPrimary,
       iconTheme: IconThemeData(color: AppColors.brand),
     ),
+    // Tombol memakai sudut kontrol (8), bukan kapsul bawaan Material 3.
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.brand,
         foregroundColor: Colors.white,
+        shape: _controlShape,
       ),
     ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(shape: _controlShape),
+    ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: AppColors.accent),
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.accent,
+        shape: _controlShape,
+      ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.brand,
         side: const BorderSide(color: AppColors.brandBorder),
+        shape: _controlShape,
       ),
     ),
     chipTheme: ChipThemeData(
+      shape: _controlShape,
       selectedColor: AppColors.brand,
       backgroundColor: AppColors.surface,
       side: const BorderSide(color: AppColors.border),
@@ -125,7 +139,7 @@ ThemeData _buildTheme() {
     ),
     inputDecorationTheme: const InputDecorationTheme(
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(14)),
+        borderRadius: BorderRadius.all(Radius.circular(AppRadius.control)),
         borderSide: BorderSide(color: AppColors.accent, width: 1.6),
       ),
     ),

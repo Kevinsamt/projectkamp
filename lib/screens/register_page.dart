@@ -233,7 +233,9 @@ class _RegisterPageState extends State<RegisterPage> {
         helperText: helper,
         filled: true,
         fillColor: AppColors.surface,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
       );
 
   Widget _gap() => const SizedBox(height: 12);
@@ -424,23 +426,20 @@ class _RegisterPageState extends State<RegisterPage> {
             key: const Key('register-password'),
             controller: _password,
             obscureText: _obscurePassword,
-            decoration: _decoration(
-              'Kata sandi *',
-              hint: 'Minimal 6 karakter',
-            ).copyWith(
-              suffixIcon: IconButton(
-                onPressed: () =>
-                    setState(() => _obscurePassword = !_obscurePassword),
-                icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+            decoration: _decoration('Kata sandi *', hint: 'Minimal 6 karakter')
+                .copyWith(
+                  suffixIcon: IconButton(
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            validator: (v) => (v ?? '').length < 6
-                ? 'Kata sandi minimal 6 karakter'
-                : null,
+            validator: (v) =>
+                (v ?? '').length < 6 ? 'Kata sandi minimal 6 karakter' : null,
           ),
           if (_contactError != null)
             Padding(
@@ -601,7 +600,7 @@ class _RegisterPageState extends State<RegisterPage> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 border: Border.all(color: AppColors.border),
               ),
               child: Column(

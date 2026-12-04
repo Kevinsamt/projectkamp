@@ -31,7 +31,7 @@ class ProfileTab extends StatelessWidget {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(color: AppColors.border),
           ),
           child: Row(
@@ -99,7 +99,7 @@ class ProfileTab extends StatelessWidget {
                           AccountStatus.pending => AppColors.amberSoft,
                           _ => AppColors.tagBg,
                         },
-                        borderRadius: BorderRadius.circular(7),
+                        borderRadius: BorderRadius.circular(AppRadius.control),
                       ),
                       child: Text(
                         switch (user.status) {
@@ -204,7 +204,7 @@ class ProfileTab extends StatelessWidget {
               backgroundColor: AppColors.surface,
               side: const BorderSide(color: Color(0xFFFECACA)),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.control),
               ),
               textStyle: const TextStyle(
                 fontSize: 14,
@@ -235,7 +235,7 @@ class _ProfileMetricCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.border),
       ),
       child: Row(
@@ -245,7 +245,7 @@ class _ProfileMetricCard extends StatelessWidget {
             height: 36,
             decoration: BoxDecoration(
               color: AppColors.brandSoft,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.control),
             ),
             child: Icon(icon, size: 18, color: AppColors.accent),
           ),
@@ -290,12 +290,12 @@ class _ProfileMenuTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       child: Container(
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: AppColors.border),
         ),
         child: Row(

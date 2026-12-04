@@ -7,9 +7,12 @@ import 'package:sambung_app/theme/app_colors.dart';
 /// Tab portal yang dituju dari halaman informasi.
 enum PortalEntry { beranda, lowongan }
 
-/// Halaman informasi PAMAS untuk versi **web**: pengenalan, fitur, cara kerja,
-/// lowongan terbaru, dan tentang PAMAS sebelum masuk ke Beranda.
+/// Halaman informasi PAMAS untuk versi **web**, sebelum masuk ke Beranda.
 /// Aplikasi Android tidak menampilkan halaman ini (langsung ke Beranda).
+///
+/// Disusun mengikuti isi, bukan template: lowongan dan kabar yang tampil
+/// adalah data asli dari portal, tanpa angka, foto, atau testimoni karangan.
+/// Motif identitas: garis merah pendek di depan setiap judul bagian.
 class LandingPage extends StatefulWidget {
   const LandingPage({required this.onEnter, super.key});
 
@@ -21,9 +24,9 @@ class LandingPage extends StatefulWidget {
 }
 
 class _LandingPageState extends State<LandingPage> {
-  final _fiturKey = GlobalKey();
-  final _caraKey = GlobalKey();
   final _lowonganKey = GlobalKey();
+  final _kabarKey = GlobalKey();
+  final _bergabungKey = GlobalKey();
   final _tentangKey = GlobalKey();
 
   void _scrollTo(GlobalKey key) {
@@ -51,84 +54,108 @@ class _LandingPageState extends State<LandingPage> {
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
     final jobs = store.jobs;
+    final posts = store.posts;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final wide = width >= 900;
-          final medium = width >= 600;
+          final wide = constraints.maxWidth >= 900;
+          final medium = constraints.maxWidth >= 640;
+          final latestJobs = _LatestJobs(
+            key: _lowonganKey,
+            jobs: jobs,
+            onOpenJobs: () => widget.onEnter(PortalEntry.lowongan),
+          );
+          final hero = _Hero(
+            wide: wide,
+            onJobs: () => widget.onEnter(PortalEntry.lowongan),
+            onEnter: () => widget.onEnter(PortalEntry.beranda),
+          );
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
                 child: _Header(
                   wide: wide,
-                  onFitur: () => _scrollTo(_fiturKey),
-                  onCara: () => _scrollTo(_caraKey),
-                  onLowongan: () => _scrollTo(_lowonganKey),
-                  onTentang: () => _scrollTo(_tentangKey),
+                  links: [
+                    ('Lowongan', () => _scrollTo(_lowonganKey)),
+                    ('Kabar Pasukan', () => _scrollTo(_kabarKey)),
+                    ('Cara bergabung', () => _scrollTo(_bergabungKey)),
+                    ('Tentang', () => _scrollTo(_tentangKey)),
+                  ],
                   onEnter: () => widget.onEnter(PortalEntry.beranda),
                 ),
               ),
               SliverToBoxAdapter(
-                child: _Hero(
-                  wide: wide,
-                  jobCount: jobs.length,
-                  companyCount: sampleCompanies.length,
-                  trainingCount: sampleTrainings.length,
-                  onEnter: () => widget.onEnter(PortalEntry.beranda),
-                  onJobs: () => widget.onEnter(PortalEntry.lowongan),
+                child: _Bounded(
+                  vertical: wide ? 56 : 32,
+                  child: wide
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 6, child: hero),
+                            const SizedBox(width: 56),
+                            Expanded(flex: 5, child: latestJobs),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            hero,
+                            const SizedBox(height: 36),
+                            latestJobs,
+                          ],
+                        ),
                 ),
               ),
               SliverToBoxAdapter(
-                child: _Section(
-                  key: _fiturKey,
-                  background: AppColors.background,
-                  eyebrow: 'Fitur',
-                  title: 'Yang bisa kamu lakukan di PAMAS',
-                  child: _FeatureGrid(columns: wide ? 3 : (medium ? 2 : 1)),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: _Section(
-                  key: _caraKey,
-                  eyebrow: 'Cara kerja',
-                  title: 'Mulai dalam tiga langkah',
-                  child: _Steps(horizontal: wide),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: _Section(
-                  key: _lowonganKey,
-                  background: AppColors.background,
-                  eyebrow: 'Lowongan terbaru',
-                  title: 'Lowongan resmi dari admin PAMAS',
-                  trailing: TextButton(
-                    key: const Key('landing-all-jobs'),
-                    onPressed: () => widget.onEnter(PortalEntry.lowongan),
-                    child: Text('Lihat semua (${jobs.length})'),
-                  ),
-                  child: _LatestJobs(
-                    jobs: jobs.take(3).toList(),
-                    columns: wide ? 3 : 1,
-                    onTap: () => widget.onEnter(PortalEntry.lowongan),
+                child: ColoredBox(
+                  color: AppColors.background,
+                  child: _Bounded(
+                    vertical: 44,
+                    child: _LatestPosts(
+                      key: _kabarKey,
+                      posts: posts.take(medium ? 2 : 1).toList(),
+                      twoColumns: medium,
+                      onOpenFeed: () => widget.onEnter(PortalEntry.beranda),
+                    ),
                   ),
                 ),
               ),
               SliverToBoxAdapter(
-                child: _Section(
-                  key: _tentangKey,
-                  eyebrow: 'Tentang',
-                  title: 'Tentang PAMAS',
-                  child: const _About(),
+                child: _Bounded(
+                  vertical: 44,
+                  child: _OtherFeatures(twoColumns: medium),
                 ),
               ),
               SliverToBoxAdapter(
-                child: _CallToAction(
-                  wide: medium,
-                  onEnter: () => widget.onEnter(PortalEntry.beranda),
-                  onSignIn: _signIn,
+                child: ColoredBox(
+                  color: AppColors.background,
+                  child: _Bounded(
+                    vertical: 44,
+                    child: wide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: _HowToJoin(
+                                  key: _bergabungKey,
+                                  onSignIn: _signIn,
+                                ),
+                              ),
+                              const SizedBox(width: 56),
+                              Expanded(child: _About(key: _tentangKey)),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _HowToJoin(key: _bergabungKey, onSignIn: _signIn),
+                              const SizedBox(height: 40),
+                              _About(key: _tentangKey),
+                            ],
+                          ),
+                  ),
                 ),
               ),
               const SliverToBoxAdapter(child: _Footer()),
@@ -163,6 +190,33 @@ class _Bounded extends StatelessWidget {
   }
 }
 
+/// Judul bagian dengan motif garis merah, dipakai di semua bagian.
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title, {this.trailing});
+
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 22,
+          decoration: BoxDecoration(
+            color: AppColors.brand,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(title, style: headingStyle(21))),
+        ?trailing,
+      ],
+    );
+  }
+}
+
 class _Logo extends StatelessWidget {
   const _Logo();
 
@@ -181,10 +235,7 @@ class _Logo extends StatelessWidget {
                 text: 'pasukan',
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
-              TextSpan(
-                text: 'alumni',
-                style: TextStyle(color: Color(0xD9FFFFFF)),
-              ),
+              TextSpan(text: 'alumni'),
             ],
           ),
         ),
@@ -196,28 +247,16 @@ class _Logo extends StatelessWidget {
 class _Header extends StatelessWidget {
   const _Header({
     required this.wide,
-    required this.onFitur,
-    required this.onCara,
-    required this.onLowongan,
-    required this.onTentang,
+    required this.links,
     required this.onEnter,
   });
 
   final bool wide;
-  final VoidCallback onFitur;
-  final VoidCallback onCara;
-  final VoidCallback onLowongan;
-  final VoidCallback onTentang;
+  final List<(String, VoidCallback)> links;
   final VoidCallback onEnter;
 
   @override
   Widget build(BuildContext context) {
-    Widget link(String label, VoidCallback onTap) => TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(foregroundColor: Colors.white),
-      child: Text(label),
-    );
-
     return ColoredBox(
       color: AppColors.brand,
       child: _Bounded(
@@ -231,10 +270,12 @@ class _Header extends StatelessWidget {
               ),
             ),
             if (wide) ...[
-              link('Fitur', onFitur),
-              link('Cara kerja', onCara),
-              link('Lowongan', onLowongan),
-              link('Tentang', onTentang),
+              for (final (label, onTap) in links)
+                TextButton(
+                  onPressed: onTap,
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  child: Text(label),
+                ),
               const SizedBox(width: 12),
             ],
             FilledButton(
@@ -253,47 +294,42 @@ class _Header extends StatelessWidget {
   }
 }
 
+// ------------------------------------------------------------------ Isi
+
 class _Hero extends StatelessWidget {
   const _Hero({
     required this.wide,
-    required this.jobCount,
-    required this.companyCount,
-    required this.trainingCount,
-    required this.onEnter,
     required this.onJobs,
+    required this.onEnter,
   });
 
   final bool wide;
-  final int jobCount;
-  final int companyCount;
-  final int trainingCount;
-  final VoidCallback onEnter;
   final VoidCallback onJobs;
+  final VoidCallback onEnter;
 
   @override
   Widget build(BuildContext context) {
-    final text = Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'PASUKAN ALUMNI & MAHASISWA SOFYAN TAN',
+          'Pasukan Alumni & Mahasiswa Sofyan Tan',
           style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.2,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
             color: AppColors.brand,
           ),
         ),
         const SizedBox(height: 12),
         Text(
-          'Portal karier dan komunitas PAMAS',
-          style: headingStyle(wide ? 44 : 32),
+          'Lowongan resmi dan kabar sesama anggota PAMAS',
+          style: headingStyle(wide ? 42 : 30),
         ),
         const SizedBox(height: 14),
         Text(
-          'Lowongan resmi yang diunggah admin PAMAS, kabar dari sesama '
-          'anggota, dan kelas kompetensi dalam satu tempat. Bisa dilihat '
-          'tanpa akun; masuk cukup dengan kode OTP WhatsApp.',
+          'Admin PAMAS mengunggah lowongan dari perusahaan mitra, dan anggota '
+          'berbagi kabar di Beranda. Semuanya bisa dilihat tanpa akun; akun '
+          'baru diperlukan untuk melamar dan menulis.',
           style: bodyMutedStyle(size: wide ? 17 : 15),
         ),
         const SizedBox(height: 24),
@@ -302,20 +338,9 @@ class _Hero extends StatelessWidget {
           runSpacing: 12,
           children: [
             FilledButton(
-              key: const Key('landing-enter'),
-              onPressed: onEnter,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 18,
-                ),
-              ),
-              child: const Text('Masuk ke Beranda'),
-            ),
-            OutlinedButton(
               key: const Key('landing-jobs'),
               onPressed: onJobs,
-              style: OutlinedButton.styleFrom(
+              style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
                   vertical: 18,
@@ -323,116 +348,101 @@ class _Hero extends StatelessWidget {
               ),
               child: const Text('Lihat lowongan'),
             ),
-          ],
-        ),
-        const SizedBox(height: 28),
-        Wrap(
-          spacing: 28,
-          runSpacing: 12,
-          children: [
-            _Stat(value: '$jobCount', label: 'lowongan resmi'),
-            _Stat(value: '$companyCount', label: 'mitra perusahaan'),
-            _Stat(value: '$trainingCount', label: 'kelas pelatihan'),
+            OutlinedButton(
+              key: const Key('landing-enter'),
+              onPressed: onEnter,
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 18,
+                ),
+              ),
+              child: const Text('Buka Beranda'),
+            ),
           ],
         ),
       ],
     );
-
-    return _Bounded(
-      vertical: wide ? 64 : 36,
-      child: wide
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(flex: 6, child: text),
-                const SizedBox(width: 48),
-                Expanded(
-                  flex: 5,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: ColoredBox(
-                      color: AppColors.brandSoft,
-                      child: AspectRatio(
-                        aspectRatio: 1,
-                        child: Image.asset(
-                          'assets/images/hero_alumni.png',
-                          fit: BoxFit.contain,
-                          alignment: Alignment.bottomCenter,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : text,
-    );
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
+class _LatestJobs extends StatelessWidget {
+  const _LatestJobs({required this.jobs, required this.onOpenJobs, super.key});
 
-  final String value;
-  final String label;
+  final List<JobItem> jobs;
+  final VoidCallback onOpenJobs;
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(value, style: headingStyle(26, color: AppColors.brand)),
-        Text(label, style: bodyMutedStyle(size: 13)),
+        _SectionTitle(
+          'Lowongan terbaru',
+          trailing: jobs.isEmpty
+              ? null
+              : TextButton(
+                  key: const Key('landing-all-jobs'),
+                  onPressed: onOpenJobs,
+                  child: Text('Lihat semua (${jobs.length})'),
+                ),
+        ),
+        const SizedBox(height: 14),
+        if (jobs.isEmpty)
+          Text(
+            'Belum ada lowongan saat ini. Lowongan baru diunggah langsung '
+            'oleh admin PAMAS.',
+            style: bodyMutedStyle(size: 14),
+          )
+        else
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(AppRadius.card),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < jobs.length && i < 4; i++) ...[
+                  if (i > 0) const Divider(height: 1, color: AppColors.border),
+                  _JobRow(job: jobs[i], onTap: onOpenJobs),
+                ],
+              ],
+            ),
+          ),
       ],
     );
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section({
-    required this.eyebrow,
-    required this.title,
-    required this.child,
-    this.trailing,
-    this.background = AppColors.surface,
-    super.key,
-  });
+class _JobRow extends StatelessWidget {
+  const _JobRow({required this.job, required this.onTap});
 
-  final String eyebrow;
-  final String title;
-  final Widget child;
-  final Widget? trailing;
-  final Color background;
+  final JobItem job;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: background,
-      child: _Bounded(
-        vertical: 48,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
           children: [
-            Text(
-              eyebrow.toUpperCase(),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-                color: AppColors.brand,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(job.title, style: headingStyle(15.5)),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${job.company} · ${job.location}',
+                    style: bodyMutedStyle(size: 13.5),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(child: Text(title, style: headingStyle(26))),
-                ?trailing,
-              ],
-            ),
-            const SizedBox(height: 24),
-            child,
+            const SizedBox(width: 12),
+            Text(job.workMode, style: bodyMutedStyle(size: 12.5)),
           ],
         ),
       ),
@@ -440,326 +450,229 @@ class _Section extends StatelessWidget {
   }
 }
 
-/// Grid sederhana dengan jumlah kolom tetap (tanpa tinggi tetap).
-class _Grid extends StatelessWidget {
-  const _Grid({required this.columns, required this.children});
+class _LatestPosts extends StatelessWidget {
+  const _LatestPosts({
+    required this.posts,
+    required this.twoColumns,
+    required this.onOpenFeed,
+    super.key,
+  });
 
-  final int columns;
-  final List<Widget> children;
+  final List<FeedPost> posts;
+  final bool twoColumns;
+  final VoidCallback onOpenFeed;
 
   @override
   Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < children.length; i += columns) {
-      final cells = children.skip(i).take(columns).toList();
-      rows.add(
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var c = 0; c < columns; c++) ...[
-                if (c > 0) const SizedBox(width: 16),
-                Expanded(child: c < cells.length ? cells[c] : const SizedBox()),
-              ],
-            ],
+    final store = PortalScope.of(context);
+    final cards = [
+      for (final post in posts)
+        _PostPreview(
+          post: post,
+          university: store.userById(post.authorId)?.university ?? '',
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionTitle(
+          'Kabar Pasukan',
+          trailing: TextButton(
+            key: const Key('landing-feed'),
+            onPressed: onOpenFeed,
+            child: const Text('Baca di Beranda'),
           ),
         ),
-      );
-    }
-    return Column(
-      children: [
-        for (var r = 0; r < rows.length; r++) ...[
-          if (r > 0) const SizedBox(height: 16),
-          rows[r],
-        ],
+        const SizedBox(height: 14),
+        if (cards.isEmpty)
+          Text('Belum ada kabar dari anggota.', style: bodyMutedStyle(size: 14))
+        else if (twoColumns)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < cards.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 16),
+                  Expanded(child: cards[i]),
+                ],
+              ],
+            ),
+          )
+        else
+          ...cards,
       ],
     );
   }
 }
 
-// ------------------------------------------------------------------ Isi
+class _PostPreview extends StatelessWidget {
+  const _PostPreview({required this.post, required this.university});
 
-class _FeatureGrid extends StatelessWidget {
-  const _FeatureGrid({required this.columns});
+  final FeedPost post;
+  final String university;
 
-  final int columns;
+  @override
+  Widget build(BuildContext context) {
+    final meta = [
+      if (university.isNotEmpty) university,
+      post.createdAgo,
+    ].join(' · ');
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(post.authorName, style: headingStyle(15)),
+          const SizedBox(height: 2),
+          Text(meta, style: bodyMutedStyle(size: 12.5)),
+          const SizedBox(height: 10),
+          Text(
+            post.content,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: bodyMutedStyle(size: 14.5, color: AppColors.textPrimary),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-  static const _features = [
+/// Fitur pendukung sebagai daftar ringkas, bukan deretan kartu identik:
+/// lowongan dan Kabar Pasukan sudah diperlihatkan lewat cuplikan di atas.
+class _OtherFeatures extends StatelessWidget {
+  const _OtherFeatures({required this.twoColumns});
+
+  final bool twoColumns;
+
+  static const _items = [
     (
-      Icons.work_outline_rounded,
-      'Lowongan resmi',
-      'Semua lowongan diunggah langsung oleh admin PAMAS dan dikelompokkan '
-          'per perusahaan, tanpa menampilkan gaji.',
-    ),
-    (
-      Icons.forum_outlined,
-      'Kabar Pasukan',
-      'Bagikan cerita, pencapaian, dan info karier lengkap dengan foto atau '
-          'video, lalu saling berkomentar.',
-    ),
-    (
-      Icons.chat_outlined,
-      'Masuk dengan OTP WhatsApp',
-      'Tanpa password. Kirim PAMAS ke bot WhatsApp PAMAS, lalu ketik kode '
-          'yang dibalas bot.',
+      Icons.description_outlined,
+      'Lamaran tercatat',
+      'Setiap lamaran yang kamu kirim tersimpan di tab Lamaran beserta '
+          'statusnya.',
     ),
     (
       Icons.badge_outlined,
-      'Profil lengkap',
-      'Universitas, pendidikan, keahlian, pengalaman, dan preferensi kerja '
-          'dalam satu profil.',
+      'Profil anggota',
+      'Universitas, jurusan, keahlian, dan pengalaman kerja dalam satu profil.',
     ),
     (
       Icons.menu_book_outlined,
-      'Pelatihan kompetensi',
-      'Kelas untuk menyiapkan diri ke dunia kerja, dari digital marketing '
-          'sampai simulasi wawancara.',
+      'Pelatihan',
+      'Kelas persiapan kerja yang diadakan PAMAS untuk anggota.',
     ),
     (
       Icons.verified_user_outlined,
-      'Komunitas terverifikasi',
-      'Akun baru diverifikasi staff, dan postingan yang tidak relevan bisa '
-          'dilaporkan ke admin.',
+      'Akun diverifikasi staff',
+      'Pendaftar baru diperiksa staff PAMAS sebelum bisa melamar dan menulis.',
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return _Grid(
-      columns: columns,
-      children: [
-        for (final (icon, title, body) in _features)
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: AppColors.brand, size: 26),
-                const SizedBox(height: 14),
-                Text(title, style: headingStyle(17)),
-                const SizedBox(height: 6),
-                Text(body, style: bodyMutedStyle(size: 14)),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _Steps extends StatelessWidget {
-  const _Steps({required this.horizontal});
-
-  final bool horizontal;
-
-  static const _steps = [
-    (
-      'Lihat-lihat dulu',
-      'Buka Beranda dan Lowongan tanpa akun untuk melihat kabar dan peluang.',
-    ),
-    (
-      'Daftar dengan OTP',
-      'Isi data diri, pendidikan, dan keahlian, lalu verifikasi nomor lewat '
-          'WhatsApp. Staff PAMAS memverifikasi akunmu.',
-    ),
-    (
-      'Lamar & berbagi',
-      'Kirim lamaran, simpan lowongan, dan ikut berbagi di Kabar Pasukan.',
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [
-      for (var i = 0; i < _steps.length; i++)
+    final rows = [
+      for (final (icon, title, body) in _items)
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: AppColors.brand,
-              child: Text(
-                '${i + 1}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
+            Icon(icon, color: AppColors.brand, size: 22),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_steps[i].$1, style: headingStyle(17)),
-                  const SizedBox(height: 4),
-                  Text(_steps[i].$2, style: bodyMutedStyle(size: 14)),
+                  Text(title, style: headingStyle(15.5)),
+                  const SizedBox(height: 3),
+                  Text(body, style: bodyMutedStyle(size: 14)),
                 ],
               ),
             ),
           ],
         ),
     ];
-    return horizontal
-        ? _Grid(columns: 3, children: items)
-        : Column(
-            children: [
-              for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) const SizedBox(height: 20),
-                items[i],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionTitle('Juga ada di PAMAS'),
+        const SizedBox(height: 20),
+        if (twoColumns)
+          for (var i = 0; i < rows.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: 22),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: rows[i]),
+                const SizedBox(width: 32),
+                Expanded(
+                  child: i + 1 < rows.length ? rows[i + 1] : const SizedBox(),
+                ),
               ],
-            ],
-          );
+            ),
+          ]
+        else
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: 18),
+            rows[i],
+          ],
+      ],
+    );
   }
 }
 
-class _LatestJobs extends StatelessWidget {
-  const _LatestJobs({
-    required this.jobs,
-    required this.columns,
-    required this.onTap,
-  });
+class _HowToJoin extends StatelessWidget {
+  const _HowToJoin({required this.onSignIn, super.key});
 
-  final List<JobItem> jobs;
-  final int columns;
-  final VoidCallback onTap;
+  final VoidCallback onSignIn;
 
   @override
   Widget build(BuildContext context) {
-    if (jobs.isEmpty) {
-      return Text(
-        'Belum ada lowongan. Pantau terus, admin PAMAS akan segera '
-        'mengunggah lowongan baru.',
-        style: bodyMutedStyle(size: 14),
-      );
-    }
-    return _Grid(
-      columns: columns,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final job in jobs)
-          Material(
-            color: AppColors.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: AppColors.border),
-            ),
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(job.title, style: headingStyle(16)),
-                    const SizedBox(height: 4),
-                    Text(job.company, style: bodyMutedStyle(size: 14)),
-                    const SizedBox(height: 10),
-                    Text(
-                      '${job.location} · ${job.workType} · ${job.workMode}',
-                      style: bodyMutedStyle(
-                        size: 12.5,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        const _SectionTitle('Cara bergabung'),
+        const SizedBox(height: 14),
+        Text(
+          'Daftar dengan nomor WhatsApp atau Gmail, isi data diri dan '
+          'pendidikan, lalu tunggu verifikasi dari staff PAMAS. Setelah '
+          'aktif, kamu bisa melamar lowongan dan menulis di Kabar Pasukan.',
+          style: bodyMutedStyle(size: 15, color: AppColors.textPrimary),
+        ),
+        const SizedBox(height: 18),
+        FilledButton(
+          key: const Key('landing-sign-in'),
+          onPressed: onSignIn,
+          child: const Text('Masuk / Daftar'),
+        ),
       ],
     );
   }
 }
 
 class _About extends StatelessWidget {
-  const _About();
+  const _About({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 760),
-      child: Text(
-        'PAMAS (Pasukan Alumni & Mahasiswa Sofyan Tan) adalah wadah bagi '
-        'alumni dan mahasiswa untuk saling terhubung. Portal ini dibuat agar '
-        'informasi lowongan kerja tersampaikan secara resmi lewat admin, '
-        'anggota bisa berbagi kabar dan pengalaman, dan setiap anggota punya '
-        'akses ke kelas pengembangan diri.',
-        style: bodyMutedStyle(size: 16, color: AppColors.textPrimary),
-      ),
-    );
-  }
-}
-
-class _CallToAction extends StatelessWidget {
-  const _CallToAction({
-    required this.wide,
-    required this.onEnter,
-    required this.onSignIn,
-  });
-
-  final bool wide;
-  final VoidCallback onEnter;
-  final VoidCallback onSignIn;
-
-  @override
-  Widget build(BuildContext context) {
-    final buttons = Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        FilledButton(
-          onPressed: onEnter,
-          style: FilledButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: AppColors.brand,
-          ),
-          child: const Text('Masuk ke Beranda'),
-        ),
-        OutlinedButton(
-          key: const Key('landing-sign-in'),
-          onPressed: onSignIn,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.white,
-            side: const BorderSide(color: Colors.white),
-          ),
-          child: const Text('Masuk / Daftar'),
-        ),
-      ],
-    );
-    final title = Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Siap bergabung?', style: headingStyle(24, color: Colors.white)),
-        const SizedBox(height: 6),
-        const Text(
-          'Daftar cukup dengan nomor WhatsApp, atau lihat-lihat dulu tanpa akun.',
-          style: TextStyle(color: Color(0xD9FFFFFF), fontSize: 15),
+        const _SectionTitle('Tentang PAMAS'),
+        const SizedBox(height: 14),
+        Text(
+          'PAMAS (Pasukan Alumni & Mahasiswa Sofyan Tan) adalah wadah bagi '
+          'alumni dan mahasiswa untuk saling terhubung. Portal ini dibuat agar '
+          'informasi lowongan sampai lewat admin secara resmi, anggota bisa '
+          'berbagi kabar dan pengalaman, dan kelas pengembangan diri mudah '
+          'ditemukan.',
+          style: bodyMutedStyle(size: 15, color: AppColors.textPrimary),
         ),
       ],
-    );
-    return ColoredBox(
-      color: AppColors.brand,
-      child: _Bounded(
-        vertical: 40,
-        child: wide
-            ? Row(
-                children: [
-                  Expanded(child: title),
-                  const SizedBox(width: 24),
-                  buttons,
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [title, const SizedBox(height: 18), buttons],
-              ),
-      ),
     );
   }
 }
@@ -772,11 +685,11 @@ class _Footer extends StatelessWidget {
     return ColoredBox(
       color: AppColors.textPrimary,
       child: _Bounded(
-        vertical: 24,
+        vertical: 22,
         child: Text(
-          '© ${DateTime.now().year} PAMAS · Portal Karier & Komunitas Pasukan '
-          'Alumni & Mahasiswa Sofyan Tan',
-          style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 13),
+          '© ${DateTime.now().year} PAMAS · Pasukan Alumni & Mahasiswa '
+          'Sofyan Tan',
+          style: const TextStyle(color: Color(0xFFD4D4D8), fontSize: 13),
         ),
       ),
     );

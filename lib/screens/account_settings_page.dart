@@ -263,11 +263,10 @@ class _SectionTitle extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
       child: Text(
-        text.toUpperCase(),
+        text,
         style: const TextStyle(
-          fontSize: 11.5,
+          fontSize: 13.5,
           fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
           color: AppColors.textSecondary,
         ),
       ),
@@ -286,7 +285,7 @@ class _Card extends StatelessWidget {
       color: AppColors.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         side: const BorderSide(color: AppColors.border),
       ),
       child: Column(children: children),

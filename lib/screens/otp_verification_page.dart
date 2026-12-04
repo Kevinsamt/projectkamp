@@ -208,7 +208,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
               height: 56,
               decoration: BoxDecoration(
                 color: isWhatsApp ? AppColors.emeraldSoft : AppColors.blueSoft,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadius.card),
               ),
               child: Icon(
                 isWhatsApp ? Icons.chat_rounded : Icons.mail_rounded,
@@ -276,11 +276,11 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
               filled: true,
               fillColor: AppColors.surface,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 borderSide: const BorderSide(color: AppColors.border),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 borderSide: const BorderSide(color: AppColors.border),
               ),
             ),
@@ -291,7 +291,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppColors.amberSoft,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.card),
                 border: Border.all(color: const Color(0xFFFDE68A)),
               ),
               child: Row(
@@ -328,7 +328,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
                 backgroundColor: AppColors.brand,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
                 ),
                 textStyle: const TextStyle(
                   fontSize: 15.5,

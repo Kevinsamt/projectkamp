@@ -138,15 +138,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Masuk / Daftar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('login-mode-otp')));
-    await tester.pump();
-    await tester.tap(find.text('WhatsApp'));
-    await tester.pump();
+    // Satu pintu: sandi dulu, lalu OTP ke nomor WhatsApp akun.
     await tester.enterText(
-      find.byKey(const Key('login-otp-contact')),
-      '081234567890',
+      find.byKey(const Key('login-identifier')),
+      'andi@example.com',
     );
-    await tester.tap(find.text('Kirim kode via WhatsApp'));
+    await tester.enterText(find.byKey(const Key('login-password')), 'pamas123');
+    await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('otp-open-whatsapp')), findsOneWidget);
@@ -165,7 +163,7 @@ void main() {
     expect(store.currentUser?.id, 'u-andi');
   });
 
-  testWidgets('Unregistered number is told to send PAMAS and can resend', (
+  testWidgets('Login OTP asks to send PAMAS and can resend', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(420, 3200);
@@ -180,10 +178,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Masuk / Daftar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('WhatsApp'));
-    await tester.pump();
-    await tester.enterText(find.byType(TextFormField), '081399990000');
-    await tester.tap(find.text('Kirim kode via WhatsApp'));
+    // Satu pintu: sandi dulu, lalu OTP ke nomor WhatsApp akun.
+    await tester.enterText(
+      find.byKey(const Key('login-identifier')),
+      'andi@example.com',
+    );
+    await tester.enterText(find.byKey(const Key('login-password')), 'pamas123');
+    await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pumpAndSettle();
 
     expect(find.text('Buka WhatsApp & kirim PAMAS'), findsOneWidget);

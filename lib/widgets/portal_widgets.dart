@@ -154,7 +154,7 @@ class PortalSectionHeader extends StatelessWidget {
           const SizedBox(width: 12),
           InkWell(
             onTap: onActionTap,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.card),
             child: Container(
               width: 36,
               height: 36,
@@ -244,7 +244,7 @@ class PortalTagChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.tagBg,
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(AppRadius.control),
       ),
       child: Text(
         label,
@@ -290,7 +290,7 @@ class JobOpportunityCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: AppColors.border),
           boxShadow: const [
             BoxShadow(
@@ -309,7 +309,7 @@ class JobOpportunityCard extends StatelessWidget {
               children: [
                 InkWell(
                   onTap: onCompanyTap,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.card),
                   child: CompanyLogoBox(
                     logoText: job.logoText,
                     logoSubtext: job.logoSubtext,
@@ -319,7 +319,7 @@ class JobOpportunityCard extends StatelessWidget {
                 const Spacer(),
                 InkWell(
                   onTap: onToggleSave,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
                   child: Padding(
                     padding: const EdgeInsets.all(4),
                     child: Icon(
@@ -348,7 +348,7 @@ class JobOpportunityCard extends StatelessWidget {
             const SizedBox(height: 4),
             InkWell(
               onTap: onCompanyTap,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppRadius.control),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -429,7 +429,7 @@ class JobOpportunityCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: badgeBg,
-                      borderRadius: BorderRadius.circular(7),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -504,7 +504,7 @@ class TrainingBannerCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: AppColors.border),
           boxShadow: const [
             BoxShadow(
@@ -551,7 +551,7 @@ class TrainingBannerCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: (isDark ? Colors.white : AppColors.accent)
                               .withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(AppRadius.card),
                           border: Border.all(
                             color: (isDark ? Colors.white : AppColors.accent)
                                 .withValues(alpha: 0.18),
@@ -577,13 +577,12 @@ class TrainingBannerCard extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                'PASUKAN ALUMNI CLASS',
+                                'Kelas PAMAS',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 9.5,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.9,
                                   color: eyebrowColor,
                                 ),
                               ),
@@ -597,7 +596,9 @@ class TrainingBannerCard extends StatelessWidget {
                                 color:
                                     (isDark ? Colors.white : AppColors.accent)
                                         .withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.control,
+                                ),
                                 border: Border.all(
                                   color:
                                       (isDark ? Colors.white : AppColors.accent)
@@ -661,9 +662,8 @@ class TrainingBannerCard extends StatelessWidget {
                   Text(
                     training.category,
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: 1.0,
                       color: AppColors.accent,
                     ),
                   ),
@@ -692,7 +692,7 @@ class TrainingBannerCard extends StatelessWidget {
                   if (showProgress) ...[
                     const SizedBox(height: 12),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
                       child: LinearProgressIndicator(
                         value: training.progress,
                         minHeight: 6,

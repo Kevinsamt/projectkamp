@@ -118,6 +118,8 @@ export function createApp(config, { store, userStore, portalStore, now } = {}) {
   const users = userStore ?? new UserStore({ dataFile: config.dataFile || '' });
   const portal = portalStore ?? new PortalDataStore({ dataFile: config.portalFile || '' });
   const verifyLimiter = new IpLimiter({ limit: 30, windowMs: 5 * 60 * 1000, now });
+  // Batasi tebakan kata sandi per IP.
+  const loginLimiter = new IpLimiter({ limit: 20, windowMs: 5 * 60 * 1000, now });
 
   function clientIp(req) {
     if (config.trustProxy) {
@@ -243,26 +245,28 @@ export function createApp(config, { store, userStore, portalStore, now } = {}) {
       return send(res, 201, { user: safeUserView(result.user) });
     }
 
+    // Satu pintu masuk: email / nomor WhatsApp + kata sandi, lalu bukti OTP
+    // WhatsApp untuk nomor yang terdaftar di akun (verifikasi dua langkah).
+    // Langkah 1 (tanpa otpProof) → 401 otp_required + nomor tujuan kode.
+    // Langkah 2 (dengan otpProof dari /api/otp/verify) → token sesi.
     if (req.method === 'POST' && path === '/api/auth/login') {
+      if (!loginLimiter.allow(clientIp(req))) {
+        return send(res, 429, { error: 'rate_limited' });
+      }
       const body = await readJson(req);
       const contact = String(body.contact || '').trim();
       const password = typeof body.password === 'string' ? body.password : '';
-      if (body.mode === 'password' || password.length > 0) {
-        const result = users.verifyLoginWithPassword(contact, password);
-        if (result.error === 'banned') return send(res, 403, { error: 'banned' });
-        if (result.error) return send(res, 401, { error: 'invalid_credentials' });
-        const token = users.issueSession(result.user.id);
-        return send(res, 200, { token, user: safeUserView(result.user) });
+      const result = users.verifyLoginWithPassword(contact, password);
+      if (result.error === 'banned') return send(res, 403, { error: 'banned' });
+      if (result.error) return send(res, 401, { error: 'invalid_credentials' });
+      const phone = normalizePhone(result.user.whatsapp);
+      // Akun tanpa nomor WhatsApp belum bisa menerima OTP (email belum punya
+      // server SMTP), jadi cukup kata sandi.
+      if (phone && !users.consumeOtpProof(body.otpProof, phone)) {
+        return send(res, 401, { error: 'otp_required', otpPhone: phone });
       }
-      const channel = body.channel === 'whatsapp' ? 'whatsapp' : 'email';
-      if (channel === 'whatsapp' && !users.consumeOtpProof(body.otpProof, contact)) {
-        return send(res, 401, { error: 'otp_required' });
-      }
-      const user = users.findByContact(channel, contact);
-      if (!user) return send(res, 404, { error: 'user_not_found' });
-      if (user.status === 'banned') return send(res, 403, { error: 'banned' });
-      const token = users.issueSession(user.id);
-      return send(res, 200, { token, user: safeUserView(user) });
+      const token = users.issueSession(result.user.id);
+      return send(res, 200, { token, user: result.user });
     }
 
     if (req.method === 'POST' && path === '/api/auth/register') {

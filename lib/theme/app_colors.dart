@@ -23,7 +23,8 @@ abstract final class AppColors {
 
   static const textPrimary = Color(0xFF18181B);
   static const textSecondary = Color(0xFF52525B);
-  static const textMuted = Color(0xFFA1A1AA);
+  // #6B6B73: kontras 5,28:1 di putih dan 4,81:1 di abu latar (WCAG AA).
+  static const textMuted = Color(0xFF6B6B73);
 
   static const tagBg = Color(0xFFF4F4F5);
   static const tagText = Color(0xFF3F3F46);
@@ -38,6 +39,15 @@ abstract final class AppColors {
   static const amberSoft = Color(0xFFFFFBEB);
   static const danger = Color(0xFFDC2626);
   static const dangerSoft = Color(0xFFFEF2F2);
+}
+
+/// Skala sudut membulat, satu untuk seluruh aplikasi:
+/// kontrol (tombol, input, chip, label kecil) 8, kartu dan panel 12,
+/// lembar bawah (bottom sheet) 16.
+abstract final class AppRadius {
+  static const control = 8.0;
+  static const card = 12.0;
+  static const sheet = 16.0;
 }
 
 TextStyle headingStyle(double size, {Color color = AppColors.textPrimary}) =>

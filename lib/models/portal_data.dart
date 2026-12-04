@@ -526,10 +526,7 @@ class PostMedia {
   bool get wasCompressed =>
       originalSizeBytes != null && originalSizeBytes! > sizeBytes;
 
-  Map<String, dynamic> toJson() => {
-    'type': type.name,
-    'assetPath': ?assetPath,
-  };
+  Map<String, dynamic> toJson() => {'type': type.name, 'assetPath': ?assetPath};
 
   factory PostMedia.fromJson(Map<String, dynamic> json) => PostMedia(
     type: json['type'] == 'video' ? PostMediaType.video : PostMediaType.image,
@@ -1090,12 +1087,6 @@ const samplePosts = <FeedPost>[
         'admin PAMAS, jadi dipastikan resmi. Yuk saling berbagi cerita dan '
         'semangat di Beranda.',
     likedBy: {'u-andi', 'u-sari'},
-    media: [
-      PostMedia(
-        type: PostMediaType.image,
-        assetPath: 'assets/images/hero_alumni.png',
-      ),
-    ],
   ),
   FeedPost(
     id: 'post-2',
@@ -1156,7 +1147,7 @@ const sampleNotifications = <AppNotification>[
 const sampleTrainings = <TrainingItem>[
   TrainingItem(
     id: 'tr-1',
-    category: 'PEMASARAN DIGITAL',
+    category: 'Pemasaran Digital',
     title: 'Digital Marketing: Dari Dasar hingga Siap Kerja',
     bannerHeadline: 'Think digital.\nGrow your future.',
     instructor: 'Nadia Siregar · Growth Lead',
@@ -1178,7 +1169,7 @@ const sampleTrainings = <TrainingItem>[
   ),
   TrainingItem(
     id: 'tr-2',
-    category: 'PRODUKTIVITAS',
+    category: 'Produktivitas',
     title: 'Upgrade Skill Excel & Analisis Data Kantor',
     bannerHeadline: 'Upgrade skill\nExcel atau Data.',
     instructor: 'Bagus Pratama · Senior Ops',
@@ -1200,7 +1191,7 @@ const sampleTrainings = <TrainingItem>[
   ),
   TrainingItem(
     id: 'tr-3',
-    category: 'PERSIAPAN KARIER',
+    category: 'Persiapan Karier',
     title: 'Strategi CV ATS & Simulasi Wawancara HRD',
     bannerHeadline: 'Stand out.\nAce interviews.',
     instructor: 'Maya Nasution · HRBP',

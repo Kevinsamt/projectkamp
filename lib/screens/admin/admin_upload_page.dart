@@ -106,9 +106,11 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
     filled: true,
     fillColor: AppColors.surface,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.card),
+    ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       borderSide: const BorderSide(color: AppColors.border),
     ),
   );
@@ -178,9 +180,10 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
                 'Email (Gmail) *',
                 hint: 'nama@gmail.com',
               ),
-              validator: (v) => RegExp(
-                r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-              ).hasMatch((v ?? '').trim())
+              validator: (v) =>
+                  RegExp(
+                    r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                  ).hasMatch((v ?? '').trim())
                   ? null
                   : 'Email tidak valid',
             ),
@@ -189,13 +192,12 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
               key: const Key('admin-add-phone'),
               controller: _phoneController,
               keyboardType: TextInputType.phone,
-              decoration: _decoration(
-                'Nomor WhatsApp *',
-                hint: '08xxxxxxxxxx',
-              ),
+              decoration: _decoration('Nomor WhatsApp *', hint: '08xxxxxxxxxx'),
               validator: (v) {
                 final len = normalizePhone(v ?? '').length;
-                return len < 10 || len > 15 ? 'Nomor WhatsApp tidak valid' : null;
+                return len < 10 || len > 15
+                    ? 'Nomor WhatsApp tidak valid'
+                    : null;
               },
             ),
             const SizedBox(height: 12),
@@ -230,7 +232,9 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
                 'Kata sandi *',
                 hint: 'Minimal 6 karakter',
                 suffixIcon: IconButton(
-                  tooltip: _obscurePassword ? 'Lihat sandi' : 'Sembunyikan sandi',
+                  tooltip: _obscurePassword
+                      ? 'Lihat sandi'
+                      : 'Sembunyikan sandi',
                   onPressed: () =>
                       setState(() => _obscurePassword = !_obscurePassword),
                   icon: Icon(
@@ -242,9 +246,8 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
                   ),
                 ),
               ),
-              validator: (v) => (v ?? '').length < 6
-                  ? 'Kata sandi minimal 6 karakter'
-                  : null,
+              validator: (v) =>
+                  (v ?? '').length < 6 ? 'Kata sandi minimal 6 karakter' : null,
             ),
             if (_submitError != null) ...[
               const SizedBox(height: 12),
@@ -268,7 +271,7 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
                 foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.card),
                 ),
               ),
             ),

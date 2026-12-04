@@ -130,7 +130,7 @@ export const DEFAULT_POSTS = [
       'Halo Pasukan! Semua lowongan di tab Lowongan diunggah langsung oleh admin PAMAS, jadi dipastikan resmi. Yuk saling berbagi cerita dan semangat di Beranda.',
     likedBy: ['u-andi', 'u-sari'],
     comments: [],
-    media: [{ type: 'image', assetPath: 'assets/images/hero_alumni.png' }],
+    media: [],
   },
   {
     id: 'post-2',
