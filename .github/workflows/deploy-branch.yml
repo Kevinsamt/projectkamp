@@ -1,0 +1,79 @@
+name: Build & Publish Deploy Branch
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Flutter dependencies & build web
+        run: |
+          flutter pub get
+          flutter build web --release --dart-define=PAMAS_API_BASE_URL=/api
+
+      - name: Assemble deploy bundle
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          rm -rf deploy-stage release-out
+          mkdir -p deploy-stage/deploy deploy-stage/whatsapp-bot release-out
+          cp -r build/web deploy-stage/web
+          cp server/run.js server/index.mjs server/otp_core.mjs server/tunnel.mjs \
+             server/auto_update.mjs server/user_store.mjs server/portal_data_store.mjs \
+             server/package.json deploy-stage/
+          cp server/deploy/PANDUAN-HOSTING.md server/deploy/hosting.env.example \
+             server/deploy/nginx-pamas.conf server/deploy/pamas-otp.service deploy-stage/deploy/
+          cp server/whatsapp-bot/pamas-otp.js deploy-stage/whatsapp-bot/
+          cp server/deploy/PANDUAN-HOSTING.md deploy-stage/PANDUAN-HOSTING.md
+
+          node -e '
+            const fs = require("node:fs");
+            const sha = process.env.GITHUB_SHA || "";
+            fs.writeFileSync("deploy-stage/version.json", JSON.stringify({
+              commit: sha,
+              short: sha.slice(0, 7),
+              builtAt: new Date().toISOString()
+            }, null, 2) + "\n");
+          '
+
+          cp server/deploy/hosting.env.example deploy-stage/.env.example
+          (cd deploy-stage && zip -qr ../release-out/pamas-hosting.zip .)
+
+      - name: Publish deploy branch
+        run: |
+          cd deploy-stage
+          git init
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan deploy
+          git add -A
+          git commit -m "Deploy bundle for ${{ github.sha }}"
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push --force origin deploy
+
+      - name: Upload release zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pamas-hosting
+          path: release-out/pamas-hosting.zip

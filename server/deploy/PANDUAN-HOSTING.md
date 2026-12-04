@@ -112,3 +112,18 @@ menyambung keluar ke Cloudflare; HTTPS otomatis, gratis.
 
 Catatan: alamat utama `stbhinneka.my.id` dan server lain tidak terpengaruh;
 tunnel hanya menambah subdomain `pamas`.
+
+## F. Auto-update otomatis dari GitHub (tanpa upload zip ulang)
+
+Setiap push ke branch `main` otomatis mem-build `web/` + server via GitHub Actions
+(`.github/workflows/deploy-branch.yml`) lalu mendorong paket siap pakai ke branch `deploy`.
+
+- Saat `run.js` dijalankan di hosting/VPS (tidak ada folder `.git` di atasnya, atau `AUTO_UPDATE_ENABLED=1`),
+  server memeriksa `version.json` di branch `deploy` tiap 60 detik.
+- Jika ada rilis baru, server mengunduh dan memperbarui kode + `web/` tanpa menyentuh
+  `.env`, `data/`, atau `bin/`, lalu otomatis restart.
+- Untuk pemasangan pertama di server Linux / Betabotz Host via Console/SSH (sekali saja):
+  ```bash
+  curl -fsSL https://github.com/Kevinsamt/projectkamp/archive/refs/heads/deploy.tar.gz | tar -xz --strip-components=1
+  ```
+  Setelah itu cukup isi `.env` (dari `.env.example`) lalu jalankan `node run.js` — update berikutnya tertarik otomatis.
