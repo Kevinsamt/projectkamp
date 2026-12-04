@@ -552,6 +552,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
 
+  bool _otpVerified = false;
   bool _obscurePassword = true;
   bool _submitting = false;
   String? _error;
@@ -564,7 +565,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<void> _verifyOtpFirst() async {
     setState(() => _error = null);
     if (!_formKey.currentState!.validate()) return;
 
@@ -593,10 +594,19 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       ),
     );
     if (!mounted) return;
-    if (verified != true) {
-      setState(() => _submitting = false);
-      return;
-    }
+    setState(() {
+      _submitting = false;
+      if (verified == true) _otpVerified = true;
+    });
+  }
+
+  Future<void> _submitNewPassword() async {
+    setState(() => _error = null);
+    if (!_formKey.currentState!.validate()) return;
+
+    final store = PortalScope.read(context);
+    final phone = normalizePhone(_phoneController.text.trim());
+    setState(() => _submitting = true);
 
     final result = await store.resetPasswordWithOtp(
       phone: phone,
@@ -605,7 +615,10 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
     if (!mounted) return;
     setState(() => _submitting = false);
     if (!result.ok) {
-      setState(() => _error = result.error ?? 'Gagal menyetel ulang sandi.');
+      setState(() {
+        _error = result.error ?? 'Gagal menyetel ulang sandi.';
+        if (_error!.contains('OTP')) _otpVerified = false;
+      });
       return;
     }
     showPortalSnackBar(context, 'Kata sandi berhasil diperbarui. Silakan masuk.');
@@ -647,14 +660,17 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
               children: [
                 Text(
-                  'Masukkan nomor WhatsApp yang terdaftar di akunmu dan kata '
-                  'sandi baru, lalu verifikasi dengan mengirim "PAMAS" ke bot.',
+                  _otpVerified
+                      ? 'Nomor WhatsApp sudah terverifikasi. Sekarang buat kata sandi baru untuk akunmu.'
+                      : 'Masukkan nomor WhatsApp yang terdaftar di akunmu, lalu '
+                            'verifikasi OTP dengan mengirim "PAMAS" ke bot.',
                   style: bodyMutedStyle(size: 13.5),
                 ),
                 const SizedBox(height: 18),
                 TextFormField(
                   key: const Key('reset-phone'),
                   controller: _phoneController,
+                  enabled: !_otpVerified,
                   keyboardType: TextInputType.phone,
                   decoration: _decoration(
                     'Nomor WhatsApp terdaftar *',
@@ -667,38 +683,59 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                         : null;
                   },
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const Key('reset-password'),
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  decoration: _decoration(
-                    'Kata sandi baru *',
-                    hint: 'Minimal 6 karakter',
-                    suffixIcon: IconButton(
-                      onPressed: () =>
-                          setState(() => _obscurePassword = !_obscurePassword),
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
+                if (_otpVerified) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.verified_rounded,
+                        size: 17,
+                        color: AppColors.emerald,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Nomor terverifikasi via OTP WhatsApp',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.emerald,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    key: const Key('reset-password'),
+                    controller: _passwordController,
+                    obscureText: _obscurePassword,
+                    decoration: _decoration(
+                      'Kata sandi baru *',
+                      hint: 'Minimal 6 karakter',
+                      suffixIcon: IconButton(
+                        onPressed: () =>
+                            setState(() => _obscurePassword = !_obscurePassword),
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                       ),
                     ),
+                    validator: (v) => (v ?? '').length < 6
+                        ? 'Kata sandi minimal 6 karakter'
+                        : null,
                   ),
-                  validator: (v) => (v ?? '').length < 6
-                      ? 'Kata sandi minimal 6 karakter'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const Key('reset-confirm-password'),
-                  controller: _confirmController,
-                  obscureText: _obscurePassword,
-                  decoration: _decoration('Ulangi kata sandi baru *'),
-                  validator: (v) => v != _passwordController.text
-                      ? 'Konfirmasi kata sandi tidak sama'
-                      : null,
-                ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    key: const Key('reset-confirm-password'),
+                    controller: _confirmController,
+                    obscureText: _obscurePassword,
+                    decoration: _decoration('Ulangi kata sandi baru *'),
+                    validator: (v) => v != _passwordController.text
+                        ? 'Konfirmasi kata sandi tidak sama'
+                        : null,
+                  ),
+                ],
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -714,8 +751,10 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                 SizedBox(
                   height: 50,
                   child: FilledButton(
-                    key: const Key('reset-submit'),
-                    onPressed: _submitting ? null : _submit,
+                    key: Key(_otpVerified ? 'reset-submit' : 'reset-verify-otp'),
+                    onPressed: _submitting
+                        ? null
+                        : (_otpVerified ? _submitNewPassword : _verifyOtpFirst),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.brand,
                       shape: RoundedRectangleBorder(
@@ -725,7 +764,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                     child: Text(
                       _submitting
                           ? 'Memproses...'
-                          : 'Verifikasi OTP & Simpan Sandi',
+                          : (_otpVerified
+                              ? 'Simpan Kata Sandi'
+                              : 'Verifikasi OTP WhatsApp'),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,

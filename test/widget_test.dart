@@ -1360,7 +1360,21 @@ void main() {
 
     await tester.tap(find.byKey(const Key('login-forgot-password')));
     await tester.pumpAndSettle();
+    // Langkah 1: hanya input nomor WA, password baru belum tampil sebelum OTP lolos.
+    expect(find.byKey(const Key('reset-password')), findsNothing);
     await tester.enterText(find.byKey(const Key('reset-phone')), '081234567890');
+    await tester.tap(find.byKey(const Key('reset-verify-otp')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masukkan kode verifikasi'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('otp-input')),
+      _demoCode(tester),
+    );
+    await tester.pumpAndSettle();
+
+    // Langkah 2: setelah OTP lolos, baru isi kata sandi baru.
+    expect(find.byKey(const Key('reset-password')), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('reset-password')),
       'SandiBaru99',
@@ -1370,13 +1384,6 @@ void main() {
       'SandiBaru99',
     );
     await tester.tap(find.byKey(const Key('reset-submit')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Masukkan kode verifikasi'), findsOneWidget);
-    await tester.enterText(
-      find.byKey(const Key('otp-input')),
-      _demoCode(tester),
-    );
     await tester.pumpAndSettle();
 
     expect(
