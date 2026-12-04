@@ -108,7 +108,7 @@ class IpLimiter {
   }
 }
 
-export function createApp(config, { store, userStore, portalStore, now } = {}) {
+export function createApp(config, { store, userStore, portalStore, now, env = process.env } = {}) {
   const otp =
     store ??
     new OtpStore({
@@ -117,7 +117,7 @@ export function createApp(config, { store, userStore, portalStore, now } = {}) {
       now,
       config: { ttlMs: config.ttlMinutes * 60 * 1000 },
     });
-  const users = userStore ?? new UserStore({ dataFile: config.dataFile || '' });
+  const users = userStore ?? new UserStore({ dataFile: config.dataFile || '', env });
   const portal = portalStore ?? new PortalDataStore({ dataFile: config.portalFile || '' });
   const verifyLimiter = new IpLimiter({ limit: 30, windowMs: 5 * 60 * 1000, now });
   // Batasi tebakan kata sandi per IP.

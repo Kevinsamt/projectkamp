@@ -468,3 +468,33 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
     }
   });
 });
+
+test('env admin: ADMIN_1..ADMIN_6 dari .env tersinkron dan login lewat /api/auth/login', async () => {
+  const s = createApp(CONFIG, {
+    env: {
+      ADMIN_1_EMAIL: 'ketua@pamas.id',
+      ADMIN_1_PASSWORD: 'SandiKuatKetua123!',
+    },
+  });
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const res = await fetch(`${url}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        contact: 'ketua@pamas.id',
+        password: 'SandiKuatKetua123!',
+      }),
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.user.role, 'admin');
+    assert.equal(body.user.status, 'active');
+    assert.equal(body.user.passwordHash, undefined);
+    assert.ok(body.token);
+  } finally {
+    s.close();
+  }
+});

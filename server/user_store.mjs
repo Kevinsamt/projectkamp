@@ -204,12 +204,61 @@ export function publicUserView(user) {
 }
 
 export class UserStore {
-  constructor({ dataFile = '', initialUsers = DEFAULT_USERS } = {}) {
+  constructor({ dataFile = '', initialUsers = DEFAULT_USERS, env = null } = {}) {
     this.dataFile = dataFile;
     this.users = [];
     this.sessions = new Map(); // token -> userId
     this.otpProofs = new Map(); // proof -> { phone, expiresAt }
     this._load(initialUsers);
+    if (env) this.syncEnvAccounts(env);
+  }
+
+  /** Sinkronkan akun ADMIN_1..ADMIN_6 dari .env ke portal satu pintu (role admin). */
+  syncEnvAccounts(env = process.env) {
+    let changed = false;
+    for (let i = 1; i <= 6; i += 1) {
+      const email = sanitizeString(env[`ADMIN_${i}_EMAIL`], 160).toLowerCase();
+      const password = typeof env[`ADMIN_${i}_PASSWORD`] === 'string' ? env[`ADMIN_${i}_PASSWORD`] : '';
+      if (!email || !password) continue;
+      const phone = normalizePhone(env[`ADMIN_${i}_WHATSAPP`]) ?? '';
+      const rawName = sanitizeString(env[`ADMIN_${i}_NAME`], 120);
+      const displayName = rawName || email.split('@')[0] || `Admin ${i}`;
+
+      const idx = this.users.findIndex((u) => u.email.toLowerCase() === email);
+      if (idx >= 0) {
+        const cur = this.users[idx];
+        const needsHash = !cur.passwordHash || !verifyPassword(password, cur.passwordHash);
+        const nextWa = phone || cur.whatsapp;
+        if (cur.role !== 'admin' || cur.status !== 'active' || needsHash || nextWa !== cur.whatsapp) {
+          this.users[idx] = {
+            ...cur,
+            role: 'admin',
+            status: 'active',
+            whatsapp: nextWa,
+            passwordHash: needsHash ? hashPassword(password) : cur.passwordHash,
+          };
+          changed = true;
+        }
+      } else {
+        this.users.push(
+          sanitizeUserRecord(
+            {
+              id: `u-env-admin-${i}`,
+              name: displayName,
+              email,
+              whatsapp: phone,
+              role: 'admin',
+              status: 'active',
+              passwordHash: hashPassword(password),
+            },
+            'admin',
+            'active',
+          ),
+        );
+        changed = true;
+      }
+    }
+    if (changed) this._save();
   }
 
   _load(initialUsers) {
