@@ -142,6 +142,8 @@ class _LoginScreenState extends State<LoginScreen> {
       store.otpService,
       _channel,
       destination,
+      // Nomor belum terdaftar → setelah OTP lanjut ke formulir daftar.
+      purpose: existing == null ? OtpPurpose.register : OtpPurpose.login,
     );
     if (!mounted) return;
     setState(() => _sending = false);

@@ -147,6 +147,64 @@ PostMedia _photo() => const PostMedia(type: PostMediaType.image);
 PostMedia _video() => const PostMedia(type: PostMediaType.video, path: 'v');
 
 void main() {
+  testWidgets('Web: halaman informasi tampil sebelum Beranda', (tester) async {
+    _usePhoneSize(tester);
+    await tester.pumpWidget(const SambungApp(showLanding: true));
+
+    expect(find.text('Portal karier dan komunitas PAMAS'), findsOneWidget);
+    expect(find.text('Yang bisa kamu lakukan di PAMAS'), findsOneWidget);
+    // Belum masuk portal: belum ada bar atas dengan notifikasi.
+    expect(find.byKey(const Key('notification-bell')), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Tentang PAMAS'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.byKey(const Key('landing-enter')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('landing-enter')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('notification-bell')), findsOneWidget);
+    expect(find.byKey(const Key('top-bar-info')), findsOneWidget);
+
+    // Dari portal bisa kembali ke halaman informasi.
+    await tester.tap(find.byKey(const Key('top-bar-info')));
+    await tester.pumpAndSettle();
+    expect(find.text('Portal karier dan komunitas PAMAS'), findsOneWidget);
+
+    // "Lihat lowongan" langsung membuka tab Lowongan.
+    await tester.tap(find.byKey(const Key('landing-jobs')));
+    await tester.pumpAndSettle();
+    expect(find.text('Portal karier dan komunitas PAMAS'), findsNothing);
+    expect(find.text(sampleJobs.first.title), findsWidgets);
+  });
+
+  testWidgets('Web: halaman informasi rapi di layar desktop', (tester) async {
+    tester.view.physicalSize = const Size(1366, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const SambungApp(showLanding: true));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Cara kerja'), findsWidgets);
+    await tester.tap(find.byKey(const Key('landing-enter-header')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('notification-bell')), findsOneWidget);
+    expect(find.byKey(const Key('top-bar-info')), findsOneWidget);
+  });
+
+  testWidgets('Aplikasi: langsung Beranda tanpa halaman informasi', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    await tester.pumpWidget(const SambungApp());
+    expect(find.text('Portal karier dan komunitas PAMAS'), findsNothing);
+    expect(find.text('Kabar Pasukan'), findsOneWidget);
+    expect(find.byKey(const Key('top-bar-info')), findsNothing);
+  });
+
   testWidgets('Guest lands on Beranda without login; salaries hidden', (
     tester,
   ) async {

@@ -12,8 +12,9 @@ const pamasApiBaseUrl = String.fromEnvironment('PAMAS_API_BASE_URL');
 /// OTP WhatsApp sungguhan lewat bot (lihat `server/`).
 ///
 /// Alurnya "terbalik": aplikasi tidak mengirim kode. Pengguna mengirim kata
-/// kunci (mis. "PAMAS") ke nomor bot dari nomor WhatsApp-nya; bot membalas
-/// kode; aplikasi memverifikasi `{phone, code}` ke server.
+/// kunci ke nomor bot dari nomor WhatsApp-nya — "PAMAS" untuk daftar, masuk,
+/// ganti nomor, maupun kirim ulang (diatur di server) — bot membalas kode;
+/// aplikasi memverifikasi `{phone, code}` ke server.
 ///
 /// Kanal Gmail belum punya server email, jadi tetap memakai [emailFallback]
 /// (mode demo) sampai SMTP disiapkan.
@@ -57,9 +58,13 @@ class WhatsAppBotOtpService implements OtpService {
   }
 
   @override
-  Future<OtpTicket> sendCode(OtpChannel channel, String destination) async {
+  Future<OtpTicket> sendCode(
+    OtpChannel channel,
+    String destination, {
+    OtpPurpose purpose = OtpPurpose.login,
+  }) async {
     if (channel == OtpChannel.email) {
-      return _emailFallback.sendCode(channel, destination);
+      return _emailFallback.sendCode(channel, destination, purpose: purpose);
     }
     final config = await _loadConfig();
     final now = _clock();

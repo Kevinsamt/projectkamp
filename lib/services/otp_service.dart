@@ -10,6 +10,10 @@ extension OtpChannelLabel on OtpChannel {
   };
 }
 
+/// Tujuan kode (masuk atau daftar). Bot WhatsApp memakai satu kata kunci
+/// untuk keduanya; tujuan hanya dipakai untuk teks di aplikasi.
+enum OtpPurpose { login, register }
+
 enum OtpVerifyResult {
   success,
   invalid,
@@ -61,7 +65,11 @@ abstract class OtpService {
   static const resendCooldown = Duration(seconds: 60);
   static const maxAttempts = 5;
 
-  Future<OtpTicket> sendCode(OtpChannel channel, String destination);
+  Future<OtpTicket> sendCode(
+    OtpChannel channel,
+    String destination, {
+    OtpPurpose purpose = OtpPurpose.login,
+  });
 
   Future<OtpVerifyResult> verifyCode(OtpTicket ticket, String code);
 }
@@ -78,7 +86,11 @@ class MockOtpService implements OtpService {
   final Map<OtpTicket, _Pending> _pending = {};
 
   @override
-  Future<OtpTicket> sendCode(OtpChannel channel, String destination) async {
+  Future<OtpTicket> sendCode(
+    OtpChannel channel,
+    String destination, {
+    OtpPurpose purpose = OtpPurpose.login,
+  }) async {
     final now = _clock();
     final code = List.generate(
       OtpService.codeLength,

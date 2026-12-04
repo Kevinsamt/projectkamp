@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/admin/admin_shell.dart';
 import 'package:sambung_app/screens/applications_tab.dart';
 import 'package:sambung_app/screens/home_tab.dart';
 import 'package:sambung_app/screens/jobs_tab.dart';
+import 'package:sambung_app/screens/landing_page.dart';
 import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/screens/profile_tab.dart';
 import 'package:sambung_app/screens/training_tab.dart';
@@ -17,10 +19,14 @@ void main() {
 }
 
 class SambungApp extends StatefulWidget {
-  const SambungApp({this.store, super.key});
+  const SambungApp({this.store, this.showLanding = kIsWeb, super.key});
 
   /// Opsional, untuk test. Default: store in-memory dengan OTP demo.
   final PortalStore? store;
+
+  /// Tampilkan halaman informasi sebelum Beranda. Default hanya di versi
+  /// web; aplikasi Android/iOS langsung masuk ke Beranda.
+  final bool showLanding;
 
   @override
   State<SambungApp> createState() => _SambungAppState();
@@ -28,6 +34,9 @@ class SambungApp extends StatefulWidget {
 
 class _SambungAppState extends State<SambungApp> {
   late final PortalStore _store = widget.store ?? PortalStore();
+
+  /// `null` = masih di halaman informasi (web), selain itu tab awal portal.
+  late PortalEntry? _entry = widget.showLanding ? null : PortalEntry.beranda;
 
   @override
   void dispose() {
@@ -55,9 +64,18 @@ class _SambungAppState extends State<SambungApp> {
       // saat melamar / aksi pribadi lain, lihat [ensureSignedIn].
       home: user?.canModerate ?? false
           ? AdminShell(key: ValueKey(user!.id), onLogout: _store.signOut)
+          : _entry == null
+          ? LandingPage(
+              key: const ValueKey('landing'),
+              onEnter: (entry) => setState(() => _entry = entry),
+            )
           : PortalShell(
               key: const ValueKey('portal'),
+              initialIndex: _entry == PortalEntry.lowongan ? 1 : 0,
               onLogout: _store.signOut,
+              onShowInfo: widget.showLanding
+                  ? () => setState(() => _entry = null)
+                  : null,
             ),
     );
   }
@@ -127,16 +145,25 @@ ThemeData _buildTheme() {
 }
 
 class PortalShell extends StatefulWidget {
-  const PortalShell({required this.onLogout, super.key});
+  const PortalShell({
+    required this.onLogout,
+    this.initialIndex = 0,
+    this.onShowInfo,
+    super.key,
+  });
 
   final VoidCallback onLogout;
+  final int initialIndex;
+
+  /// Kembali ke halaman informasi (hanya web).
+  final VoidCallback? onShowInfo;
 
   @override
   State<PortalShell> createState() => _PortalShellState();
 }
 
 class _PortalShellState extends State<PortalShell> {
-  int _currentIndex = 0;
+  late int _currentIndex = widget.initialIndex;
 
   Future<void> _toggleSave(String jobId) async {
     final ok = await ensureSignedIn(
@@ -219,10 +246,13 @@ class _PortalShellState extends State<PortalShell> {
             ),
     ];
 
+    final body = SafeArea(
+      child: IndexedStack(index: _currentIndex, children: pages),
+    );
     return Scaffold(
-      body: SafeArea(
-        child: IndexedStack(index: _currentIndex, children: pages),
-      ),
+      body: widget.onShowInfo == null
+          ? body
+          : PortalInfoLink(onTap: widget.onShowInfo!, child: body),
       bottomNavigationBar: _PortalBottomNavBar(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),

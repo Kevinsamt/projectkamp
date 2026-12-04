@@ -180,6 +180,7 @@ class _RegisterPageState extends State<RegisterPage> {
         store.otpService,
         _otpChannel,
         destination,
+        purpose: OtpPurpose.register,
       );
       if (!mounted) return;
       setState(() => _submitting = false);

@@ -12,7 +12,7 @@ const CONFIG = {
   allowedOrigins: ['https://pamas.example'],
   botNumber: '6281200000009',
   webhookSecret: SECRET,
-  keyword: 'PAMAS',
+  keywords: ['PAMAS'],
   ttlMinutes: 5,
   trustProxy: false,
 };
@@ -65,11 +65,17 @@ test('cooldown & batas permintaan kode', () => {
   assert.equal(store.issue('081234567890').reason, 'rate_limited');
 });
 
-test('balasan bot hanya untuk kata kunci', () => {
-  const store = new OtpStore({ secret: SECRET, random: () => 123456 });
-  const opts = { keyword: 'PAMAS', ttlMinutes: 5 };
-  assert.match(botReply(store, { from: '081234567890', text: 'halo' }, opts), /Kirim \*PAMAS\*/);
-  assert.match(botReply(store, { from: '081234567890', text: '.pamas' }, opts), /123456/);
+test('balasan bot: satu kata kunci PAMAS untuk daftar, masuk, dan kirim ulang', () => {
+  const clock = fakeClock();
+  const store = new OtpStore({ secret: SECRET, now: clock.now, random: () => 123456 });
+  const opts = { keywords: ['PAMAS'], ttlMinutes: 5 };
+  const say = (text) => botReply(store, { from: '081234567890', text }, opts);
+  assert.match(say('halo'), /Kirim \*PAMAS\* untuk mendapatkan kode/);
+  assert.match(say('DAFTAR'), /Kirim \*PAMAS\*/); // kata lama tidak dipakai lagi
+  assert.match(say('.pamas'), /^Kode verifikasi PAMAS kamu: \*123456\*/);
+  assert.match(say('Pamas'), /Tunggu \d+ detik/); // cooldown 30 detik
+  clock.advance(31_000);
+  assert.match(say('pamas'), /^Kode verifikasi PAMAS kamu:/); // kirim ulang
 });
 
 async function withServer(fn) {
@@ -128,6 +134,8 @@ test('HTTP: alur bot → verifikasi aplikasi', async () => {
     assert.deepEqual(await res.json(), {
       whatsappBotNumber: '6281200000009',
       keyword: 'PAMAS',
+      loginKeyword: 'PAMAS',
+      registerKeyword: 'PAMAS',
       ttlMinutes: 5,
     });
   });
@@ -190,10 +198,42 @@ test('mode hosting: web/ + /api di satu port, SPA fallback, tanpa traversal', as
 test('SERVER_PORT dari panel dipakai & host 0.0.0.0', async () => {
   const { loadConfig } = await import('./index.mjs');
   const { config } = loadConfig({
+    PORT: '8001', // dari .env — tetap kalah dari port panel
     SERVER_PORT: '25565',
     WHATSAPP_BOT_NUMBER: '6281200000009',
     WHATSAPP_BOT_WEBHOOK_SECRET: 'y'.repeat(32),
   });
   assert.equal(config.port, 25565);
   assert.equal(config.host, '0.0.0.0');
+});
+
+test('konfigurasi: kata kunci default, alias, dan secret contoh ditolak', async () => {
+  const { loadConfig } = await import('./index.mjs');
+  const base = { WHATSAPP_BOT_NUMBER: '6281200000009' };
+  let { config, problems } = loadConfig({ ...base, WHATSAPP_BOT_WEBHOOK_SECRET: 'z'.repeat(40) });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(config.keywords, ['PAMAS']);
+
+  let legacy;
+  ({ config, legacy } = loadConfig({
+    ...base,
+    WHATSAPP_BOT_WEBHOOK_SECRET: 'z'.repeat(40),
+    OTP_KEYWORDS: 'pamas, otp',
+    OTP_LOGIN_KEYWORDS: 'LOGIN,MASUK',
+  }));
+  assert.deepEqual(config.keywords, ['PAMAS', 'OTP']);
+  assert.deepEqual(legacy, ['OTP_LOGIN_KEYWORDS']);
+
+  ({ problems } = loadConfig({
+    ...base,
+    WHATSAPP_BOT_WEBHOOK_SECRET: 'replace-with-random-secret-at-least-32-characters',
+  }));
+  assert.match(problems.join(), /masih contoh/);
+
+  ({ problems } = loadConfig({
+    ...base,
+    WHATSAPP_BOT_WEBHOOK_SECRET: 'z'.repeat(40),
+    OTP_KEYWORDS: 'PA MAS',
+  }));
+  assert.match(problems.join(), /OTP_KEYWORDS/);
 });

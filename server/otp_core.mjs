@@ -1,7 +1,7 @@
 // Logika OTP PAMAS (tanpa I/O jaringan) agar mudah dites.
 //
 // Alur "OTP terbalik" lewat bot WhatsApp:
-//   1. Pengguna mengirim kata kunci (default "PAMAS") ke nomor bot WhatsApp.
+//   1. Pengguna mengirim PAMAS ke bot (sama untuk daftar, masuk, ganti nomor).
 //   2. Plugin bot meneruskan { from, text } ke /api/whatsapp/incoming.
 //   3. Server membuat kode untuk nomor pengirim dan membalas teks berisi kode.
 //   4. Aplikasi memverifikasi { phone, code } ke /api/otp/verify.
@@ -142,20 +142,28 @@ export function secretsMatch(provided, expected) {
   return timingSafeEqual(a, b);
 }
 
-/** Teks balasan bot untuk pesan masuk. */
-export function botReply(store, { from, text }, { keyword, ttlMinutes }) {
-  const command = String(text ?? '')
+/** Ambil kata pertama pesan sebagai perintah: ".pamas" → "PAMAS". */
+export function commandOf(text) {
+  return String(text ?? '')
     .trim()
     .replace(/^[!#./]+/, '')
     .split(/\s+/, 1)[0]
     .toUpperCase();
-  if (command !== keyword) {
-    return `Kirim *${keyword}* untuk mendapatkan kode masuk PAMAS.`;
+}
+
+/**
+ * Teks balasan bot untuk pesan masuk. Satu kata kunci (bawaan "PAMAS")
+ * dipakai untuk daftar, masuk, maupun ganti nomor: kodenya terikat ke nomor
+ * pengirim, jadi aplikasi tidak perlu tahu tujuannya.
+ */
+export function botReply(store, { from, text }, { keywords, ttlMinutes }) {
+  if (!keywords.includes(commandOf(text))) {
+    return `Kirim *${keywords[0]}* untuk mendapatkan kode verifikasi PAMAS.`;
   }
   const result = store.issue(from);
   if (!result.ok) {
     if (result.reason === 'invalid_phone') {
-      return 'Nomor WhatsApp tidak dapat dikenali. Coba lagi dari nomor yang kamu daftarkan.';
+      return 'Nomor WhatsApp tidak dapat dikenali. Coba lagi dari nomor yang kamu pakai di PAMAS.';
     }
     const seconds = Math.ceil((result.retryAfterMs ?? 0) / 1000);
     return result.reason === 'cooldown'
@@ -163,8 +171,8 @@ export function botReply(store, { from, text }, { keyword, ttlMinutes }) {
       : `Terlalu banyak permintaan kode. Coba lagi dalam ${Math.ceil(seconds / 60)} menit.`;
   }
   return (
-    `Kode masuk PAMAS kamu: *${result.code}*\n` +
-    `Berlaku ${ttlMinutes} menit. Jangan berikan kode ini kepada siapa pun, ` +
-    'termasuk yang mengaku dari PAMAS.'
+    `Kode verifikasi PAMAS kamu: *${result.code}*\n` +
+    `Masukkan kode ini di aplikasi PAMAS. Berlaku ${ttlMinutes} menit.\n` +
+    'Jangan berikan kode ini kepada siapa pun, termasuk yang mengaku dari PAMAS.'
   );
 }

@@ -3,6 +3,20 @@ import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 
+/// Tautan kembali ke halaman informasi PAMAS (hanya versi web). Bila ada,
+/// [PortalTopBar] menampilkan tombol info di samping notifikasi.
+class PortalInfoLink extends InheritedWidget {
+  const PortalInfoLink({required this.onTap, required super.child, super.key});
+
+  final VoidCallback onTap;
+
+  static VoidCallback? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PortalInfoLink>()?.onTap;
+
+  @override
+  bool updateShouldNotify(PortalInfoLink oldWidget) => onTap != oldWidget.onTap;
+}
+
 /// Bar atas merah PAMAS. Portal publik menampilkan ikon notifikasi (login
 /// cukup lewat tab Profil); panel admin menampilkan avatar.
 /// [bottom] (opsional) ikut berada di dalam bar, mis. kolom pencarian.
@@ -24,6 +38,7 @@ class PortalTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final onInfo = initials == null ? PortalInfoLink.maybeOf(context) : null;
     return ColoredBox(
       color: AppColors.brand,
       child: Padding(
@@ -61,6 +76,16 @@ class PortalTopBar extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (onInfo != null)
+                  IconButton(
+                    key: const Key('top-bar-info'),
+                    tooltip: 'Tentang PAMAS',
+                    onPressed: onInfo,
+                    icon: const Icon(
+                      Icons.info_outline_rounded,
+                      color: Colors.white,
+                    ),
+                  ),
                 if (initials == null)
                   NotificationBell(onTap: onNotificationsTap ?? () {})
                 else

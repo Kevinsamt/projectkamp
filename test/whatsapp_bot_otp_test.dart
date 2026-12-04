@@ -53,6 +53,12 @@ void main() {
       expect(ticket.viaWhatsAppBot, isTrue);
       expect(ticket.botNumber, '6281200000009');
       expect(ticket.botKeyword, 'PAMAS');
+      final reg = await service.sendCode(
+        OtpChannel.whatsapp,
+        '6281234567890',
+        purpose: OtpPurpose.register,
+      );
+      expect(reg.botKeyword, 'PAMAS'); // satu kata untuk semua
       expect(ticket.debugCode, isNull); // kode tidak pernah dikirim ke aplikasi
 
       expect(
@@ -152,5 +158,40 @@ void main() {
     await tester.enterText(find.byKey(const Key('otp-input')), '123456');
     await tester.pumpAndSettle();
     expect(store.currentUser?.id, 'u-andi');
+  });
+
+  testWidgets('Unregistered number is told to send PAMAS and can resend', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 3200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final store = PortalStore(
+      otpService: WhatsAppBotOtpService(baseUrl: '/api', client: fakeServer()),
+    );
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Masuk / Daftar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextFormField), '081399990000');
+    await tester.tap(find.text('Kirim kode via WhatsApp'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buka WhatsApp & kirim PAMAS'), findsOneWidget);
+    expect(find.textContaining('DAFTAR'), findsNothing);
+
+    // Kode belum ada di server → pesan jelas + tombol kirim ulang.
+    await tester.enterText(find.byKey(const Key('otp-input')), '999999');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('otp-resend')));
+    await tester.pump();
+    expect(find.text('Kirim ulang kode dalam 30s'), findsOneWidget);
+    expect(find.text('999999'), findsNothing); // kolom kode dikosongkan
+    await tester.pump(const Duration(seconds: 31));
+    expect(find.text('Kirim ulang kode'), findsOneWidget);
   });
 }

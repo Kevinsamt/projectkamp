@@ -18,6 +18,7 @@ import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { OtpStore, botReply, maskPhone, normalizePhone, secretsMatch } from './otp_core.mjs';
+import { startTunnel } from './tunnel.mjs';
 
 const MAX_BODY_BYTES = 16 * 1024;
 
@@ -37,10 +38,21 @@ export function loadDotEnv(path, env = process.env) {
   return true;
 }
 
+/** "pamas, otp" → ["PAMAS", "OTP"]. */
+function keywordList(value, ...extra) {
+  const words = [value, ...extra]
+    .filter(Boolean)
+    .flatMap((v) => String(v).split(','))
+    .map((w) => w.trim().toUpperCase())
+    .filter(Boolean);
+  return [...new Set(words)];
+}
+
 export function loadConfig(env = process.env) {
   const config = {
-    // SERVER_PORT diberikan otomatis oleh panel Pterodactyl/Betabotz.
-    port: Number(env.PORT || env.SERVER_PORT || 8001),
+    // SERVER_PORT diberikan otomatis oleh panel Pterodactyl/Betabotz dan
+    // selalu didahulukan, jadi PORT di .env hanya berlaku di VPS biasa.
+    port: Number(env.SERVER_PORT || env.PORT || 8001),
     host: env.HOST || (env.SERVER_PORT ? '0.0.0.0' : '127.0.0.1'),
     webRoot: env.WEB_ROOT ? resolve(env.WEB_ROOT) : '',
     allowedOrigins: String(env.CORS_ALLOWED_ORIGINS || '')
@@ -49,7 +61,9 @@ export function loadConfig(env = process.env) {
       .filter(Boolean),
     botNumber: normalizePhone(env.WHATSAPP_BOT_NUMBER) ?? '',
     webhookSecret: env.WHATSAPP_BOT_WEBHOOK_SECRET || '',
-    keyword: String(env.OTP_KEYWORD || 'PAMAS').trim().toUpperCase(),
+    // Kata yang dikirim pengguna ke bot, sama untuk daftar, masuk, dan
+    // ganti nomor. Kata pertama dipakai aplikasi untuk instruksi; sisanya alias.
+    keywords: keywordList(env.OTP_KEYWORDS || env.OTP_KEYWORD || 'PAMAS'),
     ttlMinutes: Number(env.OTP_TTL_MINUTES || 5),
     trustProxy: env.TRUST_PROXY === '1',
   };
@@ -57,11 +71,15 @@ export function loadConfig(env = process.env) {
   if (!config.botNumber) problems.push('WHATSAPP_BOT_NUMBER belum diisi / tidak valid');
   if (config.webhookSecret.length < 32) {
     problems.push('WHATSAPP_BOT_WEBHOOK_SECRET minimal 32 karakter');
+  } else if (/replace-with|ISI_|GANTI/i.test(config.webhookSecret)) {
+    problems.push('WHATSAPP_BOT_WEBHOOK_SECRET masih contoh; ganti dengan secret acak');
   }
-  if (!/^[A-Z0-9]{3,20}$/.test(config.keyword)) {
-    problems.push('OTP_KEYWORD harus 3–20 huruf/angka tanpa spasi');
+  if (config.keywords.some((k) => !/^[A-Z0-9]{3,20}$/.test(k))) {
+    problems.push('OTP_KEYWORDS harus 3–20 huruf/angka tanpa spasi');
   }
-  return { config, problems };
+  // Pengaturan versi lama (LOGIN/DAFTAR) sudah tidak dipakai.
+  const legacy = ['OTP_LOGIN_KEYWORDS', 'OTP_REGISTER_KEYWORDS'].filter((k) => env[k]);
+  return { config, problems, legacy };
 }
 
 /** Batas sederhana per IP (jendela geser). */
@@ -160,13 +178,20 @@ export function createApp(config, { store, now } = {}) {
     if (req.method === 'GET' && path === '/api/otp/config') {
       return send(res, 200, {
         whatsappBotNumber: config.botNumber,
-        keyword: config.keyword,
+        keyword: config.keywords[0],
+        // Untuk aplikasi versi lama yang membaca kata kunci terpisah.
+        loginKeyword: config.keywords[0],
+        registerKeyword: config.keywords[0],
         ttlMinutes: config.ttlMinutes,
       });
     }
 
     if (req.method === 'POST' && path === '/api/whatsapp/incoming') {
       if (!secretsMatch(req.headers['x-bot-webhook-secret'], config.webhookSecret)) {
+        console.warn(
+          '[otp] Pesan bot DITOLAK: secret tidak cocok. Samakan SECRET_WEBHOOK di ' +
+            'pamas-otp.js dengan WHATSAPP_BOT_WEBHOOK_SECRET di .env, lalu restart.',
+        );
         return send(res, 401, { error: 'unauthorized' });
       }
       const body = await readJson(req);
@@ -268,24 +293,50 @@ class HttpError extends Error {
   }
 }
 
-// Dijalankan langsung (bukan diimpor oleh test).
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+/**
+ * Jalankan server: muat .env di folder ini, sajikan web/ bila ada, lalu
+ * dengarkan di port panel/konfigurasi. Dipanggil oleh run.js (panel
+ * Betabotz) atau saat file ini dijalankan langsung.
+ */
+export function start() {
   const here = dirname(fileURLToPath(import.meta.url));
   loadDotEnv(join(here, '.env'));
   // Paket hosting: web/ berada di sebelah index.mjs.
   if (!process.env.WEB_ROOT && existsSync(join(here, 'web', 'index.html'))) {
     process.env.WEB_ROOT = join(here, 'web');
   }
-  const { config, problems } = loadConfig();
+  const { config, problems, legacy } = loadConfig();
+  if (legacy.length > 0) {
+    console.warn(
+      `[otp] ${legacy.join(' & ')} di .env sudah tidak dipakai. Kata kunci bot ` +
+        `sekarang satu untuk semua: OTP_KEYWORDS (bawaan PAMAS).`,
+    );
+  }
   if (problems.length > 0) {
-    console.error('[otp] Konfigurasi belum lengkap:\n - ' + problems.join('\n - '));
+    console.error('[otp] Konfigurasi belum lengkap (cek file .env):\n - ' + problems.join('\n - '));
     process.exit(1);
   }
-  createApp(config).listen(config.port, config.host, () => {
+  const env = process.env;
+  if (env.SERVER_PORT) {
+    console.log(`[otp] Port ${config.port} dari panel (SERVER_PORT).`);
+    if (env.PORT && env.PORT !== env.SERVER_PORT) {
+      console.log(`[otp] PORT=${env.PORT} di .env diabaikan karena berjalan di panel.`);
+    }
+  }
+  return createApp(config).listen(config.port, config.host, () => {
     console.log(
       `[otp] PAMAS OTP server di http://${config.host}:${config.port} ` +
-        `(kata kunci "${config.keyword}", bot ${maskPhone(config.botNumber)})` +
+        `(kata kunci: ${config.keywords.join('/')}, bot ${maskPhone(config.botNumber)})` +
         (config.webRoot ? ` + aplikasi web dari ${config.webRoot}` : ''),
     );
+    if (env.CLOUDFLARE_TUNNEL_TOKEN) {
+      console.log(
+        `[tunnel] Di Cloudflare, arahkan public hostname ke http://localhost:${config.port}`,
+      );
+      startTunnel(here).catch((error) => console.error('[tunnel]', error.message));
+    }
   });
 }
+
+// Dijalankan langsung: node index.mjs (bukan diimpor oleh run.js / test).
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) start();

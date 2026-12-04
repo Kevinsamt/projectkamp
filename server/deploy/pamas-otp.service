@@ -9,8 +9,8 @@ After=network.target
 Type=simple
 User=pamas
 WorkingDirectory=/var/www/pamas
-# index.mjs membaca /var/www/pamas/.env sendiri.
-ExecStart=/usr/bin/node /var/www/pamas/index.mjs
+# run.js → index.mjs, membaca /var/www/pamas/.env sendiri.
+ExecStart=/usr/bin/node /var/www/pamas/run.js
 Restart=on-failure
 RestartSec=3
 # Pengamanan dasar

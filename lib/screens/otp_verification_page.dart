@@ -13,10 +13,11 @@ Future<OtpTicket?> requestOtpTicket(
   BuildContext context,
   OtpService service,
   OtpChannel channel,
-  String destination,
-) async {
+  String destination, {
+  OtpPurpose purpose = OtpPurpose.login,
+}) async {
   try {
-    return await service.sendCode(channel, destination);
+    return await service.sendCode(channel, destination, purpose: purpose);
   } on Object {
     if (context.mounted) {
       showPortalSnackBar(
@@ -51,6 +52,11 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
   String? _error;
   bool _verifying = false;
 
+  /// Lewat bot, kode baru diminta dengan mengirim ulang kata kunci. Server
+  /// hanya memberi 1 kode / 30 detik, jadi tombolnya ikut dijeda.
+  int _botResendLeft = 0;
+  static const _botResendCooldownSeconds = 30;
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +68,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
   void _startCountdown() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_botResendLeft > 0) _botResendLeft--;
       if (_resendSeconds == 0) timer.cancel();
       setState(() {});
     });
@@ -75,9 +82,15 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
   }
 
   int get _resendSeconds {
+    if (_ticket.viaWhatsAppBot) return _botResendLeft;
     final left = _ticket.resendAvailableAt.difference(DateTime.now());
     return left.isNegative ? 0 : left.inSeconds + 1;
   }
+
+  /// Masa berlaku kode dalam menit (dari tiket awal).
+  late final int _validMinutes = widget.initialTicket.expiresAt
+      .difference(widget.initialTicket.resendAvailableAt)
+      .inMinutes;
 
   String get _maskedDestination {
     final d = _ticket.destination;
@@ -109,7 +122,12 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
       case OtpVerifyResult.invalid:
         setState(() => _error = 'Kode salah. Periksa kembali pesan Anda.');
       case OtpVerifyResult.expired:
-        setState(() => _error = 'Kode kedaluwarsa. Silakan kirim ulang kode.');
+        setState(
+          () => _error = _ticket.viaWhatsAppBot
+              ? 'Kode tidak berlaku atau kedaluwarsa. Tekan "Kirim ulang '
+                    'kode" lalu masukkan kode terbaru dari bot.'
+              : 'Kode kedaluwarsa. Silakan kirim ulang kode.',
+        );
       case OtpVerifyResult.tooManyAttempts:
         setState(
           () => _error = 'Terlalu banyak percobaan. Silakan kirim ulang kode.',
@@ -123,10 +141,17 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
 
   /// Buka WhatsApp dengan pesan kata kunci sudah terisi untuk nomor bot.
   Future<void> _openWhatsApp() async {
+    setState(() => _botResendLeft = _botResendCooldownSeconds);
+    _startCountdown();
     final uri = Uri.https('wa.me', '/${_ticket.botNumber}', {
       'text': _ticket.botKeyword ?? 'PAMAS',
     });
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    bool ok;
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on Object {
+      ok = false;
+    }
     if (!ok && mounted) {
       showPortalSnackBar(
         context,
@@ -137,6 +162,13 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
   }
 
   Future<void> _resend() async {
+    if (_ticket.viaWhatsAppBot) {
+      setState(() {
+        _error = null;
+        _codeController.clear();
+      });
+      return _openWhatsApp();
+    }
     final ticket = await widget.otpService.sendCode(
       _ticket.channel,
       _ticket.destination,
@@ -193,7 +225,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
               'Kirim pesan "${_ticket.botKeyword}" ke WhatsApp PAMAS '
               '(+${_ticket.botNumber}) dari nomor $_maskedDestination. '
               'Bot akan membalas kode ${OtpService.codeLength} digit yang '
-              'berlaku ${_ticket.expiresAt.difference(_ticket.resendAvailableAt).inMinutes} menit.',
+              'berlaku $_validMinutes menit.',
               style: bodyMutedStyle(size: 14),
             ),
             const SizedBox(height: 14),
@@ -307,18 +339,27 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
             ),
           ),
           const SizedBox(height: 12),
-          // Lewat bot, kode baru diminta dengan mengirim ulang kata kunci.
-          if (!_ticket.viaWhatsAppBot)
-            Center(
-              child: TextButton(
-                onPressed: resendSeconds > 0 ? null : _resend,
-                child: Text(
-                  resendSeconds > 0
-                      ? 'Kirim ulang kode dalam ${resendSeconds}s'
-                      : 'Kirim ulang kode',
+          Center(
+            child: Column(
+              children: [
+                if (_ticket.viaWhatsAppBot)
+                  Text(
+                    'Belum dapat kode atau sudah kedaluwarsa?',
+                    style: bodyMutedStyle(size: 13),
+                  ),
+                TextButton.icon(
+                  key: const Key('otp-resend'),
+                  onPressed: resendSeconds > 0 ? null : _resend,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(
+                    resendSeconds > 0
+                        ? 'Kirim ulang kode dalam ${resendSeconds}s'
+                        : 'Kirim ulang kode',
+                  ),
                 ),
-              ),
+              ],
             ),
+          ),
         ],
       ),
     );

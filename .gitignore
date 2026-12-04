@@ -53,3 +53,5 @@ php/
 admin-staff-panel-web/
 server/.env
 release/
+server/deploy/.release-secret
+server/bin/
