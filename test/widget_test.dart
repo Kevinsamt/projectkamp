@@ -1350,4 +1350,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Email sudah terdaftar. Silakan masuk.'), findsOneWidget);
   });
+
+  testWidgets('Forgot password resets password via PAMAS OTP and logs in', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    await tester.pumpWidget(const SambungApp());
+    await _openLogin(tester);
+
+    await tester.tap(find.byKey(const Key('login-forgot-password')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('reset-phone')), '081234567890');
+    await tester.enterText(
+      find.byKey(const Key('reset-password')),
+      'SandiBaru99',
+    );
+    await tester.enterText(
+      find.byKey(const Key('reset-confirm-password')),
+      'SandiBaru99',
+    );
+    await tester.tap(find.byKey(const Key('reset-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masukkan kode verifikasi'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('otp-input')),
+      _demoCode(tester),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Kata sandi berhasil diperbarui. Silakan masuk.'),
+      findsOneWidget,
+    );
+  });
 }

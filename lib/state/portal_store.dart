@@ -209,6 +209,57 @@ class PortalStore extends ChangeNotifier {
     return (user: user, error: null, otpPhone: null);
   }
 
+  /// Setel ulang kata sandi akun memakai verifikasi OTP WhatsApp ("PAMAS").
+  Future<({bool ok, String? error})> resetPasswordWithOtp({
+    required String phone,
+    required String newPassword,
+  }) async {
+    if (newPassword.length < 6) {
+      return (ok: false, error: 'Kata sandi minimal 6 karakter.');
+    }
+    final normalized = normalizePhone(phone);
+    final api = userApi;
+    if (api != null) {
+      try {
+        final res = await api.resetPassword(
+          phone: normalized,
+          newPassword: newPassword,
+          otpProof: _takeOtpProof(),
+        );
+        if (res.ok) {
+          final existing = findUserByContact(OtpChannel.whatsapp, normalized);
+          if (existing != null) _passwords[existing.id] = newPassword;
+          return (ok: true, error: null);
+        }
+        return (
+          ok: false,
+          error: switch (res.error) {
+            'user_not_found' => 'Nomor WhatsApp belum terdaftar.',
+            'banned' => 'Akun diblokir. Hubungi admin PAMAS.',
+            'otp_required' => 'Verifikasi OTP WhatsApp diperlukan.',
+            'rate_limited' => 'Terlalu banyak percobaan. Coba lagi nanti.',
+            _ => 'Gagal menyetel ulang kata sandi.',
+          },
+        );
+      } on Object {
+        return (
+          ok: false,
+          error: 'Server tidak dapat dihubungi. Coba beberapa saat lagi.',
+        );
+      }
+    }
+
+    final existing = findUserByContact(OtpChannel.whatsapp, normalized);
+    if (existing == null) {
+      return (ok: false, error: 'Nomor WhatsApp belum terdaftar.');
+    }
+    if (!existing.isActive) {
+      return (ok: false, error: 'Akun diblokir. Hubungi admin PAMAS.');
+    }
+    _passwords[existing.id] = newPassword;
+    return (ok: true, error: null);
+  }
+
   /// Muat ulang lowongan, postingan, laporan, lamaran, & notifikasi dari server.
   Future<void> refreshPortalFromServer() async {
     final api = userApi;

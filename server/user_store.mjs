@@ -368,6 +368,20 @@ export class UserStore {
     return { user: safeUserView(user) };
   }
 
+  resetPasswordWithOtp(rawPhone, newPassword) {
+    const phone = normalizePhone(rawPhone);
+    if (!phone || typeof newPassword !== 'string' || newPassword.length < 6) {
+      return { error: 'invalid_fields' };
+    }
+    const idx = this.users.findIndex((u) => normalizePhone(u.whatsapp) === phone);
+    if (idx < 0) return { error: 'user_not_found' };
+    const cur = this.users[idx];
+    if (cur.status === 'banned') return { error: 'banned' };
+    this.users[idx] = { ...cur, passwordHash: hashPassword(newPassword) };
+    this._save();
+    return { user: safeUserView(this.users[idx]) };
+  }
+
   visibleUsersFor(actor) {
     if (actor && (actor.role === 'admin' || actor.role === 'staff')) {
       return this.users.map(safeUserView);

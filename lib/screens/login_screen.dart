@@ -103,6 +103,22 @@ class _LoginScreenState extends State<LoginScreen> {
     if (registered != null && mounted) _completeLogin(store, registered);
   }
 
+  Future<void> _openResetPassword() async {
+    final raw = _identifierController.text.trim();
+    final updatedPhone = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => ResetPasswordPage(
+          initialPhone: raw.contains('@') ? '' : raw,
+        ),
+      ),
+    );
+    if (updatedPhone != null && updatedPhone.isNotEmpty && mounted) {
+      _identifierController.text = updatedPhone;
+      _passwordController.clear();
+      setState(() => _passwordError = null);
+    }
+  }
+
   /// Langkah 1: periksa kata sandi. Langkah 2: verifikasi OTP ke nomor
   /// WhatsApp akun, lalu masuk.
   Future<void> _submitPasswordLogin() async {
@@ -466,6 +482,22 @@ class _LoginScreenState extends State<LoginScreen> {
               if (!_submittingPassword) _submitPasswordLogin();
             },
           ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              key: const Key('login-forgot-password'),
+              onPressed: _openResetPassword,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text(
+                'Lupa password?',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
           if (_passwordError != null) ...[
             const SizedBox(height: 10),
             Text(
@@ -499,6 +531,212 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Atur ulang kata sandi memakai verifikasi OTP WhatsApp ("PAMAS").
+class ResetPasswordPage extends StatefulWidget {
+  const ResetPasswordPage({this.initialPhone = '', super.key});
+
+  final String initialPhone;
+
+  @override
+  State<ResetPasswordPage> createState() => _ResetPasswordPageState();
+}
+
+class _ResetPasswordPageState extends State<ResetPasswordPage> {
+  final _formKey = GlobalKey<FormState>();
+  late final _phoneController = TextEditingController(text: widget.initialPhone);
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+
+  bool _obscurePassword = true;
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    _passwordController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() => _error = null);
+    if (!_formKey.currentState!.validate()) return;
+
+    final store = PortalScope.read(context);
+    final phone = normalizePhone(_phoneController.text.trim());
+    setState(() => _submitting = true);
+
+    final ticket = await requestOtpTicket(
+      context,
+      store.otpService,
+      OtpChannel.whatsapp,
+      phone,
+    );
+    if (!mounted) return;
+    if (ticket == null) {
+      setState(() => _submitting = false);
+      return;
+    }
+
+    final verified = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => OtpVerificationPage(
+          otpService: store.otpService,
+          initialTicket: ticket,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (verified != true) {
+      setState(() => _submitting = false);
+      return;
+    }
+
+    final result = await store.resetPasswordWithOtp(
+      phone: phone,
+      newPassword: _passwordController.text,
+    );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (!result.ok) {
+      setState(() => _error = result.error ?? 'Gagal menyetel ulang sandi.');
+      return;
+    }
+    showPortalSnackBar(context, 'Kata sandi berhasil diperbarui. Silakan masuk.');
+    Navigator.of(context).pop(phone);
+  }
+
+  InputDecoration _decoration(String label, {String? hint, Widget? suffixIcon}) =>
+      InputDecoration(
+        labelText: label,
+        hintText: hint,
+        suffixIcon: suffixIcon,
+        filled: true,
+        fillColor: AppColors.surface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        title: Text('Reset Kata Sandi', style: headingStyle(18)),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+              children: [
+                Text(
+                  'Masukkan nomor WhatsApp yang terdaftar di akunmu dan kata '
+                  'sandi baru, lalu verifikasi dengan mengirim "PAMAS" ke bot.',
+                  style: bodyMutedStyle(size: 13.5),
+                ),
+                const SizedBox(height: 18),
+                TextFormField(
+                  key: const Key('reset-phone'),
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  decoration: _decoration(
+                    'Nomor WhatsApp terdaftar *',
+                    hint: '08xxxxxxxxxx',
+                  ),
+                  validator: (v) {
+                    final digits = normalizePhone((v ?? '').trim());
+                    return digits.length < 10 || digits.length > 15
+                        ? 'Masukkan nomor WhatsApp yang valid'
+                        : null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const Key('reset-password'),
+                  controller: _passwordController,
+                  obscureText: _obscurePassword,
+                  decoration: _decoration(
+                    'Kata sandi baru *',
+                    hint: 'Minimal 6 karakter',
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                  ),
+                  validator: (v) => (v ?? '').length < 6
+                      ? 'Kata sandi minimal 6 karakter'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const Key('reset-confirm-password'),
+                  controller: _confirmController,
+                  obscureText: _obscurePassword,
+                  decoration: _decoration('Ulangi kata sandi baru *'),
+                  validator: (v) => v != _passwordController.text
+                      ? 'Konfirmasi kata sandi tidak sama'
+                      : null,
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _error!,
+                    style: const TextStyle(
+                      color: AppColors.danger,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                SizedBox(
+                  height: 50,
+                  child: FilledButton(
+                    key: const Key('reset-submit'),
+                    onPressed: _submitting ? null : _submit,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.brand,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.control),
+                      ),
+                    ),
+                    child: Text(
+                      _submitting
+                          ? 'Memproses...'
+                          : 'Verifikasi OTP & Simpan Sandi',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

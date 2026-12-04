@@ -289,6 +289,23 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       return send(res, 201, { token, user: safeUserView(result.user) });
     }
 
+    if (req.method === 'POST' && path === '/api/auth/reset-password') {
+      if (!loginLimiter.allow(clientIp(req))) {
+        return send(res, 429, { error: 'rate_limited' });
+      }
+      const body = await readJson(req);
+      const phone = String(body.phone || body.contact || '').trim();
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (!users.consumeOtpProof(body.otpProof, phone)) {
+        return send(res, 401, { error: 'otp_required' });
+      }
+      const result = users.resetPasswordWithOtp(phone, password);
+      if (result.error === 'user_not_found') return send(res, 404, { error: 'user_not_found' });
+      if (result.error === 'banned') return send(res, 403, { error: 'banned' });
+      if (result.error) return send(res, 400, { error: result.error });
+      return send(res, 200, { ok: true });
+    }
+
     if (req.method === 'GET' && path === '/api/auth/me') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
       return send(res, 200, { user: safeUserView(actor) });

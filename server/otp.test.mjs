@@ -498,3 +498,52 @@ test('env admin: ADMIN_1..ADMIN_6 dari .env tersinkron dan login lewat /api/auth
     s.close();
   }
 });
+
+test('reset password: pakai OTP WhatsApp kata kunci PAMAS lalu login dengan sandi baru', async () => {
+  await withServer(async () => {
+    const store = new OtpStore({ secret: SECRET, random: () => 556677 });
+    const s = createApp(CONFIG, { store });
+    s.listen(0, '127.0.0.1');
+    await once(s, 'listening');
+    const url = `http://127.0.0.1:${s.address().port}`;
+    try {
+      // Minta OTP lewat bot memakai kata kunci PAMAS saja.
+      await fetch(`${url}/api/whatsapp/incoming`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
+        body: JSON.stringify({ from: '081234567890', text: 'PAMAS' }),
+      });
+      let res = await fetch(`${url}/api/otp/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: '081234567890', code: '556677' }),
+      });
+      assert.equal(res.status, 200);
+      const resetProof = res.headers.get('x-otp-proof');
+      assert.ok(resetProof);
+
+      // Reset password via /api/auth/reset-password.
+      res = await fetch(`${url}/api/auth/reset-password`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          phone: '081234567890',
+          password: 'SandiBaruAndi99',
+          otpProof: resetProof,
+        }),
+      });
+      assert.equal(res.status, 200);
+
+      // Login ulang dengan sandi baru berhasil sampai otp_required.
+      res = await fetch(`${url}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ contact: 'andi@example.com', password: 'SandiBaruAndi99' }),
+      });
+      assert.equal(res.status, 401);
+      assert.equal((await res.json()).error, 'otp_required');
+    } finally {
+      s.close();
+    }
+  });
+});

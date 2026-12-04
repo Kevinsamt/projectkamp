@@ -165,6 +165,27 @@ class UserApiService {
     return (token: token, user: PortalUser.fromJson(rawUser));
   }
 
+  Future<({bool ok, String? error})> resetPassword({
+    required String phone,
+    required String newPassword,
+    String? otpProof,
+  }) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/auth/reset-password'),
+          headers: _headers(),
+          body: jsonEncode({
+            'phone': phone,
+            'password': newPassword,
+            'otpProof': ?otpProof,
+          }),
+        )
+        .timeout(_timeout);
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode == 200) return (ok: true, error: null);
+    return (ok: false, error: '${data['error'] ?? 'failed'}');
+  }
+
   Future<PortalUser?> updateSelf(String token, PortalUser user) async {
     final res = await _client
         .patch(
