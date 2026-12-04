@@ -1,17 +1,24 @@
 // Cloudflare Tunnel opsional: membuat server PAMAS bisa dibuka dari internet
-// (mis. https://pamas.stbhinneka.my.id) tanpa membuka port di panel. Tunnel
+// (mis. https://pamas.stbhinneka.my.id atau Quick Tunnel gratis
+// https://xxxx.trycloudflare.com) tanpa membuka port di panel. Tunnel
 // menyambung KELUAR ke Cloudflare, jadi cocok untuk panel Betabotz/Pterodactyl
 // yang port-nya tidak bisa diakses publik.
 //
-// Aktif bila CLOUDFLARE_TUNNEL_TOKEN diisi di .env. Program `cloudflared`
-// (resmi dari Cloudflare) diunduh sekali ke folder bin/ lalu dijalankan
-// berdampingan dengan server; bila berhenti, dijalankan ulang otomatis.
+// - Jika CLOUDFLARE_TUNNEL_TOKEN diisi: memakai tunnel permanen berdomain.
+// - Jika kosong di server hosting (atau CLOUDFLARE_QUICK_TUNNEL=1): memakai
+//   Cloudflare Quick Tunnel gratis dan mencetak link HTTPS ke Console.
 
 import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const RELEASE_BASE = 'https://github.com/cloudflare/cloudflared/releases/latest/download';
+const QUICK_URL_RE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i;
+
+export function extractQuickTunnelUrl(line) {
+  const match = String(line || '').match(QUICK_URL_RE);
+  return match ? match[0] : null;
+}
 
 export function cloudflaredDownloadUrl(arch = process.arch, env = process.env) {
   if (env.CLOUDFLARED_DOWNLOAD_URL) return env.CLOUDFLARED_DOWNLOAD_URL;
@@ -40,18 +47,10 @@ export async function ensureCloudflared(dir, { env = process.env, log = console.
   return bin;
 }
 
-/**
- * Jalankan tunnel bila token ada. Token dikirim lewat environment (bukan
- * argumen) agar tidak terlihat di daftar proses.
- */
-export async function startTunnel(dir, { env = process.env, log = console.log, maxRestarts = Infinity } = {}) {
-  const token = String(env.CLOUDFLARE_TUNNEL_TOKEN || '').trim();
-  if (!token) return null;
-  if (token.includes('ISI_') || token.length < 50) {
-    log('[tunnel] CLOUDFLARE_TUNNEL_TOKEN belum diisi dengan benar — tunnel tidak dijalankan.');
-    return null;
-  }
-
+async function spawnCloudflaredLoop(
+  dir,
+  { args, spawnEnv, env = process.env, log = console.log, maxRestarts = Infinity, startLabel, onLine },
+) {
   let bin;
   try {
     bin = await ensureCloudflared(dir, { env, log });
@@ -64,16 +63,18 @@ export async function startTunnel(dir, { env = process.env, log = console.log, m
   let stopped = false;
   let child;
   const run = () => {
-    child = spawn(bin, ['tunnel', '--no-autoupdate', 'run'], {
-      env: { ...env, TUNNEL_TOKEN: token },
+    child = spawn(bin, args, {
+      env: spawnEnv,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const relay = (chunk) => {
       for (const line of String(chunk).split(/\r?\n/)) {
-        if (!line.trim()) continue;
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        onLine?.(trimmed);
         // Tampilkan hanya baris penting agar Console panel tetap rapi.
-        if (/ERR|WRN|Registered tunnel connection|error|failed/i.test(line)) {
-          log(`[tunnel] ${line.replace(/^\S+\s+/, '')}`);
+        if (/ERR|WRN|Registered tunnel connection|error|failed/i.test(trimmed)) {
+          log(`[tunnel] ${trimmed.replace(/^\S+\s+/, '')}`);
         }
       }
     };
@@ -83,7 +84,7 @@ export async function startTunnel(dir, { env = process.env, log = console.log, m
       if (stopped) return;
       restarts += 1;
       if (restarts > maxRestarts) {
-        log('[tunnel] cloudflared berhenti terus; tunnel dimatikan. Cek token.');
+        log('[tunnel] cloudflared berhenti terus; tunnel dimatikan.');
         return;
       }
       const delay = Math.min(30_000, 2_000 * restarts);
@@ -92,7 +93,7 @@ export async function startTunnel(dir, { env = process.env, log = console.log, m
     });
   };
   run();
-  log('[tunnel] Cloudflare Tunnel dijalankan.');
+  log(startLabel);
   return {
     stop() {
       stopped = true;
@@ -102,4 +103,52 @@ export async function startTunnel(dir, { env = process.env, log = console.log, m
       return restarts;
     },
   };
+}
+
+/**
+ * Jalankan tunnel berdomain bila CLOUDFLARE_TUNNEL_TOKEN ada. Token dikirim
+ * lewat environment (bukan argumen) agar tidak terlihat di daftar proses.
+ */
+export async function startTunnel(dir, { env = process.env, log = console.log, maxRestarts = Infinity } = {}) {
+  const token = String(env.CLOUDFLARE_TUNNEL_TOKEN || '').trim();
+  if (!token) return null;
+  if (token.includes('ISI_') || token.length < 50) {
+    log('[tunnel] CLOUDFLARE_TUNNEL_TOKEN belum diisi dengan benar — tunnel tidak dijalankan.');
+    return null;
+  }
+  return spawnCloudflaredLoop(dir, {
+    args: ['tunnel', '--no-autoupdate', 'run'],
+    spawnEnv: { ...env, TUNNEL_TOKEN: token },
+    env,
+    log,
+    maxRestarts,
+    startLabel: '[tunnel] Cloudflare Tunnel dijalankan.',
+  });
+}
+
+/**
+ * Jalankan Cloudflare Quick Tunnel gratis (tanpa token/domain) yang memberi
+ * alamat publik HTTPS sementara https://xxxx.trycloudflare.com di Console.
+ */
+export async function startQuickTunnel(
+  dir,
+  { port = 8001, env = process.env, log = console.log, maxRestarts = Infinity, onUrl } = {},
+) {
+  let announcedUrl = '';
+  return spawnCloudflaredLoop(dir, {
+    args: ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`],
+    spawnEnv: { ...env },
+    env,
+    log,
+    maxRestarts,
+    startLabel: `[tunnel] Menyiapkan link publik otomatis (Quick Tunnel -> 127.0.0.1:${port})...`,
+    onLine: (line) => {
+      const url = extractQuickTunnelUrl(line);
+      if (url && url !== announcedUrl) {
+        announcedUrl = url;
+        log(`[tunnel] Link publik siap dibuka di browser: ${announcedUrl}`);
+        onUrl?.(announcedUrl);
+      }
+    },
+  });
 }

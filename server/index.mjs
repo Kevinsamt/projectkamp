@@ -18,7 +18,7 @@ import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { OtpStore, botReply, maskPhone, normalizePhone, secretsMatch } from './otp_core.mjs';
-import { startTunnel } from './tunnel.mjs';
+import { startQuickTunnel, startTunnel } from './tunnel.mjs';
 import { PortalDataStore } from './portal_data_store.mjs';
 import { UserStore, safeUserView } from './user_store.mjs';
 
@@ -559,11 +559,21 @@ export function start() {
         `(kata kunci: ${config.keywords.join('/')}, bot ${maskPhone(config.botNumber)})` +
         (config.webRoot ? ` + aplikasi web dari ${config.webRoot}` : ''),
     );
-    if (env.CLOUDFLARE_TUNNEL_TOKEN) {
+    const tunnelToken = String(env.CLOUDFLARE_TUNNEL_TOKEN || '').trim();
+    const inHosting = !existsSync(join(here, '..', '.git'));
+    const quickFlag = String(env.CLOUDFLARE_QUICK_TUNNEL ?? '').trim().toLowerCase();
+    const enableQuick =
+      !tunnelToken &&
+      (quickFlag === '1' || quickFlag === 'true' || (quickFlag === '' && inHosting));
+    if (tunnelToken) {
       console.log(
         `[tunnel] Di Cloudflare, arahkan public hostname ke http://localhost:${config.port}`,
       );
       startTunnel(here).catch((error) => console.error('[tunnel]', error.message));
+    } else if (enableQuick) {
+      startQuickTunnel(here, { port: config.port }).catch((error) =>
+        console.error('[tunnel]', error.message),
+      );
     }
   });
 }

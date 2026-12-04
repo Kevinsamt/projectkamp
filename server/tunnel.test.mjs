@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { cloudflaredDownloadUrl, startTunnel } from './tunnel.mjs';
+import { cloudflaredDownloadUrl, extractQuickTunnelUrl, startTunnel } from './tunnel.mjs';
 
 const TOKEN = 'eyJ' + 'a'.repeat(120);
 
@@ -23,6 +23,14 @@ exit 1
 test('URL unduhan sesuai arsitektur', () => {
   assert.match(cloudflaredDownloadUrl('x64', {}), /cloudflared-linux-amd64$/);
   assert.match(cloudflaredDownloadUrl('arm64', {}), /cloudflared-linux-arm64$/);
+});
+
+test('extractQuickTunnelUrl membaca link trycloudflare.com dari output log', () => {
+  assert.equal(
+    extractQuickTunnelUrl('2026-12-04T07:00:00Z INF |  https://pamas-demo-123.trycloudflare.com  |'),
+    'https://pamas-demo-123.trycloudflare.com',
+  );
+  assert.equal(extractQuickTunnelUrl('Registered tunnel connection'), null);
 });
 
 test('tanpa token / token contoh: tunnel tidak jalan', async () => {
