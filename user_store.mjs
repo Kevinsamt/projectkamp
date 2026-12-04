@@ -1,0 +1,581 @@
+// Penyimpanan persisten akun, sesi, dan role PAMAS berbasis file JSON.
+// Tanpa dependency eksternal; menulis secara atomik ke disk saat ada perubahan.
+
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { normalizePhone } from './otp_core.mjs';
+
+export const VALID_ROLES = new Set(['anggota', 'staff', 'admin']);
+export const VALID_STATUSES = new Set(['pending', 'active', 'restricted', 'banned']);
+export const DEFAULT_DEMO_PASSWORD = 'pamas123';
+
+export function hashPassword(password) {
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(String(password), salt, 64).toString('hex');
+  return `scrypt:${salt}:${hash}`;
+}
+
+export function verifyPassword(password, storedHash) {
+  if (typeof storedHash !== 'string' || !storedHash.startsWith('scrypt:')) return false;
+  const parts = storedHash.split(':');
+  if (parts.length !== 3) return false;
+  const [, salt, hexHash] = parts;
+  if (!salt || !hexHash) return false;
+  try {
+    const expected = Buffer.from(hexHash, 'hex');
+    const actual = scryptSync(String(password), salt, 64);
+    return expected.length === actual.length && timingSafeEqual(expected, actual);
+  } catch {
+    return false;
+  }
+}
+
+export function safeUserView(user) {
+  if (!user) return null;
+  const copy = { ...user };
+  delete copy.passwordHash;
+  return copy;
+}
+
+export const DEFAULT_USERS = [
+  {
+    id: 'u-admin',
+    name: 'Admin PAMAS',
+    email: 'admin.pamas@gmail.com',
+    whatsapp: '6281200000001',
+    role: 'admin',
+    status: 'active',
+    university: '',
+    city: '',
+    educationLevel: '',
+    major: '',
+    graduationYear: '',
+    experience: '',
+    skills: '',
+    workPreference: '',
+    summary: '',
+    notifyLikes: true,
+    notifyComments: true,
+    showInSearch: true,
+  },
+  {
+    id: 'u-staff',
+    name: 'Nadia Putri',
+    email: 'nadia.staff@gmail.com',
+    whatsapp: '6281200000002',
+    role: 'staff',
+    status: 'active',
+    university: '',
+    city: '',
+    educationLevel: '',
+    major: '',
+    graduationYear: '',
+    experience: '',
+    skills: '',
+    workPreference: '',
+    summary: '',
+    notifyLikes: true,
+    notifyComments: true,
+    showInSearch: true,
+  },
+  {
+    id: 'u-andi',
+    name: 'Andi Pratama',
+    email: 'andi@example.com',
+    whatsapp: '6281234567890',
+    role: 'anggota',
+    status: 'active',
+    university: 'Universitas Sumatera Utara',
+    gender: 'lakiLaki',
+    city: 'Medan',
+    educationLevel: 'S1',
+    major: 'Teknik Informatika',
+    graduationYear: '2024',
+    experience: '',
+    skills: 'Flutter, Digital marketing, Meta Ads, analisis data',
+    workPreference: 'Medan / Remote · Full-time',
+    summary: 'Developer junior yang tertarik pada produk digital.',
+    notifyLikes: true,
+    notifyComments: true,
+    showInSearch: true,
+  },
+  {
+    id: 'u-sari',
+    name: 'Sari Lubis',
+    email: 'sari.lubis@gmail.com',
+    whatsapp: '6281298765432',
+    role: 'anggota',
+    status: 'active',
+    university: 'Universitas Negeri Medan',
+    gender: 'perempuan',
+    city: 'Medan',
+    educationLevel: 'S1',
+    major: 'Manajemen',
+    graduationYear: '',
+    experience: '',
+    skills: 'Microsoft Excel, administrasi, arsip digital',
+    workPreference: 'Medan · Management Trainee',
+    summary: '',
+    notifyLikes: true,
+    notifyComments: true,
+    showInSearch: true,
+  },
+  {
+    id: 'u-rizky',
+    name: 'Rizky Ramadhan',
+    email: 'rizky.ramadhan@gmail.com',
+    whatsapp: '6281377788899',
+    role: 'anggota',
+    status: 'pending',
+    university: 'Universitas HKBP Nommensen',
+    gender: 'lakiLaki',
+    city: 'Deli Serdang',
+    educationLevel: 'D3',
+    major: 'Akuntansi',
+    graduationYear: '2025',
+    experience: '',
+    skills: 'Pembukuan, Microsoft Excel',
+    workPreference: 'Deli Serdang, Sumatera Utara',
+    summary: 'Baru lulus, mencari posisi staff keuangan.',
+    notifyLikes: true,
+    notifyComments: true,
+    showInSearch: true,
+  },
+];
+
+function sanitizeString(value, maxLen = 400) {
+  return String(value ?? '').trim().slice(0, maxLen);
+}
+
+export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus = 'pending') {
+  const role = VALID_ROLES.has(raw.role) ? raw.role : fallbackRole;
+  const status = VALID_STATUSES.has(raw.status) ? raw.status : fallbackStatus;
+  const phone = normalizePhone(raw.whatsapp) ?? sanitizeString(raw.whatsapp, 30);
+  const record = {
+    id: sanitizeString(raw.id, 80) || `u-${Date.now()}-${randomBytes(3).toString('hex')}`,
+    name: sanitizeString(raw.name, 120),
+    email: sanitizeString(raw.email, 160).toLowerCase(),
+    whatsapp: phone,
+    role,
+    status,
+    university: sanitizeString(raw.university, 140),
+    city: sanitizeString(raw.city, 100),
+    educationLevel: sanitizeString(raw.educationLevel, 30),
+    major: sanitizeString(raw.major, 120),
+    graduationYear: sanitizeString(raw.graduationYear, 10),
+    experience: sanitizeString(raw.experience, 300),
+    skills: sanitizeString(raw.skills, 250),
+    workPreference: sanitizeString(raw.workPreference, 120),
+    summary: sanitizeString(raw.summary, 400),
+    notifyLikes: raw.notifyLikes !== false,
+    notifyComments: raw.notifyComments !== false,
+    showInSearch: raw.showInSearch !== false,
+  };
+  if (raw.gender === 'lakiLaki' || raw.gender === 'perempuan') {
+    record.gender = raw.gender;
+  }
+  if (raw.birthPlace) record.birthPlace = sanitizeString(raw.birthPlace, 100);
+  if (raw.birthDate) record.birthDate = sanitizeString(raw.birthDate, 40);
+  if (typeof raw.passwordHash === 'string' && raw.passwordHash.startsWith('scrypt:')) {
+    record.passwordHash = raw.passwordHash;
+  }
+  return record;
+}
+
+export function publicUserView(user) {
+  const view = {
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    status: user.status,
+    university: user.university || '',
+    city: user.city || '',
+    educationLevel: user.educationLevel || '',
+    major: user.major || '',
+    graduationYear: user.graduationYear || '',
+    experience: user.experience || '',
+    skills: user.skills || '',
+    workPreference: user.workPreference || '',
+    summary: user.summary || '',
+    showInSearch: user.showInSearch !== false,
+  };
+  return view;
+}
+
+export class UserStore {
+  constructor({ dataFile = '', initialUsers = DEFAULT_USERS, env = null } = {}) {
+    this.dataFile = dataFile;
+    this.users = [];
+    this.sessions = new Map(); // token -> userId
+    this.otpProofs = new Map(); // proof -> { phone, expiresAt }
+    this._load(initialUsers);
+    if (env) this.syncEnvAccounts(env);
+  }
+
+  /** Sinkronkan akun ADMIN_1..ADMIN_6 dari .env ke portal satu pintu (role admin). */
+  syncEnvAccounts(env = process.env) {
+    let changed = false;
+    for (let i = 1; i <= 6; i += 1) {
+      const email = sanitizeString(env[`ADMIN_${i}_EMAIL`], 160).toLowerCase();
+      const password = typeof env[`ADMIN_${i}_PASSWORD`] === 'string' ? env[`ADMIN_${i}_PASSWORD`] : '';
+      if (!email || !password) continue;
+      const phone = normalizePhone(env[`ADMIN_${i}_WHATSAPP`]) ?? '';
+      const rawName = sanitizeString(env[`ADMIN_${i}_NAME`], 120);
+      const displayName = rawName || email.split('@')[0] || `Admin ${i}`;
+
+      const idx = this.users.findIndex((u) => u.email.toLowerCase() === email);
+      if (idx >= 0) {
+        const cur = this.users[idx];
+        const needsHash = !cur.passwordHash || !verifyPassword(password, cur.passwordHash);
+        const nextWa = phone || cur.whatsapp;
+        if (cur.role !== 'admin' || cur.status !== 'active' || needsHash || nextWa !== cur.whatsapp) {
+          this.users[idx] = {
+            ...cur,
+            role: 'admin',
+            status: 'active',
+            whatsapp: nextWa,
+            passwordHash: needsHash ? hashPassword(password) : cur.passwordHash,
+          };
+          changed = true;
+        }
+      } else {
+        this.users.push(
+          sanitizeUserRecord(
+            {
+              id: `u-env-admin-${i}`,
+              name: displayName,
+              email,
+              whatsapp: phone,
+              role: 'admin',
+              status: 'active',
+              passwordHash: hashPassword(password),
+            },
+            'admin',
+            'active',
+          ),
+        );
+        changed = true;
+      }
+    }
+    if (changed) this._save();
+  }
+
+  _load(initialUsers) {
+    const defaultIds = new Set(DEFAULT_USERS.map((u) => u.id));
+    if (this.dataFile && existsSync(this.dataFile)) {
+      try {
+        const parsed = JSON.parse(readFileSync(this.dataFile, 'utf8'));
+        if (Array.isArray(parsed.users) && parsed.users.length > 0) {
+          let changed = false;
+          this.users = parsed.users.map((u) => {
+            const record = sanitizeUserRecord(u, 'anggota', 'active');
+            if (!record.passwordHash && defaultIds.has(record.id)) {
+              record.passwordHash = hashPassword(DEFAULT_DEMO_PASSWORD);
+              changed = true;
+            }
+            return record;
+          });
+          if (changed) this._save();
+          return;
+        }
+      } catch {
+        // Jika file rusak, fallback ke seed default.
+      }
+    }
+    this.users = initialUsers.map((u) => {
+      const record = sanitizeUserRecord(u, u.role, u.status);
+      if (!record.passwordHash && defaultIds.has(record.id)) {
+        record.passwordHash = hashPassword(DEFAULT_DEMO_PASSWORD);
+      }
+      return record;
+    });
+    this._save();
+  }
+
+  _save() {
+    if (!this.dataFile) return;
+    const dir = dirname(this.dataFile);
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+    const tmp = `${this.dataFile}.tmp`;
+    writeFileSync(tmp, JSON.stringify({ users: this.users }, null, 2), 'utf8');
+    renameSync(tmp, this.dataFile);
+  }
+
+  issueOtpProof(phone, ttlMs = 10 * 60 * 1000) {
+    const normalized = normalizePhone(phone);
+    if (!normalized) return null;
+    const proof = randomBytes(24).toString('hex');
+    this.otpProofs.set(proof, { phone: normalized, expiresAt: Date.now() + ttlMs });
+    return proof;
+  }
+
+  consumeOtpProof(proof, phone) {
+    if (!proof || typeof proof !== 'string') return false;
+    const entry = this.otpProofs.get(proof);
+    if (!entry) return false;
+    this.otpProofs.delete(proof);
+    if (Date.now() > entry.expiresAt) return false;
+    const normalized = normalizePhone(phone);
+    return Boolean(normalized && entry.phone === normalized);
+  }
+
+  issueSession(userId) {
+    const token = randomBytes(24).toString('hex');
+    this.sessions.set(token, userId);
+    return token;
+  }
+
+  userForToken(token) {
+    if (!token) return null;
+    const userId = this.sessions.get(token);
+    if (!userId) return null;
+    return this.findById(userId);
+  }
+
+  findById(id) {
+    return this.users.find((u) => u.id === id) ?? null;
+  }
+
+  findByContact(channel, contact) {
+    const raw = sanitizeString(contact, 160);
+    if (!raw) return null;
+    if (channel === 'email') {
+      const lower = raw.toLowerCase();
+      return this.users.find((u) => u.email.toLowerCase() === lower) ?? null;
+    }
+    const phone = normalizePhone(raw);
+    if (!phone) return null;
+    return this.users.find((u) => normalizePhone(u.whatsapp) === phone) ?? null;
+  }
+
+  findByIdentifier(identifier) {
+    const raw = sanitizeString(identifier, 160);
+    if (!raw) return null;
+    if (raw.includes('@')) return this.findByContact('email', raw);
+    return this.findByContact('whatsapp', raw) ?? this.findByContact('email', raw);
+  }
+
+  verifyLoginWithPassword(identifier, password) {
+    if (typeof password !== 'string' || password.length === 0) {
+      return { error: 'invalid_credentials' };
+    }
+    const user = this.findByIdentifier(identifier);
+    if (!user || !verifyPassword(password, user.passwordHash)) {
+      return { error: 'invalid_credentials' };
+    }
+    if (user.status === 'banned') return { error: 'banned' };
+    return { user: safeUserView(user) };
+  }
+
+  resetPasswordWithOtp(rawPhone, newPassword) {
+    const phone = normalizePhone(rawPhone);
+    if (!phone || typeof newPassword !== 'string' || newPassword.length < 6) {
+      return { error: 'invalid_fields' };
+    }
+    const idx = this.users.findIndex((u) => normalizePhone(u.whatsapp) === phone);
+    if (idx < 0) return { error: 'user_not_found' };
+    const cur = this.users[idx];
+    if (cur.status === 'banned') return { error: 'banned' };
+    this.users[idx] = { ...cur, passwordHash: hashPassword(newPassword) };
+    this._save();
+    return { user: safeUserView(this.users[idx]) };
+  }
+
+  visibleUsersFor(actor) {
+    if (actor && (actor.role === 'admin' || actor.role === 'staff')) {
+      return this.users.map(safeUserView);
+    }
+    return this.users
+      .filter(
+        (u) =>
+          u.role === 'anggota' &&
+          (u.status === 'active' || u.status === 'restricted') &&
+          u.showInSearch !== false,
+      )
+      .map(publicUserView);
+  }
+
+  registerMember(draft) {
+    const email = sanitizeString(draft.email, 160).toLowerCase();
+    const phone = normalizePhone(draft.whatsapp);
+    if (!sanitizeString(draft.name, 120) || !email || !phone) {
+      return { error: 'invalid_fields' };
+    }
+    if (this.findByContact('email', email) || this.findByContact('whatsapp', phone)) {
+      return { error: 'contact_taken' };
+    }
+    const rawPassword = typeof draft.password === 'string' ? draft.password : '';
+    const passwordHash = rawPassword.length >= 6 ? hashPassword(rawPassword) : undefined;
+    const user = sanitizeUserRecord(
+      {
+        ...draft,
+        passwordHash,
+        id: `u-${Date.now()}-${randomBytes(3).toString('hex')}`,
+        role: 'anggota',
+        status: 'pending',
+      },
+      'anggota',
+      'pending',
+    );
+    this.users.push(user);
+    this._save();
+    return { user: safeUserView(user) };
+  }
+
+  updateSelf(actor, patch) {
+    if (!actor) return { error: 'unauthorized' };
+    const idx = this.users.findIndex((u) => u.id === actor.id);
+    if (idx < 0) return { error: 'not_found' };
+    const nextEmail = patch.email !== undefined ? sanitizeString(patch.email, 160).toLowerCase() : actor.email;
+    const nextWa = patch.whatsapp !== undefined ? (normalizePhone(patch.whatsapp) ?? actor.whatsapp) : actor.whatsapp;
+    const emailConflict = this.users.find((u) => u.id !== actor.id && u.email.toLowerCase() === nextEmail);
+    const waConflict = this.users.find((u) => u.id !== actor.id && normalizePhone(u.whatsapp) === nextWa);
+    if (emailConflict || waConflict) return { error: 'contact_taken' };
+
+    const nextPasswordHash =
+      typeof patch.password === 'string' && patch.password.length >= 6
+        ? hashPassword(patch.password)
+        : actor.passwordHash;
+
+    const merged = sanitizeUserRecord(
+      {
+        ...actor,
+        ...patch,
+        id: actor.id,
+        email: nextEmail,
+        whatsapp: nextWa,
+        passwordHash: nextPasswordHash,
+        // Peran dan status tidak pernah bisa diubah oleh pemilik akun sendiri.
+        role: actor.role,
+        status: actor.status,
+      },
+      actor.role,
+      actor.status,
+    );
+    this.users[idx] = merged;
+    this._save();
+    return { user: safeUserView(merged) };
+  }
+
+  deleteSelf(actor) {
+    if (!actor) return { error: 'unauthorized' };
+    if (actor.role === 'admin') return { error: 'forbidden' };
+    this.users = this.users.filter((u) => u.id !== actor.id);
+    for (const [token, uid] of this.sessions.entries()) {
+      if (uid === actor.id) this.sessions.delete(token);
+    }
+    this._save();
+    return { ok: true };
+  }
+
+  updateByAdminOrStaff(actor, targetId, patch) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const idx = this.users.findIndex((u) => u.id === targetId);
+    if (idx < 0) return { error: 'not_found' };
+    const target = this.users[idx];
+
+    if (actor.role === 'staff') {
+      // Staff hanya boleh memverifikasi pendaftar (pending -> active) pada anggota.
+      if (
+        patch.role !== undefined && patch.role !== target.role ||
+        target.role !== 'anggota' ||
+        target.status !== 'pending' ||
+        patch.status !== 'active'
+      ) {
+        return { error: 'forbidden' };
+      }
+      const next = { ...target, status: 'active' };
+      this.users[idx] = next;
+      this._save();
+      return { user: safeUserView(next) };
+    }
+
+    // Admin penuh: boleh ubah role (kecuali diri sendiri), status, dan biodata.
+    if (target.id === actor.id) {
+      if (patch.role !== undefined && patch.role !== target.role) {
+        return { error: 'forbidden' };
+      }
+      if (patch.status !== undefined && patch.status !== target.status) {
+        return { error: 'forbidden' };
+      }
+    }
+
+    const nextRole = patch.role !== undefined && VALID_ROLES.has(patch.role) ? patch.role : target.role;
+    const nextStatus = patch.status !== undefined && VALID_STATUSES.has(patch.status) ? patch.status : target.status;
+
+    const merged = sanitizeUserRecord(
+      {
+        ...target,
+        ...patch,
+        id: target.id,
+        passwordHash: target.passwordHash,
+        role: nextRole,
+        status: nextStatus,
+      },
+      target.role,
+      target.status,
+    );
+    this.users[idx] = merged;
+    this._save();
+    return { user: safeUserView(merged) };
+  }
+
+  importMembers(actor, items) {
+    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!Array.isArray(items)) return { error: 'invalid_fields' };
+    const added = [];
+    for (const raw of items) {
+      const email = sanitizeString(raw.email, 160).toLowerCase();
+      const phone = normalizePhone(raw.whatsapp);
+      if (!sanitizeString(raw.name, 120) || !email || !phone) continue;
+      if (this.findByContact('email', email) || this.findByContact('whatsapp', phone)) continue;
+      const user = sanitizeUserRecord(
+        {
+          ...raw,
+          id: `u-${Date.now()}-${randomBytes(3).toString('hex')}`,
+          role: 'anggota',
+          status: 'active',
+        },
+        'anggota',
+        'active',
+      );
+      this.users.push(user);
+      added.push(safeUserView(user));
+    }
+    if (added.length > 0) this._save();
+    return { added };
+  }
+
+  createUserByAdmin(actor, draft) {
+    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    const email = sanitizeString(draft.email, 160).toLowerCase();
+    const phone = normalizePhone(draft.whatsapp);
+    const password = typeof draft.password === 'string' ? draft.password : '';
+    if (!sanitizeString(draft.name, 120) || !email || !phone || password.length < 6) {
+      return { error: 'invalid_fields' };
+    }
+    if (this.findByContact('email', email) || this.findByContact('whatsapp', phone)) {
+      return { error: 'contact_taken' };
+    }
+    const role = VALID_ROLES.has(draft.role) ? draft.role : 'anggota';
+    const user = sanitizeUserRecord(
+      {
+        ...draft,
+        id: `u-${Date.now()}-${randomBytes(3).toString('hex')}`,
+        email,
+        whatsapp: phone,
+        role,
+        status: 'active',
+        passwordHash: hashPassword(password),
+      },
+      role,
+      'active',
+    );
+    this.users.push(user);
+    this._save();
+    return { user: safeUserView(user) };
+  }
+}
