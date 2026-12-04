@@ -57,3 +57,16 @@ release/
 server/deploy/.release-secret
 server/bin/
 scripts/autosync.log
+.env
+data/
+.npm/
+filetargs/
+web/.last_build_id
+web/assets/
+web/canvaskit/
+web/flutter.js
+web/flutter.js.map
+web/flutter_bootstrap.js
+web/flutter_service_worker.js
+web/main.dart.js
+web/version.json
