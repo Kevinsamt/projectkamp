@@ -52,6 +52,8 @@ php/
 .claude/
 admin-staff-panel-web/
 server/.env
+server/data/
 release/
 server/deploy/.release-secret
 server/bin/
+scripts/autosync.log

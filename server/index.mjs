@@ -19,6 +19,8 @@ import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { OtpStore, botReply, maskPhone, normalizePhone, secretsMatch } from './otp_core.mjs';
 import { startTunnel } from './tunnel.mjs';
+import { PortalDataStore } from './portal_data_store.mjs';
+import { UserStore, safeUserView } from './user_store.mjs';
 
 const MAX_BODY_BYTES = 16 * 1024;
 
@@ -66,6 +68,8 @@ export function loadConfig(env = process.env) {
     keywords: keywordList(env.OTP_KEYWORDS || env.OTP_KEYWORD || 'PAMAS'),
     ttlMinutes: Number(env.OTP_TTL_MINUTES || 5),
     trustProxy: env.TRUST_PROXY === '1',
+    dataFile: env.DATA_FILE ? resolve(env.DATA_FILE) : '',
+    portalFile: env.PORTAL_FILE ? resolve(env.PORTAL_FILE) : '',
   };
   const problems = [];
   if (!config.botNumber) problems.push('WHATSAPP_BOT_NUMBER belum diisi / tidak valid');
@@ -102,7 +106,7 @@ class IpLimiter {
   }
 }
 
-export function createApp(config, { store, now } = {}) {
+export function createApp(config, { store, userStore, portalStore, now } = {}) {
   const otp =
     store ??
     new OtpStore({
@@ -111,6 +115,8 @@ export function createApp(config, { store, now } = {}) {
       now,
       config: { ttlMs: config.ttlMinutes * 60 * 1000 },
     });
+  const users = userStore ?? new UserStore({ dataFile: config.dataFile || '' });
+  const portal = portalStore ?? new PortalDataStore({ dataFile: config.portalFile || '' });
   const verifyLimiter = new IpLimiter({ limit: 30, windowMs: 5 * 60 * 1000, now });
 
   function clientIp(req) {
@@ -126,30 +132,32 @@ export function createApp(config, { store, now } = {}) {
     if (origin && config.allowedOrigins.includes(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'content-type');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'content-type, authorization');
+      res.setHeader('Access-Control-Expose-Headers', 'x-otp-proof');
       res.setHeader('Access-Control-Max-Age', '600');
     }
   }
 
-  function send(res, status, body) {
+  function send(res, status, body, extraHeaders = {}) {
     const json = JSON.stringify(body);
     res.writeHead(status, {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
+      ...extraHeaders,
     });
     res.end(json);
   }
 
-  async function readJson(req) {
+  async function readJson(req, maxBytes = MAX_BODY_BYTES) {
     const type = String(req.headers['content-type'] || '');
     if (!type.includes('application/json')) throw new HttpError(415, 'unsupported_media_type');
     let size = 0;
     const chunks = [];
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) throw new HttpError(413, 'payload_too_large');
+      if (size > maxBytes) throw new HttpError(413, 'payload_too_large');
       chunks.push(chunk);
     }
     try {
@@ -209,9 +217,215 @@ export function createApp(config, { store, now } = {}) {
       }
       const body = await readJson(req);
       const result = otp.verify(body.phone, body.code);
-      if (result === 'success') return send(res, 200, { verified: true });
+      if (result === 'success') {
+        const otpProof = users.issueOtpProof(body.phone);
+        return send(res, 200, { verified: true }, otpProof ? { 'x-otp-proof': otpProof } : {});
+      }
       const status = result === 'too_many_attempts' ? 429 : 400;
       return send(res, status, { verified: false, error: result });
+    }
+
+    const authHeader = String(req.headers.authorization || '');
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const actor = users.userForToken(bearerToken);
+
+    if (req.method === 'GET' && path === '/api/users') {
+      return send(res, 200, { users: users.visibleUsersFor(actor) });
+    }
+
+    if (req.method === 'POST' && path === '/api/users') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      const body = await readJson(req);
+      const result = users.createUserByAdmin(actor, body);
+      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      if (result.error === 'contact_taken') return send(res, 409, { error: 'contact_taken' });
+      if (result.error) return send(res, 400, { error: result.error });
+      return send(res, 201, { user: safeUserView(result.user) });
+    }
+
+    if (req.method === 'POST' && path === '/api/auth/login') {
+      const body = await readJson(req);
+      const contact = String(body.contact || '').trim();
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (body.mode === 'password' || password.length > 0) {
+        const result = users.verifyLoginWithPassword(contact, password);
+        if (result.error === 'banned') return send(res, 403, { error: 'banned' });
+        if (result.error) return send(res, 401, { error: 'invalid_credentials' });
+        const token = users.issueSession(result.user.id);
+        return send(res, 200, { token, user: safeUserView(result.user) });
+      }
+      const channel = body.channel === 'whatsapp' ? 'whatsapp' : 'email';
+      if (channel === 'whatsapp' && !users.consumeOtpProof(body.otpProof, contact)) {
+        return send(res, 401, { error: 'otp_required' });
+      }
+      const user = users.findByContact(channel, contact);
+      if (!user) return send(res, 404, { error: 'user_not_found' });
+      if (user.status === 'banned') return send(res, 403, { error: 'banned' });
+      const token = users.issueSession(user.id);
+      return send(res, 200, { token, user: safeUserView(user) });
+    }
+
+    if (req.method === 'POST' && path === '/api/auth/register') {
+      const body = await readJson(req);
+      const rawDraft = body.user && typeof body.user === 'object' ? body.user : body;
+      const draft = {
+        ...rawDraft,
+        ...(typeof body.password === 'string' && body.password ? { password: body.password } : {}),
+      };
+      const channel = body.channel === 'whatsapp' ? 'whatsapp' : 'email';
+      if (channel === 'whatsapp' && !users.consumeOtpProof(body.otpProof, draft.whatsapp)) {
+        return send(res, 401, { error: 'otp_required' });
+      }
+      const result = users.registerMember(draft);
+      if (result.error === 'contact_taken') return send(res, 409, { error: 'contact_taken' });
+      if (result.error) return send(res, 400, { error: result.error });
+      const token = users.issueSession(result.user.id);
+      return send(res, 201, { token, user: safeUserView(result.user) });
+    }
+
+    if (req.method === 'GET' && path === '/api/auth/me') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      return send(res, 200, { user: safeUserView(actor) });
+    }
+
+    if (req.method === 'PATCH' && path === '/api/me') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      const body = await readJson(req);
+      const result = users.updateSelf(actor, body);
+      if (result.error === 'contact_taken') return send(res, 409, { error: 'contact_taken' });
+      if (result.error) return send(res, 400, { error: result.error });
+      return send(res, 200, { user: result.user });
+    }
+
+    if (req.method === 'DELETE' && path === '/api/me') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      const result = users.deleteSelf(actor);
+      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'POST' && path === '/api/users/import') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      const body = await readJson(req, 256 * 1024);
+      const result = users.importMembers(actor, body.users);
+      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      if (result.error) return send(res, 400, { error: result.error });
+      return send(res, 200, { added: result.added });
+    }
+
+    if (req.method === 'PATCH' && path.startsWith('/api/users/')) {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      const targetId = decodeURIComponent(path.slice('/api/users/'.length));
+      if (!targetId || targetId.includes('/')) {
+        return send(res, 404, { error: 'not_found' });
+      }
+      const body = await readJson(req);
+      const result = users.updateByAdminOrStaff(actor, targetId, body);
+      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+      return send(res, 200, { user: result.user });
+    }
+
+    if (req.method === 'GET' && path === '/api/portal') {
+      return send(res, 200, portal.snapshotFor(actor));
+    }
+
+    if (req.method === 'POST' && path === '/api/jobs') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      const body = await readJson(req, 64 * 1024);
+      const result = portal.addJob(actor, body);
+      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      return send(res, 201, { job: result.job });
+    }
+
+    if (path.startsWith('/api/jobs/')) {
+      const rest = path.slice('/api/jobs/'.length);
+      const parts = rest.split('/');
+      const jobId = decodeURIComponent(parts[0] || '');
+      if (parts.length === 1 && req.method === 'PATCH') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const body = await readJson(req, 64 * 1024);
+        const result = portal.updateJob(actor, jobId, body);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        return send(res, 200, { job: result.job });
+      }
+      if (parts.length === 1 && req.method === 'DELETE') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const result = portal.deleteJob(actor, jobId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        return send(res, 200, { ok: true });
+      }
+      if (parts.length === 2 && parts[1] === 'save' && req.method === 'POST') {
+        const result = portal.toggleSave(actor, jobId);
+        if (result.error === 'unauthorized') return send(res, 401, { error: 'unauthorized' });
+        return send(res, 200, result);
+      }
+      if (parts.length === 2 && parts[1] === 'apply' && req.method === 'POST') {
+        const result = portal.applyJob(actor, jobId);
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error === 'already_applied') return send(res, 409, { error: 'already_applied' });
+        return send(res, 201, result);
+      }
+    }
+
+    if (req.method === 'POST' && path === '/api/posts') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      const body = await readJson(req, 256 * 1024);
+      const result = portal.createPost(actor, body);
+      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      if (result.error) return send(res, 400, { error: result.error });
+      return send(res, 201, { post: result.post });
+    }
+
+    if (path.startsWith('/api/posts/')) {
+      const rest = path.slice('/api/posts/'.length);
+      const parts = rest.split('/');
+      const postId = decodeURIComponent(parts[0] || '');
+      if (parts.length === 1 && req.method === 'DELETE') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const result = portal.deletePost(actor, postId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        return send(res, 200, { ok: true });
+      }
+      if (parts.length === 2 && parts[1] === 'like' && req.method === 'POST') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const result = portal.toggleLike(actor, postId);
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        return send(res, 200, { post: result.post });
+      }
+      if (parts.length === 2 && parts[1] === 'comments' && req.method === 'POST') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const body = await readJson(req);
+        const result = portal.addComment(actor, postId, body.text);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error) return send(res, 400, { error: result.error });
+        return send(res, 201, { post: result.post });
+      }
+      if (parts.length === 2 && parts[1] === 'report' && req.method === 'POST') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const body = await readJson(req);
+        const result = portal.reportPost(actor, postId, body);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'already_reported') return send(res, 409, { error: 'already_reported' });
+        return send(res, 201, { report: result.report });
+      }
+      if (parts.length === 2 && parts[1] === 'dismiss-reports' && req.method === 'POST') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const result = portal.dismissReports(actor, postId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        return send(res, 200, { ok: true });
+      }
+    }
+
+    if (req.method === 'POST' && path === '/api/notifications/read') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      portal.markNotificationsRead(actor);
+      return send(res, 200, { ok: true });
     }
 
     if (path.startsWith('/api')) return send(res, 404, { error: 'not_found' });
@@ -301,9 +515,21 @@ class HttpError extends Error {
 export function start() {
   const here = dirname(fileURLToPath(import.meta.url));
   loadDotEnv(join(here, '.env'));
-  // Paket hosting: web/ berada di sebelah index.mjs.
-  if (!process.env.WEB_ROOT && existsSync(join(here, 'web', 'index.html'))) {
-    process.env.WEB_ROOT = join(here, 'web');
+  // Paket hosting: web/ di sebelah index.mjs; mode dev lokal: ../build/web.
+  if (!process.env.WEB_ROOT) {
+    const hostingWeb = join(here, 'web');
+    const localBuildWeb = join(here, '..', 'build', 'web');
+    if (existsSync(join(hostingWeb, 'index.html'))) {
+      process.env.WEB_ROOT = hostingWeb;
+    } else if (existsSync(join(localBuildWeb, 'index.html'))) {
+      process.env.WEB_ROOT = localBuildWeb;
+    }
+  }
+  if (!process.env.DATA_FILE) {
+    process.env.DATA_FILE = join(here, 'data', 'pamas-users.json');
+  }
+  if (!process.env.PORTAL_FILE) {
+    process.env.PORTAL_FILE = join(here, 'data', 'pamas-portal.json');
   }
   const { config, problems, legacy } = loadConfig();
   if (legacy.length > 0) {

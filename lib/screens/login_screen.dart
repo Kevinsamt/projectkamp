@@ -47,9 +47,8 @@ Future<void> openLoginScreen(BuildContext context, {String? reason}) {
   );
 }
 
-/// Masuk / daftar anggota PAMAS dengan kode OTP WhatsApp atau Gmail. Kontak
-/// yang belum terdaftar diarahkan ke formulir pendaftaran setelah OTP.
-/// Dibuka sebagai halaman di atas Beranda dan menutup sendiri setelah masuk.
+/// Masuk / daftar anggota PAMAS menggunakan Email atau nomor WhatsApp + kata
+/// sandi, atau verifikasi cepat via kode OTP WhatsApp / Gmail.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({this.reason, super.key});
 
@@ -61,10 +60,18 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
+  final _passwordFormKey = GlobalKey<FormState>();
+  final _otpFormKey = GlobalKey<FormState>();
+  final _identifierController = TextEditingController();
+  final _passwordController = TextEditingController();
   final _addressController = TextEditingController();
+
+  bool _useOtpMode = false;
   bool _useWhatsApp = false;
-  bool _sending = false;
+  bool _obscurePassword = true;
+  bool _submittingPassword = false;
+  bool _sendingOtp = false;
+  String? _passwordError;
   String? _accountError;
 
   OtpChannel get _channel =>
@@ -72,14 +79,25 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _identifierController.dispose();
+    _passwordController.dispose();
     _addressController.dispose();
     super.dispose();
   }
 
-  /// Ganti Gmail ↔ WhatsApp: kosongkan isian & pesan error kanal sebelumnya.
+  void _switchAuthMode({required bool useOtp}) {
+    if (useOtp == _useOtpMode) return;
+    setState(() {
+      _useOtpMode = useOtp;
+      _passwordError = null;
+      _accountError = null;
+    });
+  }
+
+  /// Ganti Gmail ↔ WhatsApp pada mode OTP: kosongkan isian & pesan error sebelumnya.
   void _switchChannel({required bool whatsapp}) {
     if (whatsapp == _useWhatsApp) return;
-    _formKey.currentState?.reset();
+    _otpFormKey.currentState?.reset();
     _addressController.clear();
     setState(() {
       _useWhatsApp = whatsapp;
@@ -106,14 +124,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  /// Demo: akun Google diwakili akun alumni contoh. Panel admin tetap
-  /// mewajibkan OTP WhatsApp/Gmail.
-  void _loginWithGoogle() {
-    final store = PortalScope.read(context);
-    final user = store.findUserByContact(OtpChannel.email, 'andi@example.com');
-    if (user != null) _completeLogin(store, user);
-  }
-
   /// Daftar akun baru dari awal (formulir lengkap, OTP di langkah akhir).
   Future<void> _openRegister() async {
     final store = PortalScope.read(context);
@@ -123,9 +133,30 @@ class _LoginScreenState extends State<LoginScreen> {
     if (registered != null && mounted) _completeLogin(store, registered);
   }
 
+  Future<void> _submitPasswordLogin() async {
+    setState(() => _passwordError = null);
+    if (!_passwordFormKey.currentState!.validate()) return;
+    final store = PortalScope.read(context);
+    setState(() => _submittingPassword = true);
+    final result = await store.signInWithPassword(
+      identifier: _identifierController.text,
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    setState(() => _submittingPassword = false);
+    if (result.user != null) {
+      _completeLogin(store, result.user!);
+      return;
+    }
+    setState(
+      () => _passwordError =
+          result.error ?? 'Email / nomor WhatsApp atau kata sandi salah.',
+    );
+  }
+
   Future<void> _sendCode() async {
     setState(() => _accountError = null);
-    if (!_formKey.currentState!.validate()) return;
+    if (!_otpFormKey.currentState!.validate()) return;
 
     final store = PortalScope.read(context);
     final contact = _addressController.text.trim();
@@ -135,7 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    setState(() => _sending = true);
+    setState(() => _sendingOtp = true);
     final destination = _useWhatsApp ? normalizePhone(contact) : contact;
     final ticket = await requestOtpTicket(
       context,
@@ -146,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
       purpose: existing == null ? OtpPurpose.register : OtpPurpose.login,
     );
     if (!mounted) return;
-    setState(() => _sending = false);
+    setState(() => _sendingOtp = false);
     if (ticket == null) return;
 
     final verified = await Navigator.of(context).push<bool>(
@@ -158,7 +189,17 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
     if (verified != true || !mounted) return;
-    if (existing != null) {
+    if (store.userApi != null) {
+      final serverUser = await store.signInWithServer(
+        channel: _channel,
+        contact: destination,
+      );
+      if (!mounted) return;
+      if (serverUser != null) {
+        _completeLogin(store, serverUser);
+        return;
+      }
+    } else if (existing != null) {
       _completeLogin(store, existing);
       return;
     }
@@ -174,6 +215,39 @@ class _LoginScreenState extends State<LoginScreen> {
     if (registered != null && mounted) _completeLogin(store, registered);
   }
 
+  InputDecoration _inputDecoration({
+    required String hint,
+    IconData? prefixIcon,
+    Widget? suffixIcon,
+  }) => InputDecoration(
+    hintText: hint,
+    hintStyle: const TextStyle(color: AppColors.textMuted),
+    prefixIcon: prefixIcon == null
+        ? null
+        : Icon(prefixIcon, size: 20, color: AppColors.textSecondary),
+    suffixIcon: suffixIcon,
+    filled: true,
+    fillColor: AppColors.background,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.border),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.border),
+    ),
+  );
+
+  bool _isValidIdentifier(String input) {
+    final trimmed = input.trim();
+    if (trimmed.contains('@')) {
+      return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(trimmed);
+    }
+    final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+    return digits.length >= 9 && digits.length <= 15;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -186,349 +260,458 @@ class _LoginScreenState extends State<LoginScreen> {
               constraints: BoxConstraints(
                 minHeight: constraints.maxHeight - 52,
               ),
-              child: IntrinsicHeight(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: AppColors.brand,
-                            borderRadius: BorderRadius.circular(12),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildHeader(context),
+                      const SizedBox(height: 28),
+                      if (widget.reason != null) ...[
+                        _buildReasonBanner(widget.reason!),
+                        const SizedBox(height: 18),
+                      ],
+                      Row(
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              color: AppColors.brand,
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.school_rounded,
-                            color: Colors.white,
-                            size: 22,
+                          const SizedBox(width: 8),
+                          const Text(
+                            'PORTAL KARIER ALUMNI',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.1,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      RichText(
+                        text: TextSpan(
+                          style: headingStyle(32),
+                          children: const [
+                            TextSpan(text: 'Masuk ke\nportal PAMAS'),
+                            TextSpan(
+                              text: '.',
+                              style: TextStyle(color: AppColors.brand),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 10),
-                        Column(
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Gunakan email atau nomor WhatsApp beserta kata sandi, '
+                        'atau masuk lewat kode verifikasi OTP.',
+                        style: bodyMutedStyle(size: 13.5),
+                      ),
+                      const SizedBox(height: 22),
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            RichText(
-                              text: const TextSpan(
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  letterSpacing: -0.4,
-                                  color: AppColors.brand,
-                                ),
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: AppColors.tagBg,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
                                 children: [
-                                  TextSpan(
-                                    text: 'pasukan',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                  _LoginMethodTab(
+                                    key: const Key('login-mode-password'),
+                                    label: 'Kata Sandi',
+                                    selected: !_useOtpMode,
+                                    onTap: () => _switchAuthMode(useOtp: false),
                                   ),
-                                  TextSpan(
-                                    text: 'alumni',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w500,
-                                      color: AppColors.textSecondary,
-                                    ),
+                                  _LoginMethodTab(
+                                    key: const Key('login-mode-otp'),
+                                    label: 'Kode OTP',
+                                    selected: _useOtpMode,
+                                    onTap: () => _switchAuthMode(useOtp: true),
                                   ),
                                 ],
                               ),
                             ),
-                            const Text(
-                              'CAREER CONNECT',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.5,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
+                            const SizedBox(height: 18),
+                            if (!_useOtpMode)
+                              _buildPasswordForm()
+                            else
+                              _buildOtpForm(),
                           ],
                         ),
-                        const Spacer(),
-                        if (Navigator.of(context).canPop())
-                          IconButton(
-                            tooltip: 'Tutup',
-                            onPressed: () => Navigator.of(context).pop(),
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              color: AppColors.brand,
+                      ),
+                      const SizedBox(height: 14),
+                      Center(
+                        child: TextButton(
+                          key: const Key('open-register'),
+                          onPressed: _openRegister,
+                          child: const Text.rich(
+                            TextSpan(
+                              text: 'Belum punya akun? ',
+                              style: TextStyle(color: AppColors.textSecondary),
+                              children: [
+                                TextSpan(
+                                  text: 'Daftar',
+                                  style: TextStyle(
+                                    color: AppColors.brand,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                      ],
-                    ),
-                    const Spacer(),
-                    const SizedBox(height: 28),
-                    if (widget.reason != null) ...[
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.brandSoft,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.brandBorder),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
                         ),
-                        child: Row(
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: const Column(
                           children: [
-                            const Icon(
-                              Icons.lock_outline_rounded,
-                              size: 18,
-                              color: AppColors.accent,
+                            Text(
+                              'Akun uji (sandi: pamas123)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                widget.reason!,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.brand,
-                                ),
+                            SizedBox(height: 4),
+                            Text(
+                              'andi@example.com · nadia.staff@gmail.com (staff) · '
+                              'admin.pamas@gmail.com (admin)',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textMuted,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 18),
                     ],
-                    Row(
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: const BoxDecoration(
-                            color: AppColors.brand,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'PORTAL KARIER ALUMNI',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.1,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    RichText(
-                      text: TextSpan(
-                        style: headingStyle(34),
-                        children: const [
-                          TextSpan(text: 'Langkah baru,\nmasa depan baru'),
-                          TextSpan(
-                            text: '.',
-                            style: TextStyle(color: AppColors.brand),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Masuk untuk mengakses lowongan dari mitra perusahaan, referral alumni, dan kelas kompetensi.',
-                      style: bodyMutedStyle(size: 14),
-                    ),
-                    const SizedBox(height: 26),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: OutlinedButton.icon(
-                        onPressed: _loginWithGoogle,
-                        icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
-                        label: const Text('Lanjut dengan Google'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.brand,
-                          backgroundColor: AppColors.surface,
-                          side: const BorderSide(
-                            color: AppColors.border,
-                            width: 1.4,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 20),
-                      child: Row(
-                        children: [
-                          Expanded(child: Divider(color: AppColors.border)),
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              'atau pakai kode OTP',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                          Expanded(child: Divider(color: AppColors.border)),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: AppColors.tagBg,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          _LoginMethodTab(
-                            label: 'Gmail',
-                            selected: !_useWhatsApp,
-                            onTap: () => _switchChannel(whatsapp: false),
-                          ),
-                          _LoginMethodTab(
-                            label: 'WhatsApp',
-                            selected: _useWhatsApp,
-                            onTap: () => _switchChannel(whatsapp: true),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _useWhatsApp ? 'Nomor WhatsApp' : 'Alamat email',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          TextFormField(
-                            controller: _addressController,
-                            keyboardType: _useWhatsApp
-                                ? TextInputType.phone
-                                : TextInputType.emailAddress,
-                            decoration: InputDecoration(
-                              hintText: _useWhatsApp
-                                  ? '08xxxxxxxxxx'
-                                  : 'nama@gmail.com',
-                              hintStyle: const TextStyle(
-                                color: AppColors.textMuted,
-                              ),
-                              errorText: _accountError,
-                              errorMaxLines: 2,
-                              filled: true,
-                              fillColor: AppColors.surface,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 15,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(
-                                  color: AppColors.border,
-                                ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(
-                                  color: AppColors.border,
-                                ),
-                              ),
-                            ),
-                            validator: (value) {
-                              final input = value?.trim() ?? '';
-                              if (_useWhatsApp) {
-                                final digits = input.replaceAll(
-                                  RegExp(r'\D'),
-                                  '',
-                                );
-                                if (digits.length < 9 || digits.length > 15) {
-                                  return 'Masukkan nomor WhatsApp yang valid';
-                                }
-                              } else if (!RegExp(
-                                r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                              ).hasMatch(input)) {
-                                return 'Masukkan alamat email yang valid';
-                              }
-                              return null;
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: FilledButton(
-                        onPressed: _sending ? null : _sendCode,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.brand,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        child: Text(
-                          _sending
-                              ? 'Mengirim...'
-                              : 'Kirim kode via ${_channel.label}',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Center(
-                      child: TextButton(
-                        key: const Key('open-register'),
-                        onPressed: _openRegister,
-                        child: const Text.rich(
-                          TextSpan(
-                            text: 'Belum punya akun? ',
-                            style: TextStyle(color: AppColors.textSecondary),
-                            children: [
-                              TextSpan(
-                                text: 'Daftar',
-                                style: TextStyle(
-                                  color: AppColors.brand,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Center(
-                      child: Text(
-                        'Demo: andi@example.com · '
-                        'nadia.staff@gmail.com (staff) · '
-                        'admin.pamas@gmail.com (admin)',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: AppColors.brand,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(
+            Icons.school_rounded,
+            color: Colors.white,
+            size: 22,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            RichText(
+              text: const TextSpan(
+                style: TextStyle(
+                  fontSize: 18,
+                  letterSpacing: -0.4,
+                  color: AppColors.brand,
+                ),
+                children: [
+                  TextSpan(
+                    text: 'pasukan',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  TextSpan(
+                    text: 'alumni',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Text(
+              'CAREER CONNECT',
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        const Spacer(),
+        if (Navigator.of(context).canPop())
+          IconButton(
+            tooltip: 'Tutup',
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.close_rounded, color: AppColors.brand),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildReasonBanner(String reason) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.brandSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.brandBorder),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.lock_outline_rounded,
+            size: 18,
+            color: AppColors.accent,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              reason,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.brand,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPasswordForm() {
+    return Form(
+      key: _passwordFormKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Email atau nomor WhatsApp',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextFormField(
+            key: const Key('login-identifier'),
+            controller: _identifierController,
+            keyboardType: TextInputType.emailAddress,
+            decoration: _inputDecoration(
+              hint: 'nama@gmail.com atau 08xxxxxxxxxx',
+              prefixIcon: Icons.person_outline_rounded,
+            ),
+            validator: (value) {
+              if (!_isValidIdentifier(value ?? '')) {
+                return 'Masukkan email atau nomor WhatsApp yang valid';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Kata sandi',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextFormField(
+            key: const Key('login-password'),
+            controller: _passwordController,
+            obscureText: _obscurePassword,
+            decoration: _inputDecoration(
+              hint: 'Masukkan kata sandi',
+              prefixIcon: Icons.lock_outline_rounded,
+              suffixIcon: IconButton(
+                tooltip: _obscurePassword ? 'Lihat sandi' : 'Sembunyikan sandi',
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            validator: (value) =>
+                (value ?? '').isEmpty ? 'Kata sandi wajib diisi' : null,
+            onFieldSubmitted: (_) {
+              if (!_submittingPassword) _submitPasswordLogin();
+            },
+          ),
+          if (_passwordError != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _passwordError!,
+              style: const TextStyle(
+                color: AppColors.danger,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: FilledButton(
+              key: const Key('login-submit'),
+              onPressed: _submittingPassword ? null : _submitPasswordLogin,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brand,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: Text(_submittingPassword ? 'Memeriksa...' : 'Masuk'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOtpForm() {
+    return Form(
+      key: _otpFormKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                _LoginMethodTab(
+                  label: 'Gmail',
+                  selected: !_useWhatsApp,
+                  onTap: () => _switchChannel(whatsapp: false),
+                ),
+                _LoginMethodTab(
+                  label: 'WhatsApp',
+                  selected: _useWhatsApp,
+                  onTap: () => _switchChannel(whatsapp: true),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            _useWhatsApp ? 'Nomor WhatsApp' : 'Alamat email',
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextFormField(
+            key: const Key('login-otp-contact'),
+            controller: _addressController,
+            keyboardType: _useWhatsApp
+                ? TextInputType.phone
+                : TextInputType.emailAddress,
+            decoration: _inputDecoration(
+              hint: _useWhatsApp ? '08xxxxxxxxxx' : 'nama@gmail.com',
+              prefixIcon: _useWhatsApp
+                  ? Icons.chat_bubble_outline_rounded
+                  : Icons.mail_outline_rounded,
+            ).copyWith(errorText: _accountError, errorMaxLines: 2),
+            validator: (value) {
+              final input = value?.trim() ?? '';
+              if (_useWhatsApp) {
+                final digits = input.replaceAll(RegExp(r'\D'), '');
+                if (digits.length < 9 || digits.length > 15) {
+                  return 'Masukkan nomor WhatsApp yang valid';
+                }
+              } else if (!RegExp(
+                r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+              ).hasMatch(input)) {
+                return 'Masukkan alamat email yang valid';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: FilledButton(
+              onPressed: _sendingOtp ? null : _sendCode,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brand,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: Text(
+                _sendingOtp
+                    ? 'Mengirim...'
+                    : 'Kirim kode via ${_channel.label}',
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -539,6 +722,7 @@ class _LoginMethodTab extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    super.key,
   });
 
   final String label;

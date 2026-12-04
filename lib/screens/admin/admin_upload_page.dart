@@ -62,7 +62,8 @@ List<ParsedMemberRow> parseMemberCsv(String input) {
   return rows;
 }
 
-/// Upload data anggota PAMAS secara massal (tempel isi CSV / Excel).
+/// Tambah anggota PAMAS satu per satu langsung oleh admin (aktif langsung
+/// tanpa menunggu verifikasi, lengkap dengan pilihan role dan kata sandi).
 class AdminUploadPage extends StatefulWidget {
   const AdminUploadPage({super.key});
 
@@ -71,134 +72,208 @@ class AdminUploadPage extends StatefulWidget {
 }
 
 class _AdminUploadPageState extends State<AdminUploadPage> {
-  final _controller = TextEditingController();
-  List<ParsedMemberRow> _rows = const [];
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _universityController = TextEditingController();
+  final _passwordController = TextEditingController();
 
-  static const _example =
-      'nama,email,whatsapp,universitas\n'
-      'Budi Santoso,budi.santoso@gmail.com,081311112222,Universitas Sumatera Utara\n'
-      'Rina Hutapea,rina.hutapea@gmail.com,081322223333,Universitas HKBP Nommensen';
+  UserRole _role = UserRole.anggota;
+  bool _obscurePassword = true;
+  bool _submitting = false;
+  String? _submitError;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _nameController.dispose();
+    _emailController.dispose();
+    _phoneController.dispose();
+    _universityController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
-  void _preview() => setState(() => _rows = parseMemberCsv(_controller.text));
+  InputDecoration _decoration(
+    String label, {
+    String? hint,
+    Widget? suffixIcon,
+  }) => InputDecoration(
+    labelText: label,
+    hintText: hint,
+    hintStyle: const TextStyle(color: AppColors.textMuted),
+    suffixIcon: suffixIcon,
+    filled: true,
+    fillColor: AppColors.surface,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.border),
+    ),
+  );
 
-  void _import() {
+  Future<void> _submit() async {
+    setState(() => _submitError = null);
+    if (!_formKey.currentState!.validate()) return;
+
     final store = PortalScope.read(context);
-    final valid = _rows.where((r) => r.user != null).map((r) => r.user!);
-    final added = store.importUsers(valid.toList());
-    final skipped = valid.length - added;
+    setState(() => _submitting = true);
+    final res = await store.createUserByAdmin(
+      name: _nameController.text,
+      email: _emailController.text,
+      whatsapp: _phoneController.text,
+      university: _universityController.text,
+      role: _role,
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (res.user == null) {
+      setState(() => _submitError = res.error ?? 'Gagal menambahkan anggota.');
+      return;
+    }
     showPortalSnackBar(
       context,
-      '$added anggota ditambahkan'
-      '${skipped > 0 ? ', $skipped dilewati (sudah terdaftar)' : ''}.',
+      '${res.user!.name} (${res.user!.role.label}) berhasil ditambahkan.',
     );
     Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final valid = _rows.where((r) => r.user != null).length;
-    final invalid = _rows.length - valid;
-
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        title: Text('Upload Data Anggota', style: headingStyle(18)),
+        title: Text('Tambah Anggota', style: headingStyle(18)),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-        children: [
-          Text(
-            'Tempel data dari Excel / Google Sheets (format CSV). Kolom: '
-            'nama, email, whatsapp, universitas (opsional).',
-            style: bodyMutedStyle(size: 13),
-          ),
-          const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () {
-                _controller.text = _example;
-                _preview();
-              },
-              child: const Text('Isi contoh format'),
-            ),
-          ),
-          TextField(
-            key: const Key('upload-csv'),
-            controller: _controller,
-            minLines: 6,
-            maxLines: 14,
-            onChanged: (_) => _preview(),
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5),
-            decoration: InputDecoration(
-              hintText: _example,
-              hintStyle: const TextStyle(
-                color: AppColors.textMuted,
-                fontFamily: 'monospace',
-                fontSize: 12,
-              ),
-              filled: true,
-              fillColor: AppColors.surface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-          if (_rows.isNotEmpty) ...[
-            const SizedBox(height: 14),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          children: [
             Text(
-              '$valid baris valid${invalid > 0 ? ' · $invalid bermasalah' : ''}',
-              style: headingStyle(14),
+              'Tambahkan akun baru secara langsung. Akun yang dibuat admin '
+              'langsung berstatus aktif dan bisa langsung masuk memakai '
+              'email / nomor WhatsApp serta kata sandi.',
+              style: bodyMutedStyle(size: 13),
             ),
-            const SizedBox(height: 8),
-            for (final row in _rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      row.user != null
-                          ? Icons.check_circle_rounded
-                          : Icons.error_rounded,
-                      size: 16,
-                      color: row.user != null
-                          ? AppColors.emerald
-                          : AppColors.danger,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        row.user != null
-                            ? 'Baris ${row.line}: ${row.user!.name} · '
-                                  '${row.user!.university.isEmpty ? row.user!.email : row.user!.university}'
-                            : 'Baris ${row.line}: ${row.error}',
-                        style: bodyMutedStyle(size: 12.5),
-                      ),
-                    ),
-                  ],
+            const SizedBox(height: 16),
+            TextFormField(
+              key: const Key('admin-add-name'),
+              controller: _nameController,
+              textCapitalization: TextCapitalization.words,
+              decoration: _decoration('Nama lengkap *', hint: 'Budi Santoso'),
+              validator: (v) =>
+                  (v ?? '').trim().isEmpty ? 'Nama lengkap wajib diisi' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('admin-add-email'),
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: _decoration(
+                'Email (Gmail) *',
+                hint: 'nama@gmail.com',
+              ),
+              validator: (v) => RegExp(
+                r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+              ).hasMatch((v ?? '').trim())
+                  ? null
+                  : 'Email tidak valid',
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('admin-add-phone'),
+              controller: _phoneController,
+              keyboardType: TextInputType.phone,
+              decoration: _decoration(
+                'Nomor WhatsApp *',
+                hint: '08xxxxxxxxxx',
+              ),
+              validator: (v) {
+                final len = normalizePhone(v ?? '').length;
+                return len < 10 || len > 15 ? 'Nomor WhatsApp tidak valid' : null;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('admin-add-university'),
+              controller: _universityController,
+              textCapitalization: TextCapitalization.words,
+              decoration: _decoration(
+                'Universitas (opsional)',
+                hint: 'Universitas Sumatera Utara',
+              ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<UserRole>(
+              key: const Key('admin-add-role'),
+              initialValue: _role,
+              decoration: _decoration('Role akun *'),
+              items: [
+                for (final role in UserRole.values)
+                  DropdownMenuItem(value: role, child: Text(role.label)),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _role = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('admin-add-password'),
+              controller: _passwordController,
+              obscureText: _obscurePassword,
+              decoration: _decoration(
+                'Kata sandi *',
+                hint: 'Minimal 6 karakter',
+                suffixIcon: IconButton(
+                  tooltip: _obscurePassword ? 'Lihat sandi' : 'Sembunyikan sandi',
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 20,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
-          ],
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: valid == 0 ? null : _import,
-            icon: const Icon(Icons.upload_rounded),
-            label: Text('Impor $valid anggota'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brand,
-              minimumSize: const Size.fromHeight(48),
+              validator: (v) => (v ?? '').length < 6
+                  ? 'Kata sandi minimal 6 karakter'
+                  : null,
             ),
-          ),
-        ],
+            if (_submitError != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _submitError!,
+                style: const TextStyle(
+                  color: AppColors.danger,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              key: const Key('admin-add-submit'),
+              onPressed: _submitting ? null : _submit,
+              icon: const Icon(Icons.person_add_rounded),
+              label: Text(_submitting ? 'Menyimpan...' : 'Simpan Anggota'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brand,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

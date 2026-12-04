@@ -36,7 +36,8 @@ rm -rf "$OUT"
 mkdir -p "$STAGE/deploy"
 cp -r build/web "$STAGE/web"
 # run.js = file start yang dijalankan otomatis oleh panel Betabotz.
-cp server/run.js server/index.mjs server/otp_core.mjs server/tunnel.mjs server/package.json "$STAGE/"
+cp server/run.js server/index.mjs server/otp_core.mjs server/tunnel.mjs \
+   server/user_store.mjs server/portal_data_store.mjs server/package.json "$STAGE/"
 # Secret disimpan di server/deploy/.release-secret (tidak ikut git) agar build
 # berikutnya memakai secret yang SAMA — .env lama dan plugin lama tetap cocok.
 # Untuk memakai secret yang sudah terpasang, tulis secret itu ke file tersebut.

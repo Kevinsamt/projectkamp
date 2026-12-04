@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:sambung_app/screens/member_search_page.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -26,10 +25,9 @@ class HomeTab extends StatelessWidget {
             context,
             onOpenProfile: () => onNavigateTab(4),
           ),
-          bottom: const MemberSearchBar(),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

@@ -138,9 +138,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Masuk / Daftar'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('login-mode-otp')));
+    await tester.pump();
     await tester.tap(find.text('WhatsApp'));
     await tester.pump();
-    await tester.enterText(find.byType(TextFormField), '081234567890');
+    await tester.enterText(
+      find.byKey(const Key('login-otp-contact')),
+      '081234567890',
+    );
     await tester.tap(find.text('Kirim kode via WhatsApp'));
     await tester.pumpAndSettle();
 

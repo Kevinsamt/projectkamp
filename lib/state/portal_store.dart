@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/media_service.dart';
 import 'package:sambung_app/services/otp_service.dart';
+import 'package:sambung_app/services/user_api_service.dart';
 import 'package:sambung_app/services/whatsapp_bot_otp_service.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 
@@ -10,8 +13,14 @@ import 'package:sambung_app/theme/app_colors.dart';
 /// Saat backend tersedia, ganti isi method di sini dengan pemanggilan API —
 /// widget cukup membaca/menulis lewat [PortalScope].
 class PortalStore extends ChangeNotifier {
-  PortalStore({OtpService? otpService})
-    : otpService = otpService ?? _defaultOtpService();
+  PortalStore({OtpService? otpService, UserApiService? userApi})
+    : otpService = otpService ?? _defaultOtpService(),
+      userApi = userApi ?? _defaultUserApi() {
+    if (this.userApi != null) {
+      unawaited(refreshUsersFromServer());
+      unawaited(refreshPortalFromServer());
+    }
+  }
 
   /// Server OTP sungguhan bila aplikasi di-build dengan
   /// `--dart-define=PAMAS_API_BASE_URL=...`; selain itu mode demo.
@@ -19,11 +28,19 @@ class PortalStore extends ChangeNotifier {
       ? MockOtpService()
       : WhatsAppBotOtpService(baseUrl: pamasApiBaseUrl);
 
+  static UserApiService? _defaultUserApi() =>
+      pamasApiBaseUrl.isEmpty ? null : UserApiService(baseUrl: pamasApiBaseUrl);
+
   final OtpService otpService;
+  final UserApiService? userApi;
 
   final List<PortalUser> _users = [...sampleUsers];
   final List<JobItem> _jobs = [...sampleJobs];
+  final Map<String, String> _passwords = {
+    for (final u in sampleUsers) u.id: 'pamas123',
+  };
   PortalUser? _currentUser;
+  String? _authToken;
   int _idCounter = 0;
 
   PortalUser? get currentUser => _currentUser;
@@ -51,6 +68,15 @@ class PortalStore extends ChangeNotifier {
     return null;
   }
 
+  /// Cari anggota dengan input bebas (email jika mengandung '@', atau nomor WA).
+  PortalUser? findUserByIdentifier(String identifier) {
+    final raw = identifier.trim();
+    if (raw.isEmpty) return null;
+    if (raw.contains('@')) return findUserByContact(OtpChannel.email, raw);
+    return findUserByContact(OtpChannel.whatsapp, raw) ??
+        findUserByContact(OtpChannel.email, raw);
+  }
+
   bool get isGuest => _currentUser == null;
 
   void signIn(PortalUser user) {
@@ -61,8 +87,200 @@ class PortalStore extends ChangeNotifier {
 
   void signOut() {
     _currentUser = null;
+    _authToken = null;
     _resetPersonalData(null);
     notifyListeners();
+  }
+
+  String? _takeOtpProof() {
+    final service = otpService;
+    return service is WhatsAppBotOtpService ? service.takeOtpProof() : null;
+  }
+
+  /// Muat ulang daftar anggota (atau semua akun bila admin/staff) dari server.
+  Future<void> refreshUsersFromServer() async {
+    final api = userApi;
+    if (api == null) return;
+    try {
+      final remote = await api.fetchUsers(token: _authToken);
+      if (remote.isEmpty) return;
+      if (_currentUser?.canModerate ?? false) {
+        _users
+          ..clear()
+          ..addAll(remote);
+      } else {
+        for (final item in remote) {
+          final idx = _users.indexWhere((u) => u.id == item.id);
+          if (idx >= 0) {
+            final local = _users[idx];
+            _users[idx] = item.copyWith(
+              email: item.email.isEmpty ? local.email : item.email,
+              whatsapp: item.whatsapp.isEmpty ? local.whatsapp : item.whatsapp,
+            );
+          } else {
+            _users.add(item);
+          }
+        }
+      }
+      if (_currentUser != null) {
+        final refreshedMe = userById(_currentUser!.id);
+        if (refreshedMe != null) _currentUser = refreshedMe;
+      }
+      notifyListeners();
+    } on Object {
+      // Abaikan jika server sementara tidak terjangkau.
+    }
+  }
+
+  /// Login ke server PAMAS menggunakan hasil verifikasi OTP; mengembalikan
+  /// `null` jika kontak belum terdaftar atau server gagal dihubungi.
+  Future<PortalUser?> signInWithServer({
+    required OtpChannel channel,
+    required String contact,
+  }) async {
+    final api = userApi;
+    if (api == null) return findUserByContact(channel, contact);
+    try {
+      final result = await api.login(
+        channel: channel,
+        contact: contact,
+        otpProof: _takeOtpProof(),
+      );
+      if (result == null) return null;
+      _authToken = result.token;
+      final idx = _users.indexWhere((u) => u.id == result.user.id);
+      if (idx >= 0) {
+        _users[idx] = result.user;
+      } else {
+        _users.add(result.user);
+      }
+      signIn(result.user);
+      unawaited(refreshUsersFromServer());
+      unawaited(refreshPortalFromServer());
+      return result.user;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Login memakai email atau nomor WhatsApp beserta kata sandi.
+  Future<({PortalUser? user, String? error})> signInWithPassword({
+    required String identifier,
+    required String password,
+  }) async {
+    final contact = identifier.trim();
+    final api = userApi;
+    if (api != null) {
+      try {
+        final result = await api.loginWithPassword(
+          contact: contact,
+          password: password,
+        );
+        if (result.user != null && result.token != null) {
+          _authToken = result.token;
+          final idx = _users.indexWhere((u) => u.id == result.user!.id);
+          if (idx >= 0) {
+            _users[idx] = result.user!;
+          } else {
+            _users.add(result.user!);
+          }
+          signIn(result.user!);
+          unawaited(refreshUsersFromServer());
+          unawaited(refreshPortalFromServer());
+          return (user: result.user, error: null);
+        }
+        return (
+          user: null,
+          error: result.error == 'banned'
+              ? 'Akun diblokir. Hubungi admin PAMAS.'
+              : 'Email / nomor WhatsApp atau kata sandi salah.',
+        );
+      } on Object {
+        return (
+          user: null,
+          error: 'Server tidak dapat dihubungi. Coba beberapa saat lagi.',
+        );
+      }
+    }
+
+    final user = findUserByIdentifier(contact);
+    final expected = user != null ? (_passwords[user.id] ?? 'pamas123') : null;
+    if (user == null || expected != password) {
+      return (
+        user: null,
+        error: 'Email / nomor WhatsApp atau kata sandi salah.',
+      );
+    }
+    if (!user.isActive) {
+      return (user: null, error: 'Akun diblokir. Hubungi admin PAMAS.');
+    }
+    signIn(user);
+    return (user: user, error: null);
+  }
+
+  /// Muat ulang lowongan, postingan, laporan, lamaran, & notifikasi dari server.
+  Future<void> refreshPortalFromServer() async {
+    final api = userApi;
+    if (api == null) return;
+    try {
+      final snap = await api.fetchPortal(token: _authToken);
+      _jobs
+        ..clear()
+        ..addAll(snap.jobs);
+      _posts
+        ..clear()
+        ..addAll(snap.posts);
+      if (_currentUser?.isAdmin ?? false) {
+        _reports
+          ..clear()
+          ..addAll(snap.reports);
+      }
+      if (_authToken != null && _currentUser != null) {
+        savedJobIds
+          ..clear()
+          ..addAll(snap.savedJobIds);
+        applications
+          ..clear()
+          ..addAll(snap.applications);
+        appliedJobIds
+          ..clear()
+          ..addAll(snap.applications.map((a) => a.job.id));
+        _notifications
+          ..removeWhere((n) => n.userId == _currentUser!.id)
+          ..insertAll(0, snap.notifications);
+      }
+      notifyListeners();
+    } on Object {
+      // Abaikan jika server sementara tidak terjangkau.
+    }
+  }
+
+  /// Pendaftaran anggota baru yang otomatis tersimpan di server bila aktif.
+  Future<PortalUser?> registerMemberWithServer(
+    PortalUser draft, {
+    required OtpChannel channel,
+    String? password,
+  }) async {
+    final api = userApi;
+    if (api == null) return registerMember(draft, password: password);
+    try {
+      final result = await api.register(
+        draft: draft,
+        channel: channel,
+        otpProof: _takeOtpProof(),
+        password: password,
+      );
+      if (result == null) return null;
+      _authToken = result.token;
+      _users.add(result.user);
+      if (password != null && password.isNotEmpty) {
+        _passwords[result.user.id] = password;
+      }
+      notifyListeners();
+      return result.user;
+    } on Object {
+      return null;
+    }
   }
 
   // --------------------------------------------- Data pribadi (perlu login)
@@ -95,6 +313,11 @@ class PortalStore extends ChangeNotifier {
   void toggleSave(String jobId) {
     if (!savedJobIds.add(jobId)) savedJobIds.remove(jobId);
     notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.toggleSaveJob(token, jobId).catchError((_) {}));
+    }
   }
 
   /// Mengembalikan `false` bila sudah pernah melamar.
@@ -111,6 +334,11 @@ class PortalStore extends ChangeNotifier {
       ),
     );
     notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.applyJob(token, job.id).catchError((_) {}));
+    }
     return true;
   }
 
@@ -123,18 +351,33 @@ class PortalStore extends ChangeNotifier {
     final job = draft.toJob(id: _nextId('job'), postedAgo: 'Baru saja');
     _jobs.insert(0, job);
     notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.createJob(token, job).catchError((_) {}));
+    }
     return job;
   }
 
   void updateJob(JobItem updated) {
     if (!(_currentUser?.isAdmin ?? false)) return;
     _updateJob(updated.id, (_) => updated);
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.updateJob(token, updated).catchError((_) {}));
+    }
   }
 
   void deleteJob(String jobId) {
     if (!(_currentUser?.isAdmin ?? false)) return;
     _jobs.removeWhere((j) => j.id == jobId);
     notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.deleteJob(token, jobId).catchError((_) {}));
+    }
   }
 
   void _updateJob(String jobId, JobItem Function(JobItem) change) {
@@ -180,6 +423,11 @@ class PortalStore extends ChangeNotifier {
     );
     _posts.insert(0, post);
     notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.createPost(token, post).catchError((_) {}));
+    }
     return post;
   }
 
@@ -193,6 +441,11 @@ class PortalStore extends ChangeNotifier {
       if (!liked) likes.remove(user.id);
       return post.copyWith(likedBy: likes);
     });
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.toggleLikePost(token, postId).catchError((_) {}));
+    }
     final post = findPost(postId);
     if (liked && post != null) {
       _notify(
@@ -223,6 +476,11 @@ class PortalStore extends ChangeNotifier {
         ],
       ),
     );
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.addComment(token, postId, body).catchError((_) {}));
+    }
     final post = findPost(postId);
     if (post != null) {
       final preview = body.length > 60 ? '${body.substring(0, 60)}…' : body;
@@ -270,6 +528,11 @@ class PortalStore extends ChangeNotifier {
       ),
     );
     notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.reportPost(token, postId, reason, note.trim()).catchError((_) {}));
+    }
     return true;
   }
 
@@ -291,6 +554,11 @@ class PortalStore extends ChangeNotifier {
   void dismissReports(String postId) {
     if (!(_currentUser?.isAdmin ?? false)) return;
     _resolveReports(postId, ReportStatus.dismissed);
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.dismissReports(token, postId).catchError((_) {}));
+    }
   }
 
   void _resolveReports(String postId, ReportStatus status) {
@@ -302,7 +570,14 @@ class PortalStore extends ChangeNotifier {
         changed = true;
       }
     }
-    if (changed) notifyListeners();
+    if (changed) {
+      notifyListeners();
+      final api = userApi;
+      final token = _authToken;
+      if (api != null && token != null) {
+        unawaited(api.markNotificationsRead(token).catchError((_) {}));
+      }
+    }
   }
 
   // --------------------------------------------------------- Notifikasi
@@ -330,7 +605,14 @@ class PortalStore extends ChangeNotifier {
         changed = true;
       }
     }
-    if (changed) notifyListeners();
+    if (changed) {
+      notifyListeners();
+      final api = userApi;
+      final token = _authToken;
+      if (api != null && token != null) {
+        unawaited(api.markNotificationsRead(token).catchError((_) {}));
+      }
+    }
   }
 
   /// Kirim notifikasi ke [recipientId]; aksi pada konten sendiri tidak
@@ -379,6 +661,11 @@ class PortalStore extends ChangeNotifier {
     _posts.removeWhere((p) => p.id == postId);
     _resolveReports(postId, ReportStatus.actioned);
     notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.deletePost(token, postId).catchError((_) {}));
+    }
     if (post.authorId != _currentUser?.id) {
       _notify(
         post.authorId,
@@ -467,6 +754,11 @@ class PortalStore extends ChangeNotifier {
     if (me == null || !me.isAdmin || current == null) return;
     if (current.id == me.id && updated.role != current.role) return;
     _replaceUser(updated);
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.updateUserByAdmin(token, updated));
+    }
   }
 
   /// Admin menjadikan anggota sebagai staff, atau mencabutnya.
@@ -496,7 +788,7 @@ class PortalStore extends ChangeNotifier {
   /// Pendaftaran mandiri setelah kontak lolos OTP. Akun dibuat sebagai
   /// anggota yang menunggu verifikasi staff. Mengembalikan `null` bila email
   /// atau nomor WA sudah terdaftar.
-  PortalUser? registerMember(PortalUser draft) {
+  PortalUser? registerMember(PortalUser draft, {String? password}) {
     final taken =
         findUserByContact(OtpChannel.email, draft.email) != null ||
         findUserByContact(OtpChannel.whatsapp, draft.whatsapp) != null;
@@ -522,6 +814,9 @@ class PortalStore extends ChangeNotifier {
       summary: draft.summary.trim(),
     );
     _users.add(user);
+    if (password != null && password.isNotEmpty) {
+      _passwords[user.id] = password;
+    }
     notifyListeners();
     return user;
   }
@@ -531,7 +826,13 @@ class PortalStore extends ChangeNotifier {
     final me = _currentUser;
     if (me == null || me.id != updated.id) return;
     // Peran & status tidak bisa diubah sendiri.
-    _replaceUser(updated.copyWith(role: me.role, status: me.status));
+    final next = updated.copyWith(role: me.role, status: me.status);
+    _replaceUser(next);
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.updateSelf(token, next));
+    }
   }
 
   // -------------------------------------------------- Pengaturan akun
@@ -544,13 +845,17 @@ class PortalStore extends ChangeNotifier {
   }) {
     final me = _currentUser;
     if (me == null) return;
-    _replaceUser(
-      me.copyWith(
-        notifyLikes: notifyLikes,
-        notifyComments: notifyComments,
-        showInSearch: showInSearch,
-      ),
+    final next = me.copyWith(
+      notifyLikes: notifyLikes,
+      notifyComments: notifyComments,
+      showInSearch: showInSearch,
     );
+    _replaceUser(next);
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.updateSelf(token, next));
+    }
   }
 
   /// Apakah email / nomor WA sudah dipakai akun lain.
@@ -569,11 +874,15 @@ class PortalStore extends ChangeNotifier {
           ? 'Email sudah dipakai akun lain.'
           : 'Nomor sudah dipakai akun lain.';
     }
-    _replaceUser(
-      channel == OtpChannel.email
-          ? me.copyWith(email: value.trim())
-          : me.copyWith(whatsapp: normalizePhone(value)),
-    );
+    final next = channel == OtpChannel.email
+        ? me.copyWith(email: value.trim())
+        : me.copyWith(whatsapp: normalizePhone(value));
+    _replaceUser(next);
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.updateSelf(token, next));
+    }
     return null;
   }
 
@@ -595,6 +904,11 @@ class PortalStore extends ChangeNotifier {
       (r) => r.reporterId == me.id || findPost(r.postId) == null,
     );
     _notifications.removeWhere((n) => n.userId == me.id);
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.deleteSelf(token));
+    }
     signOut();
   }
 
@@ -614,7 +928,13 @@ class PortalStore extends ChangeNotifier {
   void setAccountStatus(String userId, AccountStatus status) {
     final target = userById(userId);
     if (target == null || !canSetStatus(target, status)) return;
-    _replaceUser(target.copyWith(status: status));
+    final updated = target.copyWith(status: status);
+    _replaceUser(updated);
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.updateUserByAdmin(token, updated));
+    }
     final message = switch (status) {
       AccountStatus.active when target.status == AccountStatus.pending =>
         'Akunmu sudah diverifikasi. Selamat bergabung di PAMAS!',
@@ -629,10 +949,79 @@ class PortalStore extends ChangeNotifier {
     }
   }
 
+  /// Tambah satu anggota baru langsung oleh admin (dengan role & kata sandi).
+  Future<({PortalUser? user, String? error})> createUserByAdmin({
+    required String name,
+    required String email,
+    required String whatsapp,
+    String university = '',
+    required UserRole role,
+    required String password,
+  }) async {
+    if (!(_currentUser?.isAdmin ?? false)) {
+      return (user: null, error: 'Hanya admin yang bisa menambah akun.');
+    }
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanPhone = normalizePhone(whatsapp);
+    final exists = _users.any(
+      (u) =>
+          u.email.toLowerCase() == cleanEmail ||
+          normalizePhone(u.whatsapp) == cleanPhone,
+    );
+    if (exists) {
+      return (user: null, error: 'Email atau nomor WhatsApp sudah terdaftar.');
+    }
+
+    final draft = PortalUser(
+      id: _nextId('u'),
+      name: name.trim(),
+      email: cleanEmail,
+      whatsapp: cleanPhone,
+      role: role,
+      status: AccountStatus.active,
+      university: university.trim(),
+    );
+
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      try {
+        final res = await api.createUserByAdmin(
+          token,
+          draft,
+          password: password,
+        );
+        if (res.user != null) {
+          _users.add(res.user!);
+          _passwords[res.user!.id] = password;
+          notifyListeners();
+          return (user: res.user, error: null);
+        }
+        return (
+          user: null,
+          error: res.error == 'contact_taken'
+              ? 'Email atau nomor WhatsApp sudah terdaftar.'
+              : 'Gagal menyimpan anggota ke server.',
+        );
+      } on Object {
+        return (
+          user: null,
+          error: 'Server tidak dapat dihubungi. Coba beberapa saat lagi.',
+        );
+      }
+    }
+
+    _users.add(draft);
+    _passwords[draft.id] = password;
+    notifyListeners();
+    return (user: draft, error: null);
+  }
+
   /// Tambah anggota hasil upload data. Kontak yang sudah terdaftar dilewati.
   /// Mengembalikan jumlah anggota yang benar-benar ditambahkan.
   int importUsers(List<PortalUser> incoming) {
     var added = 0;
+    final imported = <PortalUser>[];
     for (final user in incoming) {
       final exists = _users.any(
         (u) =>
@@ -640,20 +1029,27 @@ class PortalStore extends ChangeNotifier {
             normalizePhone(u.whatsapp) == normalizePhone(user.whatsapp),
       );
       if (exists) continue;
-      _users.add(
-        PortalUser(
-          id: _nextId('u'),
-          name: user.name,
-          email: user.email,
-          whatsapp: normalizePhone(user.whatsapp),
-          // Upload data tidak pernah membuat admin.
-          role: UserRole.anggota,
-          university: user.university,
-        ),
+      final created = PortalUser(
+        id: _nextId('u'),
+        name: user.name,
+        email: user.email,
+        whatsapp: normalizePhone(user.whatsapp),
+        // Upload data tidak pernah membuat admin.
+        role: UserRole.anggota,
+        university: user.university,
       );
+      _users.add(created);
+      imported.add(created);
       added++;
     }
-    if (added > 0) notifyListeners();
+    if (added > 0) {
+      notifyListeners();
+      final api = userApi;
+      final token = _authToken;
+      if (api != null && token != null) {
+        unawaited(api.importMembers(token, imported));
+      }
+    }
     return added;
   }
 }
