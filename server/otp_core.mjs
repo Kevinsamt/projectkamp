@@ -21,9 +21,19 @@ export const DEFAULTS = {
   maxIssuesPerWindow: 5,
 };
 
-/** 08xx / +628xx / 628xx → 628xx. Mengembalikan null bila tidak valid. */
+/**
+ * 08xx / +628xx / 628xx / 628xx:device@s.whatsapp.net → 628xx.
+ * Menolak @lid, @g.us, @broadcast, @newsletter dan mengembalikan null bila tidak valid.
+ */
 export function normalizePhone(input) {
-  let digits = String(input ?? '').replace(/\D/g, '');
+  const raw = String(input ?? '').trim();
+  if (!raw || /@(lid|g\.us|broadcast|newsletter)$/i.test(raw)) return null;
+  let local = raw;
+  if (raw.includes('@')) {
+    if (!/@(s\.whatsapp\.net|c\.us)$/i.test(raw)) return null;
+    local = raw.split('@')[0];
+  }
+  let digits = local.split(':')[0].replace(/\D/g, '');
   if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
   return /^\d{10,15}$/.test(digits) ? digits : null;
 }

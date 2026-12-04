@@ -25,6 +25,9 @@ function fakeClock(start = 1_000_000) {
 test('normalizePhone menyamakan format', () => {
   assert.equal(normalizePhone('0812-3456-7890'), '6281234567890');
   assert.equal(normalizePhone('+62 812 3456 7890'), '6281234567890');
+  assert.equal(normalizePhone('6281234567890@s.whatsapp.net'), '6281234567890');
+  assert.equal(normalizePhone('6281234567890:12@s.whatsapp.net'), '6281234567890');
+  assert.equal(normalizePhone('20590000000074@lid'), null);
   assert.equal(normalizePhone('123'), null);
 });
 
@@ -220,9 +223,10 @@ test('konfigurasi: kata kunci default, alias, dan secret contoh ditolak', async 
     WHATSAPP_BOT_WEBHOOK_SECRET: 'z'.repeat(40),
     OTP_KEYWORDS: 'pamas, otp',
     OTP_LOGIN_KEYWORDS: 'LOGIN,MASUK',
+    OTP_RESET_KEYWORDS: 'RESET',
   }));
   assert.deepEqual(config.keywords, ['PAMAS', 'OTP']);
-  assert.deepEqual(legacy, ['OTP_LOGIN_KEYWORDS']);
+  assert.deepEqual(legacy, ['OTP_LOGIN_KEYWORDS', 'OTP_RESET_KEYWORDS']);
 
   ({ problems } = loadConfig({
     ...base,

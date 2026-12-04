@@ -81,8 +81,10 @@ export function loadConfig(env = process.env) {
   if (config.keywords.some((k) => !/^[A-Z0-9]{3,20}$/.test(k))) {
     problems.push('OTP_KEYWORDS harus 3–20 huruf/angka tanpa spasi');
   }
-  // Pengaturan versi lama (LOGIN/DAFTAR) sudah tidak dipakai.
-  const legacy = ['OTP_LOGIN_KEYWORDS', 'OTP_REGISTER_KEYWORDS'].filter((k) => env[k]);
+  // Pengaturan versi lama (LOGIN/DAFTAR/RESET) sudah tidak dipakai.
+  const legacy = ['OTP_LOGIN_KEYWORDS', 'OTP_REGISTER_KEYWORDS', 'OTP_RESET_KEYWORDS'].filter(
+    (k) => env[k],
+  );
   return { config, problems, legacy };
 }
 
