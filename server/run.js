@@ -50,6 +50,7 @@ async function bootstrapIfNeeded() {
       `https://github.com/${repo}/archive/refs/heads/${branch}.tar.gz`,
   ).trim();
 
+  
   console.log(`[bootstrap] Mengunduh paket PAMAS dari ${repo}@${branch}...`);
   const tmpRoot = join(here, `.tmp-boot-${Date.now()}`);
   const archive = `${tmpRoot}.tar.gz`;
@@ -98,16 +99,18 @@ async function bootstrapIfNeeded() {
 
 await bootstrapIfNeeded();
 const { startAutoUpdater } = await import('./auto_update.mjs');
+const { startConfiguredTunnel } = await import('./tunnel.mjs');
 
 let child = null;
 let shuttingDown = false;
 let restarting = false;
+let tunnelHandle = null;
 
 function spawnServer() {
   restarting = false;
   child = spawn(process.execPath, [join(here, 'index.mjs')], {
     cwd: here,
-    env: { ...baseEnv, PAMAS_SUPERVISED: '1' },
+    env: { ...baseEnv, PAMAS_SUPERVISED: '1', PAMAS_TUNNEL_MANAGED: '1' },
     stdio: 'inherit',
   });
   child.on('exit', (code, signal) => {
@@ -152,6 +155,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
     shuttingDown = true;
     updater?.stop();
+    tunnelHandle?.stop();
     if (child && child.exitCode === null) {
       child.kill(sig);
     } else {
@@ -159,6 +163,15 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
     }
   });
 }
+
+const tunnelPort = Number(process.env.SERVER_PORT || process.env.PORT || 8001);
+tunnelHandle = await startConfiguredTunnel(here, {
+  port: tunnelPort,
+  env: process.env,
+}).catch((error) => {
+  console.error('[tunnel]', error.message);
+  return null;
+});
 
 const updater = startAutoUpdater(here, {
   env: process.env,

@@ -152,3 +152,24 @@ export async function startQuickTunnel(
     },
   });
 }
+
+/**
+ * Jalankan tunnel sesuai .env/lingkungan: pakai CLOUDFLARE_TUNNEL_TOKEN bila ada,
+ * atau Quick Tunnel gratis saat di hosting tanpa .git (bila tidak dimatikan).
+ */
+export async function startConfiguredTunnel(
+  dir,
+  { port = 8001, env = process.env, log = console.log } = {},
+) {
+  const token = String(env.CLOUDFLARE_TUNNEL_TOKEN || '').trim();
+  if (token) {
+    log(`[tunnel] Di Cloudflare, arahkan public hostname ke http://localhost:${port}`);
+    return startTunnel(dir, { env, log });
+  }
+  const inHosting = !existsSync(join(dir, '..', '.git'));
+  const quickFlag = String(env.CLOUDFLARE_QUICK_TUNNEL ?? '').trim().toLowerCase();
+  const enableQuick =
+    quickFlag === '1' || quickFlag === 'true' || (quickFlag === '' && inHosting);
+  if (!enableQuick) return null;
+  return startQuickTunnel(dir, { port, env, log });
+}
