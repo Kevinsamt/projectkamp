@@ -1075,7 +1075,9 @@ void main() {
 
     await tester.tap(find.text('Anggota').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Semua'));
+    await tester.tap(find.byKey(const Key('admin-member-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Semua').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Andi Pratama'));
     await tester.pumpAndSettle();

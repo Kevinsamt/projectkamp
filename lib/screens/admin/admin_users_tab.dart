@@ -124,10 +124,9 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: portalCardDecoration(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextField(
+                child: Builder(
+                  builder: (context) {
+                    final searchField = TextField(
                       controller: _search,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
@@ -149,37 +148,83 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                           borderSide: const BorderSide(color: AppColors.border),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                    );
+                    final filterDropdown = Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(AppRadius.control),
+                        border: Border.all(color: AppColors.border),
+                      ),
                       child: Row(
                         children: [
-                          for (final f in _MemberFilter.values)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(
-                                  f == _MemberFilter.pending
-                                      ? '${f.label} (${store.users.where(f.matches).length})'
-                                      : f.label,
+                          const Icon(
+                            Icons.filter_list_rounded,
+                            size: 18,
+                            color: AppColors.textMuted,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<_MemberFilter>(
+                                key: const Key('admin-member-filter'),
+                                value: _filter,
+                                isExpanded: true,
+                                isDense: true,
+                                icon: const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 18,
+                                  color: AppColors.textSecondary,
                                 ),
-                                selected: _filter == f,
-                                showCheckmark: false,
-                                labelStyle: TextStyle(
-                                  color: _filter == f
-                                      ? Colors.white
-                                      : AppColors.textSecondary,
+                                style: const TextStyle(
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 12.5,
+                                  color: AppColors.textPrimary,
                                 ),
-                                onSelected: (_) => setState(() => _filter = f),
+                                dropdownColor: AppColors.surface,
+                                items: [
+                                  for (final f in _MemberFilter.values)
+                                    DropdownMenuItem<_MemberFilter>(
+                                      value: f,
+                                      child: Text(
+                                        f == _MemberFilter.pending
+                                            ? '${f.label} (${store.users.where(f.matches).length})'
+                                            : f.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                ],
+                                onChanged: (selected) {
+                                  if (selected != null) {
+                                    setState(() => _filter = selected);
+                                  }
+                                },
                               ),
                             ),
+                          ),
                         ],
                       ),
-                    ),
-                  ],
+                    );
+                    if (isDesktop) {
+                      return Row(
+                        children: [
+                          Expanded(child: searchField),
+                          const SizedBox(width: 10),
+                          SizedBox(width: 240, child: filterDropdown),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        searchField,
+                        const SizedBox(height: 10),
+                        filterDropdown,
+                      ],
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 14),
