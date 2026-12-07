@@ -1144,3 +1144,172 @@ test('keamanan tambahan: header CSP/X-Frame-Options, anti-enumeration reset, bat
     rmSync(webRoot, { recursive: true, force: true });
   }
 });
+
+test('staff punya akses penuh setara admin kecuali terhadap akun admin', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const portalStore = new PortalDataStore({ seedDemo: true, now: () => clock });
+  const s = createApp(
+    CONFIG,
+    {
+      store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }),
+      userStore,
+      portalStore,
+      now: () => clock,
+    },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const loginStaff = await loginTwoStep(url, 'nadia.staff@gmail.com', 'pamas123', '112233');
+    assert.equal(loginStaff.status, 200);
+    const staffToken = (await loginStaff.json()).token;
+    clock += 35_000;
+
+    // 1. Staff melihat laporan postingan di /api/portal.
+    let res = await fetch(`${url}/api/portal`, {
+      headers: { authorization: `Bearer ${staffToken}` },
+    });
+    assert.equal(res.status, 200);
+    const portalData = await res.json();
+    assert.ok(portalData.reports.length > 0, 'staff harus melihat laporan postingan');
+
+    // 2. Staff bisa membuat dan menghapus lowongan resmi.
+    res = await fetch(`${url}/api/jobs`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        title: 'Analis Cabang Medan',
+        company: 'PT PAMAS',
+        location: 'Medan',
+        employmentType: 'Full-time',
+        deadline: '2026-12-31',
+        description: 'Lowongan resmi yang dibuat staff.',
+      }),
+    });
+    assert.equal(res.status, 201);
+    const createdJob = (await res.json()).job;
+    assert.ok(createdJob?.id);
+
+    res = await fetch(`${url}/api/jobs/${createdJob.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${staffToken}` },
+    });
+    assert.equal(res.status, 200);
+
+    // 3. Staff bisa membatasi akun anggota & mengangkat menjadi staff.
+    res = await fetch(`${url}/api/users/u-andi`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ status: 'restricted', role: 'staff' }),
+    });
+    assert.equal(res.status, 200);
+    assert.equal(userStore.findById('u-andi').status, 'restricted');
+    assert.equal(userStore.findById('u-andi').role, 'staff');
+
+    // 4. Staff tidak boleh mengubah/memblokir admin atau mengangkat anggota jadi admin.
+    res = await fetch(`${url}/api/users/u-admin`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ status: 'banned' }),
+    });
+    assert.equal(res.status, 403);
+
+    res = await fetch(`${url}/api/users/u-andi`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ role: 'admin' }),
+    });
+    assert.equal(res.status, 403);
+
+    // 5. Staff bisa menghapus anggota biasa dengan OTP WhatsApp, tetap dilarang menghapus admin.
+    const staffWa = userStore.findById('u-staff').whatsapp;
+    res = await fetch(`${url}/api/otp/request`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ phone: staffWa, purpose: 'delete' }),
+    });
+    assert.equal(res.status, 200);
+    await fetch(`${url}/api/whatsapp/incoming`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
+      body: JSON.stringify({ from: staffWa, text: 'PAMAS' }),
+    });
+    res = await fetch(`${url}/api/otp/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone: staffWa, code: '112233' }),
+    });
+    assert.equal(res.status, 200);
+    const staffDeleteProof = res.headers.get('x-otp-proof');
+    assert.ok(staffDeleteProof);
+
+    res = await fetch(`${url}/api/users/u-sari`, {
+      method: 'DELETE',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ otpProof: staffDeleteProof }),
+    });
+    assert.equal(res.status, 200);
+    assert.equal(userStore.findById('u-sari'), null);
+
+    // Pakai bukti OTP baru agar benar-benar menguji penolakan role terhadap admin.
+    clock += 35_000;
+    res = await fetch(`${url}/api/otp/request`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ phone: staffWa, purpose: 'delete' }),
+    });
+    assert.equal(res.status, 200);
+    await fetch(`${url}/api/whatsapp/incoming`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
+      body: JSON.stringify({ from: staffWa, text: 'PAMAS' }),
+    });
+    res = await fetch(`${url}/api/otp/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone: staffWa, code: '112233' }),
+    });
+    assert.equal(res.status, 200);
+    const staffDeleteProof2 = res.headers.get('x-otp-proof');
+    assert.ok(staffDeleteProof2);
+
+    res = await fetch(`${url}/api/users/u-admin`, {
+      method: 'DELETE',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ otpProof: staffDeleteProof2 }),
+    });
+    assert.equal(res.status, 403);
+    assert.ok(userStore.findById('u-admin'));
+  } finally {
+    s.close();
+  }
+});

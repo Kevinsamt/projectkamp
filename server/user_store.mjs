@@ -654,7 +654,9 @@ export class UserStore {
   }
 
   deleteByAdmin(actor, targetId) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     const target = this.findById(targetId);
     if (!target) return { error: 'not_found' };
     if (target.id === actor.id || target.role === 'admin') {
@@ -674,23 +676,15 @@ export class UserStore {
     if (idx < 0) return { error: 'not_found' };
     const target = this.users[idx];
 
-    if (actor.role === 'staff') {
-      // Staff hanya boleh memverifikasi pendaftar (pending -> active) pada anggota.
-      if (
-        patch.role !== undefined && patch.role !== target.role ||
-        target.role !== 'anggota' ||
-        target.status !== 'pending' ||
-        patch.status !== 'active'
-      ) {
-        return { error: 'forbidden' };
-      }
-      const next = { ...target, status: 'active' };
-      this.users[idx] = next;
-      this._save();
-      return { user: safeUserView(next) };
+    if (target.role === 'admin' && actor.role !== 'admin') {
+      return { error: 'forbidden' };
+    }
+    if (patch.role === 'admin' && actor.role !== 'admin') {
+      return { error: 'forbidden' };
     }
 
-    // Admin penuh: boleh ubah role (kecuali diri sendiri), status, dan biodata.
+    // Staff & Admin: boleh ubah role (anggota/staff), status, dan biodata,
+    // kecuali mengubah peran/status dirinya sendiri atau akun admin lain.
     if (target.id === actor.id) {
       if (patch.role !== undefined && patch.role !== target.role) {
         return { error: 'forbidden' };
@@ -721,7 +715,9 @@ export class UserStore {
   }
 
   importMembers(actor, items) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     if (!Array.isArray(items)) return { error: 'invalid_fields' };
     const added = [];
     for (const raw of items) {
@@ -747,7 +743,9 @@ export class UserStore {
   }
 
   createUserByAdmin(actor, draft) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     const email = sanitizeString(draft.email, 160).toLowerCase();
     const phone = normalizePhone(draft.whatsapp);
     const password = typeof draft.password === 'string' ? draft.password : '';
@@ -757,7 +755,8 @@ export class UserStore {
     if (this.findByContact('email', email) || this.findByContact('whatsapp', phone)) {
       return { error: 'contact_taken' };
     }
-    const role = VALID_ROLES.has(draft.role) ? draft.role : 'anggota';
+    const requestedRole = VALID_ROLES.has(draft.role) ? draft.role : 'anggota';
+    const role = requestedRole === 'admin' && actor.role !== 'admin' ? 'staff' : requestedRole;
     const user = sanitizeUserRecord(
       {
         ...draft,

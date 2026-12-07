@@ -521,7 +521,9 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         return send(res, 404, { error: 'not_found' });
       }
       if (req.method === 'DELETE') {
-        if (actor.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+        if (actor.role !== 'admin' && actor.role !== 'staff') {
+          return send(res, 403, { error: 'forbidden' });
+        }
         const target = users.findById(targetId);
         if (!target) return send(res, 404, { error: 'not_found' });
         if (target.id === actor.id || target.role === 'admin') {

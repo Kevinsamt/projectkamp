@@ -75,7 +75,7 @@ class AccountSettingsPage extends StatelessWidget {
                     ),
                   ),
                   trailing: Text(
-                    user.isAdmin ? 'Akses penuh' : 'Diatur oleh admin',
+                    user.canModerate ? 'Akses penuh' : 'Anggota',
                     style: bodyMutedStyle(size: 12),
                   ),
                 ),

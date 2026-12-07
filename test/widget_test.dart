@@ -431,10 +431,10 @@ void main() {
     store.signIn(store.userById('u-andi')!);
     expect(store.postJob(draft), isNull);
     store.signIn(store.userById('u-staff')!);
-    expect(store.postJob(draft), isNull);
-    store.signIn(store.userById('u-admin')!);
     expect(store.postJob(draft), isNotNull);
     expect(store.jobs.first.title, 'Teller Cabang Medan');
+    store.signIn(store.userById('u-admin')!);
+    expect(store.postJob(draft), isNotNull);
   });
 
   testWidgets('Job detail opens PT profile; companies list works', (
@@ -869,7 +869,7 @@ void main() {
     },
   );
 
-  testWidgets('Staff verifies a registrant but cannot block accounts', (
+  testWidgets('Staff verifies a registrant and has full moderation actions', (
     tester,
   ) async {
     _usePhoneSize(tester);
@@ -885,9 +885,9 @@ void main() {
     await tester.tap(find.text('Rizky Ramadhan'));
     await tester.pumpAndSettle();
     expect(find.textContaining('D3 Akuntansi'), findsOneWidget);
-    // Data pribadi terlihat oleh staff.
+    // Data pribadi dan tombol moderasi penuh terlihat oleh staff.
     expect(find.text('Jenis kelamin'), findsOneWidget);
-    expect(find.text('Blokir akun'), findsNothing);
+    expect(find.text('Blokir akun'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('member-verify')));
     await tester.pumpAndSettle();
@@ -925,18 +925,28 @@ void main() {
     expect(find.text('PT Musim Mas · 2 posisi'), findsOneWidget);
   });
 
-  test('Only admin can restrict or block accounts', () {
+  test('Staff and admin can restrict or block non-admin accounts', () {
     final store = PortalStore();
     final staff = store.userById('u-staff')!;
     final admin = store.userById('u-admin')!;
+    final sari = store.userById('u-sari')!;
     final andi = store.userById('u-andi')!;
 
-    // Staff tidak bisa membatasi akun.
-    store.signIn(staff);
+    // Anggota biasa tidak bisa membatasi akun.
+    store.signIn(sari);
     store.setAccountStatus(andi.id, AccountStatus.restricted);
     expect(store.userById(andi.id)!.status, AccountStatus.active);
 
+    // Staff bisa membatasi anggota, tetapi tidak bisa membatasi admin.
+    store.signIn(staff);
+    store.setAccountStatus(andi.id, AccountStatus.restricted);
+    expect(store.userById(andi.id)!.status, AccountStatus.restricted);
+    store.setAccountStatus(admin.id, AccountStatus.restricted);
+    expect(store.userById(admin.id)!.status, AccountStatus.active);
+
     store.signIn(admin);
+    store.setAccountStatus(andi.id, AccountStatus.active);
+    expect(store.userById(andi.id)!.status, AccountStatus.active);
     store.setAccountStatus(andi.id, AccountStatus.restricted);
 
     store.signIn(store.userById(andi.id)!);
@@ -989,7 +999,7 @@ void main() {
     expect(store.hasReportedPost('post-2'), isTrue);
   });
 
-  testWidgets('Only admin sees reported posts and can remove them', (
+  testWidgets('Staff and admin see reported posts and can remove them', (
     tester,
   ) async {
     _usePhoneSize(tester);
@@ -997,11 +1007,11 @@ void main() {
     addTearDown(store.dispose);
     await tester.pumpWidget(SambungApp(store: store));
 
-    // Staff tidak melihat laporan.
+    // Staff juga melihat laporan & bisa menghapusnya.
     await _loginAs(tester, 'nadia.staff@gmail.com');
     await tester.tap(find.text('Postingan').last);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Postingan dilaporkan'), findsNothing);
+    expect(find.text('Postingan dilaporkan (1)'), findsOneWidget);
     store.signOut();
     await tester.pumpAndSettle();
 
@@ -1020,7 +1030,7 @@ void main() {
     expect(find.textContaining('Postingan dilaporkan'), findsNothing);
   });
 
-  test('Reports: once per member, hidden from staff, dismiss keeps post', () {
+  test('Reports: once per member, visible to staff/admin, dismiss keeps post', () {
     final store = PortalStore();
     store.signIn(store.userById('u-sari')!);
     expect(store.reportPost('post-2', reportReasons.first), isTrue);
@@ -1028,11 +1038,11 @@ void main() {
     // Tidak bisa melaporkan postingan sendiri.
     expect(store.reportPost('post-3', reportReasons.first), isFalse);
 
-    store.signIn(store.userById('u-staff')!);
+    store.signIn(store.userById('u-andi')!);
     expect(store.pendingReportsByPost, isEmpty);
     store.dismissReports('post-2');
 
-    store.signIn(store.userById('u-admin')!);
+    store.signIn(store.userById('u-staff')!);
     expect(store.pendingReportsByPost.keys, containsAll(['post-2', 'post-3']));
     store.dismissReports('post-2');
     expect(store.pendingReportsByPost.keys, ['post-3']);
@@ -1040,19 +1050,23 @@ void main() {
     store.dispose();
   });
 
-  test('Only admin can give or revoke the staff role', () {
+  test('Staff and admin can give or revoke staff role, not admin', () {
     final store = PortalStore();
     final andi = store.userById('u-andi')!;
-
-    store.signIn(store.userById('u-staff')!);
-    store.setRole(andi.id, UserRole.staff);
-    expect(store.userById(andi.id)!.role, UserRole.anggota);
 
     store.signIn(store.userById('u-andi')!);
     store.updateUser(andi.copyWith(role: UserRole.admin));
     expect(store.userById(andi.id)!.role, UserRole.anggota);
 
+    store.signIn(store.userById('u-staff')!);
+    store.setRole(andi.id, UserRole.staff);
+    expect(store.userById(andi.id)!.role, UserRole.staff);
+    store.setRole('u-admin', UserRole.anggota);
+    expect(store.userById('u-admin')!.role, UserRole.admin);
+
     store.signIn(store.userById('u-admin')!);
+    store.setRole(andi.id, UserRole.anggota);
+    expect(store.userById(andi.id)!.role, UserRole.anggota);
     store.setRole(andi.id, UserRole.staff);
     expect(store.userById(andi.id)!.role, UserRole.staff);
     // Admin tidak bisa mengubah perannya sendiri.
@@ -1240,7 +1254,7 @@ void main() {
     expect(store.currentUser!.isAdmin, isTrue);
   });
 
-  testWidgets('Staff settings: role managed by admin, can delete own account', (
+  testWidgets('Staff settings: full access label, can delete own account', (
     tester,
   ) async {
     _usePhoneSize(tester);
@@ -1252,7 +1266,7 @@ void main() {
     await tester.pumpAndSettle();
     await openPanelSettings(tester);
 
-    expect(find.text('Diatur oleh admin'), findsOneWidget);
+    expect(find.text('Akses penuh'), findsOneWidget);
     await tester.tap(find.byKey(const Key('settings-delete-account')));
     await tester.pumpAndSettle();
     await tester.enterText(
