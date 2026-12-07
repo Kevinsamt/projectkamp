@@ -441,7 +441,9 @@ class _LatestJobs extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(18, 16, 12, 12),
             child: Row(
               children: [
-                Expanded(child: Text('Lowongan terbaru', style: headingStyle(16))),
+                Expanded(
+                  child: Text('Lowongan terbaru', style: headingStyle(16)),
+                ),
                 if (jobs.isNotEmpty)
                   TextButton(
                     key: const Key('landing-all-jobs'),
@@ -663,18 +665,15 @@ class _HowToJoin extends StatelessWidget {
 
   static const _steps = [
     (
-      '01',
       'Daftar akun anggota',
       'Isi data diri dan riwayat pendidikan dengan nomor WhatsApp atau Gmail aktif.',
     ),
     (
-      '02',
       'Verifikasi oleh staff PAMAS',
-      'Staff memastikan setiap pendaftar adalah bagian dari jaringan alumni & mahasiswa.',
+      'Staff memastikan setiap pendaftar adalah bagian dari jaringan alumni dan mahasiswa.',
     ),
     (
-      '03',
-      'Lamar kerja & berbagi kabar',
+      'Lamar kerja dan berbagi kabar',
       'Kirim lamaran ke mitra resmi, simpan lowongan, dan ikuti diskusi di Beranda.',
     ),
   ];
@@ -686,47 +685,26 @@ class _HowToJoin extends StatelessWidget {
       children: [
         const _SectionHeader(
           'Cara bergabung',
-          subtitle: 'Tiga langkah singkat untuk mulai berpartisipasi.',
+          subtitle:
+              'Pendaftaran dibuka untuk alumni dan mahasiswa PAMAS, lalu '
+              'diverifikasi staff sebelum bisa melamar.',
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 4),
         for (var i = 0; i < _steps.length; i++) ...[
-          if (i > 0) const SizedBox(height: 14),
-          Row(
+          if (i == 0)
+            const SizedBox(height: 14)
+          else
+            const Divider(height: 28, color: AppColors.divider),
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.control),
-                  border: Border.all(color: AppColors.border),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  _steps[i].$1,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.brand,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_steps[i].$2, style: headingStyle(15)),
-                    const SizedBox(height: 2),
-                    Text(_steps[i].$3, style: bodyMutedStyle(size: 13.5)),
-                  ],
-                ),
-              ),
+              Text(_steps[i].$1, style: headingStyle(15)),
+              const SizedBox(height: 3),
+              Text(_steps[i].$2, style: bodyMutedStyle(size: 13.5)),
             ],
           ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
         FilledButton(
           key: const Key('landing-sign-in'),
           onPressed: onSignIn,

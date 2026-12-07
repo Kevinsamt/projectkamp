@@ -25,7 +25,7 @@ abstract final class AppColors {
 
   static const textPrimary = Color(0xFF0F172A);
   static const textSecondary = Color(0xFF475569);
-  static const textMuted = Color(0xFF64748B);
+  static const textMuted = Color(0xFF5E6B7E);
 
   static const tagBg = Color(0xFFF1F5F9);
   static const tagText = Color(0xFF334155);

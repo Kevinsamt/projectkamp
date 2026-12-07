@@ -824,7 +824,7 @@ const sampleCompanies = <CompanyInfo>[
     industry: 'Perbankan & Layanan Keuangan',
     location: 'Medan, Sumatera Utara',
     address: 'Jl. Imam Bonjol No. 18, Medan Kota, Sumatera Utara',
-    employeeCount: '2.500+ karyawan',
+    employeeCount: '-',
     foundedYear: '1961',
     website: 'banksumut.co.id',
     about:
@@ -842,7 +842,7 @@ const sampleCompanies = <CompanyInfo>[
     industry: 'Agribisnis & Manufaktur Terintegrasi',
     location: 'Medan, Sumatera Utara',
     address: 'Jl. KL. Yos Sudarso Km 7.8, Tanjung Mulia, Medan',
-    employeeCount: '10.000+ karyawan',
+    employeeCount: '-',
     foundedYear: '1972',
     website: 'musimmas.com',
     about:
@@ -860,7 +860,7 @@ const sampleCompanies = <CompanyInfo>[
     industry: 'Teknologi & Produk Digital',
     location: 'Jakarta Selatan / Remote',
     address: 'Jl. Kemang Raya No. 42, Jakarta Selatan',
-    employeeCount: '120+ karyawan',
+    employeeCount: '-',
     foundedYear: '2019',
     website: 'ruangkarya.id',
     about:
@@ -878,7 +878,7 @@ const sampleCompanies = <CompanyInfo>[
     industry: 'Logistik & Kepelabuhanan',
     location: 'Medan, Sumatera Utara',
     address: 'Jl. Pelabuhan II No. 1, Belawan, Medan',
-    employeeCount: '3.000+ karyawan',
+    employeeCount: '-',
     foundedYear: '2021',
     website: 'pelindomultiterminal.co.id',
     about:
