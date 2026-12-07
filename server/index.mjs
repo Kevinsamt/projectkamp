@@ -9,7 +9,14 @@
 //   GET  /api/health              → cek hidup
 //   GET  /api/otp/config          → nomor bot & kata kunci (dipakai aplikasi)
 //   POST /api/whatsapp/incoming   → dipanggil plugin bot WhatsApp
+//   POST /api/otp/request         → aplikasi membuka permintaan kode
 //   POST /api/otp/verify          → dipanggil aplikasi untuk cek kode
+//
+// Bot hanya membalas kode untuk nomor yang sedang punya permintaan dari
+// aplikasi: login (dibuka saat password benar), daftar, lupa password, atau
+// ganti nomor. Satu permintaan = satu kode: PAMAS berikutnya tidak memberi
+// kode baru sampai pengguna menekan "Kirim ulang kode" di aplikasi. Setelah
+// kode terverifikasi, permintaan ditutup.
 
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -17,7 +24,14 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { OtpStore, botReply, maskPhone, normalizePhone, secretsMatch } from './otp_core.mjs';
+import {
+  OtpStore,
+  botReply,
+  commandOf,
+  maskPhone,
+  normalizePhone,
+  secretsMatch,
+} from './otp_core.mjs';
 import { startConfiguredTunnel } from './tunnel.mjs';
 import { PortalDataStore } from './portal_data_store.mjs';
 import { UserStore, safeUserView } from './user_store.mjs';
@@ -122,6 +136,32 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
   const verifyLimiter = new IpLimiter({ limit: 30, windowMs: 5 * 60 * 1000, now });
   // Batasi tebakan kata sandi per IP.
   const loginLimiter = new IpLimiter({ limit: 20, windowMs: 5 * 60 * 1000, now });
+  const currentTime = now ?? (() => Date.now());
+
+  // Nomor yang boleh menerima kode dari bot: nomor → { expiresAt, issued }.
+  const otpRequests = new Map();
+  const OTP_REQUEST_MS = 5 * 60 * 1000;
+
+  function openOtpRequest(phone) {
+    const normalized = normalizePhone(phone);
+    if (!normalized) return;
+    otpRequests.set(normalized, {
+      expiresAt: currentTime() + OTP_REQUEST_MS,
+      issued: false,
+    });
+    if (otpRequests.size > 10_000) otpRequests.clear();
+  }
+
+  /** Permintaan kode yang masih berlaku untuk [phone], atau `undefined`. */
+  function otpRequestFor(phone) {
+    const normalized = normalizePhone(phone);
+    const request = normalized ? otpRequests.get(normalized) : undefined;
+    if (!request || request.expiresAt <= currentTime()) {
+      if (normalized) otpRequests.delete(normalized);
+      return undefined;
+    }
+    return request;
+  }
 
   function clientIp(req) {
     if (config.trustProxy) {
@@ -207,8 +247,26 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         return send(res, 401, { error: 'unauthorized' });
       }
       const body = await readJson(req);
-      const reply = botReply(otp, body, config);
       const phone = normalizePhone(body.from);
+      const isKeyword = config.keywords.includes(commandOf(body.text));
+      const request = isKeyword ? otpRequestFor(phone) : undefined;
+      let reply;
+      if (isKeyword && !request) {
+        reply =
+          'Belum ada permintaan kode untuk nomor ini. Masuk dulu di ' +
+          'aplikasi PAMAS (email/WhatsApp dan kata sandi), atau mulai daftar / ' +
+          'lupa password, lalu kirim *PAMAS* lagi.';
+      } else if (request?.issued) {
+        reply =
+          'Kode untuk permintaan ini sudah dikirim. Pakai kode di pesan ' +
+          'sebelumnya. Bila kode kedaluwarsa atau tidak sampai, tekan ' +
+          '*Kirim ulang kode* di aplikasi PAMAS, lalu kirim *PAMAS* lagi.';
+      } else {
+        reply = botReply(otp, body, config);
+        // Tandai terkirim hanya bila kode benar-benar dibuat (bukan balasan
+        // "tunggu" karena cooldown).
+        if (request && /\*\d{6}\*/.test(reply)) request.issued = true;
+      }
       console.log(
         `[otp] pesan masuk dari ${phone ? maskPhone(phone) : 'nomor tidak dikenal'}`,
       );
@@ -222,11 +280,51 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       const body = await readJson(req);
       const result = otp.verify(body.phone, body.code);
       if (result === 'success') {
+        const verifiedPhone = normalizePhone(body.phone);
+        if (verifiedPhone) otpRequests.delete(verifiedPhone);
         const otpProof = users.issueOtpProof(body.phone);
         return send(res, 200, { verified: true }, otpProof ? { 'x-otp-proof': otpProof } : {});
       }
       const status = result === 'too_many_attempts' ? 429 : 400;
       return send(res, status, { verified: false, error: result });
+    }
+
+    if (req.method === 'POST' && path === '/api/otp/request') {
+      if (!loginLimiter.allow(clientIp(req))) {
+        return send(res, 429, { error: 'rate_limited' });
+      }
+      const body = await readJson(req);
+      let phone = normalizePhone(body.phone);
+      switch (body.purpose) {
+        case 'login': {
+          // "Kirim ulang kode" saat login: hanya bila kata sandi benar.
+          const result = users.verifyLoginWithPassword(
+            String(body.contact || '').trim(),
+            typeof body.password === 'string' ? body.password : '',
+          );
+          if (result.error === 'banned') return send(res, 403, { error: 'banned' });
+          if (result.error) return send(res, 401, { error: 'invalid_credentials' });
+          phone = normalizePhone(result.user.whatsapp);
+          break;
+        }
+        case 'register':
+          if (phone && users.findByContact('whatsapp', phone)) {
+            return send(res, 409, { error: 'contact_taken' });
+          }
+          break;
+        case 'reset':
+          if (phone && !users.findByContact('whatsapp', phone)) {
+            return send(res, 404, { error: 'user_not_found' });
+          }
+          break;
+        case 'contact':
+          break;
+        default:
+          return send(res, 400, { error: 'invalid_purpose' });
+      }
+      if (!phone) return send(res, 400, { error: 'invalid_phone' });
+      openOtpRequest(phone);
+      return send(res, 200, { requested: true, ttlMinutes: OTP_REQUEST_MS / 60000 });
     }
 
     const authHeader = String(req.headers.authorization || '');
@@ -265,6 +363,10 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       // Akun tanpa nomor WhatsApp belum bisa menerima OTP (email belum punya
       // server SMTP), jadi cukup kata sandi.
       if (phone && !users.consumeOtpProof(body.otpProof, phone)) {
+        // Kata sandi benar: buka permintaan kode untuk nomor akun, kecuali
+        // permintaan sebelumnya masih berlaku (agar PAMAS tidak dibalas kode
+        // baru hanya karena tombol Masuk ditekan lagi).
+        if (!body.otpProof && !otpRequestFor(phone)) openOtpRequest(phone);
         return send(res, 401, { error: 'otp_required', otpPhone: phone });
       }
       const token = users.issueSession(result.user.id);

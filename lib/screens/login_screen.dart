@@ -107,9 +107,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final raw = _identifierController.text.trim();
     final updatedPhone = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) => ResetPasswordPage(
-          initialPhone: raw.contains('@') ? '' : raw,
-        ),
+        builder: (_) =>
+            ResetPasswordPage(initialPhone: raw.contains('@') ? '' : raw),
       ),
     );
     if (updatedPhone != null && updatedPhone.isNotEmpty && mounted) {
@@ -139,6 +138,12 @@ class _LoginScreenState extends State<LoginScreen> {
         store.otpService,
         OtpChannel.whatsapp,
         otpPhone,
+        // Untuk "Kirim ulang kode": server membuka permintaan baru hanya
+        // bila kata sandi masih benar.
+        requestData: {
+          'contact': _identifierController.text.trim(),
+          'password': _passwordController.text,
+        },
       );
       if (!mounted) return;
       if (ticket == null) {
@@ -548,7 +553,9 @@ class ResetPasswordPage extends StatefulWidget {
 
 class _ResetPasswordPageState extends State<ResetPasswordPage> {
   final _formKey = GlobalKey<FormState>();
-  late final _phoneController = TextEditingController(text: widget.initialPhone);
+  late final _phoneController = TextEditingController(
+    text: widget.initialPhone,
+  );
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
 
@@ -578,6 +585,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       store.otpService,
       OtpChannel.whatsapp,
       phone,
+      purpose: OtpPurpose.reset,
     );
     if (!mounted) return;
     if (ticket == null) {
@@ -621,26 +629,32 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       });
       return;
     }
-    showPortalSnackBar(context, 'Kata sandi berhasil diperbarui. Silakan masuk.');
+    showPortalSnackBar(
+      context,
+      'Kata sandi berhasil diperbarui. Silakan masuk.',
+    );
     Navigator.of(context).pop(phone);
   }
 
-  InputDecoration _decoration(String label, {String? hint, Widget? suffixIcon}) =>
-      InputDecoration(
-        labelText: label,
-        hintText: hint,
-        suffixIcon: suffixIcon,
-        filled: true,
-        fillColor: AppColors.surface,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.control),
-          borderSide: const BorderSide(color: AppColors.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.control),
-          borderSide: const BorderSide(color: AppColors.border),
-        ),
-      );
+  InputDecoration _decoration(
+    String label, {
+    String? hint,
+    Widget? suffixIcon,
+  }) => InputDecoration(
+    labelText: label,
+    hintText: hint,
+    suffixIcon: suffixIcon,
+    filled: true,
+    fillColor: AppColors.surface,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      borderSide: const BorderSide(color: AppColors.border),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      borderSide: const BorderSide(color: AppColors.border),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -712,8 +726,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                       'Kata sandi baru *',
                       hint: 'Minimal 6 karakter',
                       suffixIcon: IconButton(
-                        onPressed: () =>
-                            setState(() => _obscurePassword = !_obscurePassword),
+                        onPressed: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
                         icon: Icon(
                           _obscurePassword
                               ? Icons.visibility_outlined
@@ -751,7 +766,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                 SizedBox(
                   height: 50,
                   child: FilledButton(
-                    key: Key(_otpVerified ? 'reset-submit' : 'reset-verify-otp'),
+                    key: Key(
+                      _otpVerified ? 'reset-submit' : 'reset-verify-otp',
+                    ),
                     onPressed: _submitting
                         ? null
                         : (_otpVerified ? _submitNewPassword : _verifyOtpFirst),
@@ -765,8 +782,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                       _submitting
                           ? 'Memproses...'
                           : (_otpVerified
-                              ? 'Simpan Kata Sandi'
-                              : 'Verifikasi OTP WhatsApp'),
+                                ? 'Simpan Kata Sandi'
+                                : 'Verifikasi OTP WhatsApp'),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,

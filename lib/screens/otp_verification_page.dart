@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sambung_app/services/otp_service.dart';
+import 'package:sambung_app/services/whatsapp_bot_otp_service.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -15,9 +16,18 @@ Future<OtpTicket?> requestOtpTicket(
   OtpChannel channel,
   String destination, {
   OtpPurpose purpose = OtpPurpose.login,
+  Map<String, String> requestData = const {},
 }) async {
   try {
-    return await service.sendCode(channel, destination, purpose: purpose);
+    return await service.sendCode(
+      channel,
+      destination,
+      purpose: purpose,
+      requestData: requestData,
+    );
+  } on OtpRequestException catch (e) {
+    if (context.mounted) showPortalSnackBar(context, e.message);
+    return null;
   } on Object {
     if (context.mounted) {
       showPortalSnackBar(
@@ -163,16 +173,32 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
 
   Future<void> _resend() async {
     if (_ticket.viaWhatsAppBot) {
+      // Satu permintaan = satu kode: buka permintaan baru di server dulu,
+      // baru PAMAS berikutnya dibalas kode baru.
+      OtpTicket ticket;
+      try {
+        ticket = await widget.otpService.resendCode(_ticket);
+      } on OtpRequestException catch (e) {
+        if (mounted) showPortalSnackBar(context, e.message);
+        return;
+      } on Object {
+        if (mounted) {
+          showPortalSnackBar(
+            context,
+            'Server OTP tidak bisa dihubungi. Coba lagi beberapa saat lagi.',
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
       setState(() {
+        _ticket = ticket;
         _error = null;
         _codeController.clear();
       });
       return _openWhatsApp();
     }
-    final ticket = await widget.otpService.sendCode(
-      _ticket.channel,
-      _ticket.destination,
-    );
+    final ticket = await widget.otpService.resendCode(_ticket);
     if (!mounted) return;
     setState(() {
       _ticket = ticket;

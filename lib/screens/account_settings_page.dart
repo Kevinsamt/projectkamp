@@ -219,6 +219,7 @@ class AccountSettingsPage extends StatelessWidget {
       store.otpService,
       channel,
       destination,
+      purpose: OtpPurpose.contact,
     );
     if (ticket == null || !context.mounted) return;
     final verified = await navigator.push<bool>(

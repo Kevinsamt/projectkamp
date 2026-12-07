@@ -10,9 +10,13 @@ extension OtpChannelLabel on OtpChannel {
   };
 }
 
-/// Tujuan kode (masuk atau daftar). Bot WhatsApp memakai satu kata kunci
-/// untuk keduanya; tujuan hanya dipakai untuk teks di aplikasi.
-enum OtpPurpose { login, register }
+/// Tujuan kode. Bot WhatsApp memakai satu kata kunci (PAMAS) untuk semua,
+/// tapi hanya membalas kode bila server sudah mencatat permintaan untuk
+/// nomor itu: [login] dibuka server saat kata sandi benar, sisanya dibuka
+/// aplikasi lewat `/api/otp/request` sebelum halaman kode tampil. Satu
+/// permintaan hanya memberi satu kode; kode baru lewat
+/// [OtpService.resendCode] ("Kirim ulang kode").
+enum OtpPurpose { login, register, reset, contact }
 
 enum OtpVerifyResult {
   success,
@@ -34,6 +38,8 @@ class OtpTicket {
     this.debugCode,
     this.botNumber,
     this.botKeyword,
+    this.purpose = OtpPurpose.login,
+    this.requestData = const {},
   });
 
   final OtpChannel channel;
@@ -50,6 +56,11 @@ class OtpTicket {
   final String? botNumber;
   final String? botKeyword;
 
+  /// Tujuan kode & data tambahan untuk membuka permintaan lagi saat kirim
+  /// ulang (login: email/WA + kata sandi).
+  final OtpPurpose purpose;
+  final Map<String, String> requestData;
+
   bool get viaWhatsAppBot => botNumber != null;
 }
 
@@ -65,11 +76,17 @@ abstract class OtpService {
   static const resendCooldown = Duration(seconds: 60);
   static const maxAttempts = 5;
 
+  /// [requestData] = data untuk membuka ulang permintaan kode saat kirim
+  /// ulang; untuk [OtpPurpose.login] berisi `contact` & `password`.
   Future<OtpTicket> sendCode(
     OtpChannel channel,
     String destination, {
     OtpPurpose purpose = OtpPurpose.login,
+    Map<String, String> requestData = const {},
   });
+
+  /// "Kirim ulang kode": buka permintaan baru untuk tiket yang sama.
+  Future<OtpTicket> resendCode(OtpTicket ticket);
 
   Future<OtpVerifyResult> verifyCode(OtpTicket ticket, String code);
 }
@@ -90,6 +107,7 @@ class MockOtpService implements OtpService {
     OtpChannel channel,
     String destination, {
     OtpPurpose purpose = OtpPurpose.login,
+    Map<String, String> requestData = const {},
   }) async {
     final now = _clock();
     final code = List.generate(
@@ -102,11 +120,21 @@ class MockOtpService implements OtpService {
       expiresAt: now.add(OtpService.validity),
       resendAvailableAt: now.add(OtpService.resendCooldown),
       debugCode: code,
+      purpose: purpose,
+      requestData: requestData,
     );
     _pending.removeWhere((t, _) => t.destination == destination);
     _pending[ticket] = _Pending(code);
     return ticket;
   }
+
+  @override
+  Future<OtpTicket> resendCode(OtpTicket ticket) => sendCode(
+    ticket.channel,
+    ticket.destination,
+    purpose: ticket.purpose,
+    requestData: ticket.requestData,
+  );
 
   @override
   Future<OtpVerifyResult> verifyCode(OtpTicket ticket, String code) async {

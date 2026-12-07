@@ -24,6 +24,12 @@ MockClient fakeServer({List<http.Request>? log, bool down = false}) {
         200,
       );
     }
+    if (request.url.path.endsWith('/otp/request')) {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      return body['phone'] == '6281298765432' && body['purpose'] == 'register'
+          ? http.Response(jsonEncode({'error': 'contact_taken'}), 409)
+          : http.Response(jsonEncode({'requested': true}), 200);
+    }
     if (request.url.path.endsWith('/otp/verify')) {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       return body['code'] == '123456'
@@ -59,6 +65,30 @@ void main() {
         purpose: OtpPurpose.register,
       );
       expect(reg.botKeyword, 'PAMAS'); // satu kata untuk semua
+      // Selain login, aplikasi membuka permintaan kode dulu agar bot mau
+      // membalas; permintaan login dibuka server saat kata sandi benar.
+      expect(
+        log
+            .where((r) => r.url.path.endsWith('/otp/request'))
+            .map((r) => jsonDecode(r.body)),
+        [
+          {'phone': '6281234567890', 'purpose': 'register'},
+        ],
+      );
+      expect(
+        () => service.sendCode(
+          OtpChannel.whatsapp,
+          '6281298765432',
+          purpose: OtpPurpose.register,
+        ),
+        throwsA(
+          isA<OtpRequestException>().having(
+            (e) => e.message,
+            'message',
+            'Nomor WhatsApp sudah terdaftar. Silakan masuk.',
+          ),
+        ),
+      );
       expect(ticket.debugCode, isNull); // kode tidak pernah dikirim ke aplikasi
 
       expect(
@@ -163,14 +193,16 @@ void main() {
     expect(store.currentUser?.id, 'u-andi');
   });
 
-  testWidgets('Login OTP asks to send PAMAS and can resend', (
-    tester,
-  ) async {
+  testWidgets('Login OTP asks to send PAMAS and can resend', (tester) async {
     tester.view.physicalSize = const Size(420, 3200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    final log = <http.Request>[];
     final store = PortalStore(
-      otpService: WhatsAppBotOtpService(baseUrl: '/api', client: fakeServer()),
+      otpService: WhatsAppBotOtpService(
+        baseUrl: '/api',
+        client: fakeServer(log: log),
+      ),
     );
     addTearDown(store.dispose);
     await tester.pumpWidget(SambungApp(store: store));
@@ -193,8 +225,18 @@ void main() {
     // Kode belum ada di server → pesan jelas + tombol kirim ulang.
     await tester.enterText(find.byKey(const Key('otp-input')), '999999');
     await tester.pumpAndSettle();
+    // Permintaan login dibuka server saat kata sandi benar, bukan aplikasi.
+    expect(log.where((r) => r.url.path.endsWith('/otp/request')), isEmpty);
     await tester.tap(find.byKey(const Key('otp-resend')));
     await tester.pump();
+    // Kirim ulang membuka satu permintaan baru (kata sandi dicek ulang).
+    final resend = log.lastWhere((r) => r.url.path.endsWith('/otp/request'));
+    expect(jsonDecode(resend.body), {
+      'contact': 'andi@example.com',
+      'password': 'pamas123',
+      'phone': '6281234567890',
+      'purpose': 'login',
+    });
     expect(find.text('Kirim ulang kode dalam 30s'), findsOneWidget);
     expect(find.text('999999'), findsNothing); // kolom kode dikosongkan
     await tester.pump(const Duration(seconds: 31));

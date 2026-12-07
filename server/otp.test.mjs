@@ -106,14 +106,32 @@ test('HTTP: alur bot → verifikasi aplikasi', async () => {
     });
     assert.equal(res.status, 401);
 
-    res = await fetch(`${base}/api/whatsapp/incoming`, {
+    const fromBot = () =>
+      fetch(`${base}/api/whatsapp/incoming`, {
+        method: 'POST',
+        headers: { ...json, 'x-bot-webhook-secret': SECRET },
+        body: JSON.stringify({ from: '6281234567890', text: 'PAMAS' }),
+      });
+
+    // Belum ada permintaan dari aplikasi → bot tidak memberi kode.
+    res = await fromBot();
+    assert.equal(res.status, 200);
+    let { reply } = await res.json();
+    assert.match(reply, /Belum ada permintaan kode/);
+    assert.doesNotMatch(reply, /\d{6}/);
+
+    res = await fetch(`${base}/api/otp/request`, {
       method: 'POST',
-      headers: { ...json, 'x-bot-webhook-secret': SECRET },
-      body: JSON.stringify({ from: '6281234567890', text: 'PAMAS' }),
+      headers: json,
+      body: JSON.stringify({ phone: '081234567890', purpose: 'contact' }),
     });
     assert.equal(res.status, 200);
-    const { reply } = await res.json();
+    res = await fromBot();
+    ({ reply } = await res.json());
     assert.match(reply, /654321/);
+    // Satu permintaan = satu kode.
+    ({ reply } = await (await fromBot()).json());
+    assert.match(reply, /sudah dikirim/);
 
     res = await fetch(`${base}/api/otp/verify`, {
       method: 'POST',
@@ -317,6 +335,11 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
       assert.deepEqual(await res.json(), { error: 'otp_required', otpPhone: '6281200000001' });
 
       // Bukti OTP milik nomor lain (Andi) tidak bisa dipakai untuk akun admin.
+      await fetch(`${url}/api/otp/request`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: '6281234567890', purpose: 'contact' }),
+      });
       await fetch(`${url}/api/whatsapp/incoming`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
@@ -518,13 +541,19 @@ test('reset password: pakai OTP WhatsApp kata kunci PAMAS lalu login dengan sand
     await once(s, 'listening');
     const url = `http://127.0.0.1:${s.address().port}`;
     try {
-      // Minta OTP lewat bot memakai kata kunci PAMAS saja.
+      // Lupa password membuka permintaan kode, lalu PAMAS ke bot.
+      let res = await fetch(`${url}/api/otp/request`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: '081234567890', purpose: 'reset' }),
+      });
+      assert.equal(res.status, 200);
       await fetch(`${url}/api/whatsapp/incoming`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
         body: JSON.stringify({ from: '081234567890', text: 'PAMAS' }),
       });
-      let res = await fetch(`${url}/api/otp/verify`, {
+      res = await fetch(`${url}/api/otp/verify`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ phone: '081234567890', code: '556677' }),
@@ -557,4 +586,75 @@ test('reset password: pakai OTP WhatsApp kata kunci PAMAS lalu login dengan sand
       s.close();
     }
   });
+});
+
+test('bot: satu permintaan satu kode; kirim ulang lewat aplikasi; tutup setelah masuk', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  let t = 1_000_000;
+  let seq = 100000;
+  const store = new OtpStore({ secret: SECRET, now: () => t, random: () => seq++ });
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const s = createApp(CONFIG, { store, userStore });
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  const post = (path, body, headers = {}) =>
+    fetch(`${url}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+  const bot = async (from) => {
+    t += 31_000; // lewati cooldown 30 detik
+    const res = await post('/api/whatsapp/incoming', { from, text: 'PAMAS' }, {
+      'x-bot-webhook-secret': SECRET,
+    });
+    return (await res.json()).reply;
+  };
+  const andi = '6281234567890';
+  try {
+    assert.match(await bot(andi), /Belum ada permintaan kode/);
+
+    // Kata sandi salah tidak membuka permintaan.
+    let res = await post('/api/auth/login', { contact: 'andi@example.com', password: 'salah' });
+    assert.equal(res.status, 401);
+    assert.match(await bot(andi), /Belum ada permintaan kode/);
+
+    // Kata sandi benar → satu kode; PAMAS berikutnya tidak memberi kode.
+    res = await post('/api/auth/login', { contact: 'andi@example.com', password: 'pamas123' });
+    assert.equal((await res.json()).error, 'otp_required');
+    const first = (await bot(andi)).match(/\*(\d{6})\*/)[1];
+    const again = await bot(andi);
+    assert.match(again, /sudah dikirim/);
+    assert.doesNotMatch(again, /\d{6}/);
+    // Menekan Masuk lagi juga tidak membuka kode baru.
+    await post('/api/auth/login', { contact: 'andi@example.com', password: 'pamas123' });
+    assert.match(await bot(andi), /sudah dikirim/);
+
+    // Kirim ulang kode: hanya dengan kata sandi yang benar.
+    res = await post('/api/otp/request', { purpose: 'login', contact: 'andi@example.com', password: 'salah' });
+    assert.equal(res.status, 401);
+    res = await post('/api/otp/request', { purpose: 'login', contact: 'andi@example.com', password: 'pamas123' });
+    assert.equal(res.status, 200);
+    const resent = (await bot(andi)).match(/\*(\d{6})\*/)[1];
+    assert.notEqual(resent, first);
+    assert.match(await bot(andi), /sudah dikirim/);
+
+    // Masuk dengan kode terbaru; setelah itu PAMAS tidak dibalas kode.
+    res = await post('/api/otp/verify', { phone: andi, code: resent });
+    const otpProof = res.headers.get('x-otp-proof');
+    res = await post('/api/auth/login', { contact: 'andi@example.com', password: 'pamas123', otpProof });
+    assert.equal(res.status, 200);
+    assert.match(await bot(andi), /Belum ada permintaan kode/);
+
+    // Daftar: nomor yang sudah terdaftar ditolak; lupa password: nomor harus terdaftar.
+    res = await post('/api/otp/request', { phone: andi, purpose: 'register' });
+    assert.equal(res.status, 409);
+    res = await post('/api/otp/request', { phone: '6281399998888', purpose: 'reset' });
+    assert.equal(res.status, 404);
+    res = await post('/api/otp/request', { phone: andi, purpose: 'apa' });
+    assert.equal(res.status, 400);
+  } finally {
+    s.close();
+  }
 });

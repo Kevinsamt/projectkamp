@@ -69,22 +69,87 @@ class WhatsAppBotOtpService implements OtpService {
     OtpChannel channel,
     String destination, {
     OtpPurpose purpose = OtpPurpose.login,
+    Map<String, String> requestData = const {},
   }) async {
     if (channel == OtpChannel.email) {
       return _emailFallback.sendCode(channel, destination, purpose: purpose);
     }
     final config = await _loadConfig();
+    // Permintaan login sudah dibuka server saat kata sandi benar.
+    if (purpose != OtpPurpose.login) {
+      await _openRequest(destination, purpose, requestData);
+    }
+    return _ticket(config, channel, destination, purpose, requestData);
+  }
+
+  OtpTicket _ticket(
+    ({String number, String keyword, int ttlMinutes}) config,
+    OtpChannel channel,
+    String destination,
+    OtpPurpose purpose,
+    Map<String, String> requestData,
+  ) {
     final now = _clock();
     return OtpTicket(
       channel: channel,
       destination: destination,
       expiresAt: now.add(Duration(minutes: config.ttlMinutes)),
-      // Pengguna bisa meminta kode baru kapan saja dengan mengirim ulang
-      // kata kunci; server yang membatasi frekuensinya.
+      // Satu permintaan = satu kode; kode baru lewat "Kirim ulang kode".
       resendAvailableAt: now,
       botNumber: config.number,
       botKeyword: config.keyword,
+      purpose: purpose,
+      requestData: requestData,
     );
+  }
+
+  @override
+  Future<OtpTicket> resendCode(OtpTicket ticket) async {
+    if (!ticket.viaWhatsAppBot) return _emailFallback.resendCode(ticket);
+    final config = await _loadConfig();
+    await _openRequest(ticket.destination, ticket.purpose, ticket.requestData);
+    return _ticket(
+      config,
+      ticket.channel,
+      ticket.destination,
+      ticket.purpose,
+      ticket.requestData,
+    );
+  }
+
+  /// Minta server mencatat permintaan kode untuk [phone], supaya bot mau
+  /// membalas "PAMAS" dari nomor itu (satu kode per permintaan).
+  Future<void> _openRequest(
+    String phone,
+    OtpPurpose purpose,
+    Map<String, String> requestData,
+  ) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/otp/request'),
+          headers: {'content-type': 'application/json'},
+          body: jsonEncode({
+            ...requestData,
+            'phone': phone,
+            'purpose': purpose.name,
+          }),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 200) return;
+    Object? error;
+    try {
+      error = (jsonDecode(res.body) as Map<String, dynamic>)['error'];
+    } on Object {
+      error = null;
+    }
+    throw OtpRequestException(switch (error) {
+      'contact_taken' => 'Nomor WhatsApp sudah terdaftar. Silakan masuk.',
+      'user_not_found' => 'Nomor WhatsApp belum terdaftar.',
+      'invalid_credentials' => 'Email / nomor WhatsApp atau kata sandi salah.',
+      'banned' => 'Akun diblokir. Hubungi admin PAMAS.',
+      'rate_limited' => 'Terlalu banyak percobaan. Coba lagi nanti.',
+      _ => 'Server OTP tidak bisa dihubungi. Coba lagi beberapa saat lagi.',
+    });
   }
 
   @override
@@ -117,6 +182,16 @@ class WhatsAppBotOtpService implements OtpService {
       return OtpVerifyResult.unavailable;
     }
   }
+}
+
+/// Server menolak membuka permintaan kode; [message] siap ditampilkan.
+class OtpRequestException implements Exception {
+  OtpRequestException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 class OtpUnavailableException implements Exception {
