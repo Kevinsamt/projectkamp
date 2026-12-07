@@ -30,7 +30,7 @@ jobs:
       - name: Install Flutter dependencies & build web
         run: |
           flutter pub get
-          flutter build web --release --dart-define=PAMAS_API_BASE_URL=/api
+          flutter build web --release --pwa-strategy=none --dart-define=PAMAS_API_BASE_URL=/api
 
       - name: Assemble deploy bundle
         env:

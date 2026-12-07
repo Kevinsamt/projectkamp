@@ -329,55 +329,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildHeader(BuildContext context) {
     return Row(
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.brand,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-          ),
-          child: const Icon(
-            Icons.school_rounded,
-            color: Colors.white,
-            size: 22,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            RichText(
-              text: const TextSpan(
-                style: TextStyle(
-                  fontSize: 18,
-                  letterSpacing: -0.4,
-                  color: AppColors.brand,
-                ),
-                children: [
-                  TextSpan(
-                    text: 'pasukan',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  TextSpan(
-                    text: 'alumni',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Text(
-              'Career Connect',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
+        const PamasBrandMark(),
         const Spacer(),
         if (Navigator.of(context).canPop())
           IconButton(
@@ -815,45 +767,50 @@ class GuestPrompt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      padding: EdgeInsets.zero,
       children: [
-        Text(title, style: headingStyle(24)),
-        const SizedBox(height: 18),
-        Container(
-          padding: const EdgeInsets.all(28),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: AppColors.border),
+        PortalPageFrame(
+          maxWidth: 680,
+          padding: EdgeInsets.fromLTRB(
+            isDesktop ? 24 : 16,
+            isDesktop ? 24 : 18,
+            isDesktop ? 24 : 16,
+            28,
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(icon, size: 40, color: AppColors.textMuted),
-              const SizedBox(height: 12),
-              Text('Anda belum masuk', style: headingStyle(17)),
-              const SizedBox(height: 6),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: bodyMutedStyle(size: 13),
-              ),
+              Text(title, style: headingStyle(24)),
               const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton(
-                  onPressed: () => openLoginScreen(context),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.control),
+              Container(
+                padding: const EdgeInsets.all(28),
+                decoration: portalCardDecoration(elevated: true),
+                child: Column(
+                  children: [
+                    Icon(icon, size: 40, color: AppColors.textMuted),
+                    const SizedBox(height: 12),
+                    Text('Anda belum masuk', style: headingStyle(17)),
+                    const SizedBox(height: 6),
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: bodyMutedStyle(size: 13),
                     ),
-                  ),
-                  child: const Text(
-                    'Masuk / Daftar',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton(
+                        onPressed: () => openLoginScreen(context),
+                        child: const Text(
+                          'Masuk / Daftar',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

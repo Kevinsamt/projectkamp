@@ -32,84 +32,116 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
     final jobs = store.jobs;
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      padding: EdgeInsets.zero,
       children: [
-        Row(
-          children: [
-            Expanded(child: Text('Kelola Lowongan', style: headingStyle(24))),
-            FilledButton.icon(
-              onPressed: () => openAdminPostJob(context),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Unggah'),
-              style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '${jobs.length} lowongan resmi dari admin PAMAS.',
-          style: bodyMutedStyle(size: 13),
-        ),
-        const SizedBox(height: 14),
-        if (jobs.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Center(
-              child: Text(
-                'Tidak ada lowongan.',
-                style: bodyMutedStyle(size: 13),
-              ),
-            ),
+        PortalPageFrame(
+          maxWidth: 960,
+          padding: EdgeInsets.fromLTRB(
+            isDesktop ? 28 : 16,
+            isDesktop ? 24 : 18,
+            isDesktop ? 28 : 16,
+            28,
           ),
-        // Dikelompokkan per perusahaan: satu perusahaan boleh punya banyak
-        // posisi, masing-masing tercatat terpisah.
-        for (final group in _groupByCompany(jobs)) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${group.$1} · ${group.$3.length} posisi',
-                    style: headingStyle(15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Kelola Lowongan', style: headingStyle(24)),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${jobs.length} lowongan resmi dari admin PAMAS.',
+                          style: bodyMutedStyle(size: 13),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                if (group.$2.isNotEmpty)
-                  TextButton.icon(
-                    onPressed: () =>
-                        openAdminPostJob(context, companyId: group.$2),
+                  FilledButton.icon(
+                    onPressed: () => openAdminPostJob(context),
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Tambah posisi'),
+                    label: const Text('Unggah'),
                   ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              if (jobs.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(28),
+                  decoration: portalCardDecoration(),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.work_outline_rounded,
+                        size: 34,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(height: 8),
+                      Text('Tidak ada lowongan.', style: headingStyle(15)),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Tekan "Unggah" untuk mempublikasikan lowongan resmi pertama.',
+                        style: bodyMutedStyle(size: 12.5),
+                      ),
+                    ],
+                  ),
+                ),
+              for (final group in _groupByCompany(jobs)) ...[
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: portalCardDecoration(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        color: AppColors.surfaceMuted,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${group.$1} · ${group.$3.length} posisi',
+                                style: headingStyle(14.5),
+                              ),
+                            ),
+                            if (group.$2.isNotEmpty)
+                              TextButton.icon(
+                                onPressed: () => openAdminPostJob(
+                                  context,
+                                  companyId: group.$2,
+                                ),
+                                icon: const Icon(Icons.add_rounded, size: 17),
+                                label: const Text('Tambah posisi'),
+                              ),
+                          ],
+                        ),
+                      ),
+                      for (var i = 0; i < group.$3.length; i++) ...[
+                        const Divider(height: 1, color: AppColors.divider),
+                        _AdminJobRow(
+                          job: group.$3[i],
+                          onTap: () => showJobPreviewSheet(context, group.$3[i]),
+                          onEdit: () => _edit(context, store, group.$3[i]),
+                          onDelete: () => _delete(context, store, group.$3[i]),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
               ],
-            ),
+            ],
           ),
-          for (final job in group.$3) ...[
-            AdminJobCard(
-              job: job,
-              onTap: () => showJobPreviewSheet(context, job),
-              actions: [
-                IconButton(
-                  tooltip: 'Hapus',
-                  onPressed: () => _delete(context, store, job),
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: AppColors.danger,
-                  ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _edit(context, store, job),
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-          const SizedBox(height: 6),
-        ],
+        ),
       ],
     );
   }
@@ -164,5 +196,85 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
     if (ok != true || !context.mounted) return;
     store.deleteJob(job.id);
     showPortalSnackBar(context, 'Lowongan dihapus.');
+  }
+}
+
+class _AdminJobRow extends StatelessWidget {
+  const _AdminJobRow({
+    required this.job,
+    required this.onTap,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final JobItem job;
+  final VoidCallback onTap;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            CompanyLogoBox(
+              logoText: job.logoText,
+              logoSubtext: job.logoSubtext,
+              logoColor: job.logoColor,
+              size: 40,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    job.title,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${job.location} · ${job.workType} · ${job.workMode} · ${job.postedAgo}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: bodyMutedStyle(size: 12),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: 'Hapus',
+              onPressed: onDelete,
+              icon: const Icon(
+                Icons.delete_outline_rounded,
+                size: 20,
+                color: AppColors.danger,
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined, size: 15),
+              label: const Text('Edit'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.textPrimary,
+                side: const BorderSide(color: AppColors.border),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

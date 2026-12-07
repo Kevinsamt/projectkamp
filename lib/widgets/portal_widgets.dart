@@ -17,15 +17,128 @@ class PortalInfoLink extends InheritedWidget {
   bool updateShouldNotify(PortalInfoLink oldWidget) => onTap != oldWidget.onTap;
 }
 
-/// Bar atas merah PAMAS. Portal publik menampilkan ikon notifikasi (login
-/// cukup lewat tab Profil); panel admin menampilkan avatar.
-/// [bottom] (opsional) ikut berada di dalam bar, mis. kolom pencarian.
+/// Tanda merek geometris PAMAS: monogram P di kotak merah + wordmark bersih.
+class PamasBrandMark extends StatelessWidget {
+  const PamasBrandMark({this.onDark = false, this.compact = false, super.key});
+
+  final bool onDark;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final badgeBg = onDark ? Colors.white : AppColors.brand;
+    final badgeFg = onDark ? AppColors.brand : Colors.white;
+    final primaryFg = onDark ? Colors.white : AppColors.textPrimary;
+    final secondaryFg = onDark
+        ? const Color(0xCCFFFFFF)
+        : AppColors.textSecondary;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: compact ? 30 : 34,
+          height: compact ? 30 : 34,
+          decoration: BoxDecoration(
+            color: badgeBg,
+            borderRadius: BorderRadius.circular(AppRadius.control),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            'P',
+            style: TextStyle(
+              fontSize: compact ? 16 : 18,
+              fontWeight: FontWeight.w800,
+              color: badgeFg,
+              height: 1,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RichText(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              text: TextSpan(
+                style: TextStyle(
+                  fontSize: compact ? 16 : 17,
+                  letterSpacing: -0.4,
+                  color: primaryFg,
+                  height: 1.1,
+                ),
+                children: [
+                  const TextSpan(
+                    text: 'PAMAS',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  TextSpan(
+                    text: ' · Karier',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w500,
+                      color: secondaryFg,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (!compact)
+              Text(
+                'Pasukan Alumni Sofyan Tan',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w500,
+                  color: secondaryFg,
+                  height: 1.2,
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Pembungkus lebar maksimal agar halaman di layar desktop tetap proporsional
+/// dan tidak melar memenuhi layar penuh.
+class PortalPageFrame extends StatelessWidget {
+  const PortalPageFrame({
+    required this.child,
+    this.maxWidth = 1120,
+    this.padding = EdgeInsets.zero,
+    super.key,
+  });
+
+  final Widget child;
+  final double maxWidth;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
+/// Bar atas bersih PAMAS dengan garis aksen merah tipis di atas dan pembatas
+/// bawah. Pada layar lebar kontennya otomatis rata tengah maksimal 1120px.
 class PortalTopBar extends StatelessWidget {
   const PortalTopBar({
     this.onAvatarTap,
     this.onNotificationsTap,
     this.initials,
     this.bottom,
+    this.center,
+    this.extraActions = const [],
     super.key,
   });
 
@@ -35,47 +148,35 @@ class PortalTopBar extends StatelessWidget {
   /// Diisi = tampilkan avatar (panel admin); `null` = ikon notifikasi.
   final String? initials;
   final Widget? bottom;
+  final Widget? center;
+  final List<Widget> extraActions;
 
   @override
   Widget build(BuildContext context) {
     final onInfo = initials == null ? PortalInfoLink.maybeOf(context) : null;
-    return ColoredBox(
-      color: AppColors.brand,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 10, 8, bottom == null ? 10 : 14),
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(
+          top: BorderSide(color: AppColors.brand, width: 3),
+          bottom: BorderSide(color: AppColors.border),
+        ),
+      ),
+      child: PortalPageFrame(
+        padding: EdgeInsets.fromLTRB(16, 10, 12, bottom == null ? 10 : 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                const Icon(Icons.school_rounded, color: Colors.white, size: 24),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: RichText(
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    text: const TextSpan(
-                      style: TextStyle(
-                        fontSize: 18,
-                        letterSpacing: -0.3,
-                        color: Colors.white,
-                      ),
-                      children: [
-                        TextSpan(
-                          text: 'pasukan',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        TextSpan(
-                          text: 'alumni',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w400,
-                            color: Color(0xD9FFFFFF),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                PamasBrandMark(compact: compact),
+                if (center != null) ...[
+                  const SizedBox(width: 24),
+                  Expanded(child: center!),
+                ] else
+                  const Spacer(),
+                ...extraActions,
                 if (onInfo != null)
                   IconButton(
                     key: const Key('top-bar-info'),
@@ -83,21 +184,25 @@ class PortalTopBar extends StatelessWidget {
                     onPressed: onInfo,
                     icon: const Icon(
                       Icons.info_outline_rounded,
-                      color: Colors.white,
+                      color: AppColors.textSecondary,
+                      size: 21,
                     ),
                   ),
                 if (initials == null)
-                  NotificationBell(onTap: onNotificationsTap ?? () {})
+                  NotificationBell(
+                    onTap: onNotificationsTap ?? () {},
+                    color: AppColors.textSecondary,
+                  )
                 else
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.only(left: 4),
                     child: InkWell(
                       key: const Key('top-bar-avatar'),
                       onTap: onAvatarTap,
                       customBorder: const CircleBorder(),
                       child: CircleAvatar(
                         radius: 17,
-                        backgroundColor: Colors.white,
+                        backgroundColor: AppColors.brandSoft,
                         child: Text(
                           initials!,
                           style: const TextStyle(
@@ -113,7 +218,7 @@ class PortalTopBar extends StatelessWidget {
             ),
             if (bottom != null) ...[
               const SizedBox(height: 10),
-              Padding(padding: const EdgeInsets.only(right: 8), child: bottom!),
+              bottom!,
             ],
           ],
         ),
@@ -287,19 +392,8 @@ class JobOpportunityCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         width: width,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x080F172A),
-              blurRadius: 12,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
+        padding: const EdgeInsets.all(18),
+        decoration: portalCardDecoration(elevated: true),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,

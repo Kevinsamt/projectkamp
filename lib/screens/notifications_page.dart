@@ -6,9 +6,14 @@ import 'package:sambung_app/widgets/feed_widgets.dart';
 
 /// Ikon lonceng di bar atas dengan badge jumlah notifikasi belum dibaca.
 class NotificationBell extends StatelessWidget {
-  const NotificationBell({required this.onTap, super.key});
+  const NotificationBell({
+    required this.onTap,
+    this.color = AppColors.textSecondary,
+    super.key,
+  });
 
   final VoidCallback onTap;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -17,11 +22,11 @@ class NotificationBell extends StatelessWidget {
       key: const Key('notification-bell'),
       tooltip: 'Notifikasi',
       onPressed: onTap,
-      color: Colors.white,
+      color: color,
       icon: Badge(
         isLabelVisible: unread > 0,
-        backgroundColor: Colors.white,
-        textColor: AppColors.brand,
+        backgroundColor: AppColors.brand,
+        textColor: Colors.white,
         label: Text('$unread'),
         child: const Icon(Icons.notifications_none_rounded),
       ),

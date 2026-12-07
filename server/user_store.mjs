@@ -159,13 +159,28 @@ export const DEMO_USERS = [
 // Produksi mulai bersih tanpa akun dummy; demo hanya dipakai oleh unit test.
 export const DEFAULT_USERS = [];
 
-const DUMMY_USER_EMAILS = new Map(
-  DEMO_USERS.map((u) => [u.id, String(u.email || '').toLowerCase()]),
-);
+const LEGACY_DUMMY_USERS = [
+  ['u-rizky', 'rizky@example.com'],
+  ['u-maya', 'maya@example.com'],
+  ['u-dinda', 'dinda@example.com'],
+  ['u-putra', 'putra@example.com'],
+];
+
+const DUMMY_USER_EMAILS = new Map();
+for (const u of DEMO_USERS) {
+  const email = String(u.email || '').toLowerCase();
+  if (!DUMMY_USER_EMAILS.has(u.id)) DUMMY_USER_EMAILS.set(u.id, new Set());
+  if (email) DUMMY_USER_EMAILS.get(u.id).add(email);
+}
+for (const [id, email] of LEGACY_DUMMY_USERS) {
+  if (!DUMMY_USER_EMAILS.has(id)) DUMMY_USER_EMAILS.set(id, new Set());
+  DUMMY_USER_EMAILS.get(id).add(email);
+}
 
 function isDummyDemoUser(user) {
-  const expectedEmail = DUMMY_USER_EMAILS.get(user?.id);
-  return Boolean(expectedEmail && String(user?.email || '').toLowerCase() === expectedEmail);
+  const expectedEmails = DUMMY_USER_EMAILS.get(user?.id);
+  const actualEmail = String(user?.email || '').toLowerCase();
+  return Boolean(expectedEmails && expectedEmails.has(actualEmail));
 }
 
 function sanitizeString(value, maxLen = 400) {

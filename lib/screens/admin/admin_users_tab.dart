@@ -64,135 +64,195 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
       ].any((f) => f.toLowerCase().contains(q));
     }).toList();
 
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+      padding: EdgeInsets.zero,
       children: [
-        Row(
-          children: [
-            Expanded(child: Text('Anggota', style: headingStyle(24))),
-            if (store.userApi != null)
-              IconButton(
-                tooltip: 'Segarkan dari server',
-                onPressed: () async {
-                  await store.refreshUsersFromServer();
-                  if (context.mounted) {
-                    showPortalSnackBar(context, 'Data anggota disegarkan.');
-                  }
-                },
-                icon: const Icon(Icons.refresh_rounded, color: AppColors.brand),
-              ),
-            if (isAdmin)
-              OutlinedButton.icon(
-                key: const Key('admin-open-add-member'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AdminUploadPage(),
-                  ),
-                ),
-                icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                label: const Text('Tambah anggota'),
-              ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Verifikasi pendaftar dan tinjau profil lengkap anggota.',
-          style: bodyMutedStyle(size: 13),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _search,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            hintText: 'Cari nama, email, pendidikan, atau keahlian',
-            prefixIcon: const Icon(Icons.search_rounded),
-            filled: true,
-            fillColor: AppColors.surface,
-            isDense: true,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.control),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.control),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
+        PortalPageFrame(
+          maxWidth: 960,
+          padding: EdgeInsets.fromLTRB(
+            isDesktop ? 28 : 16,
+            isDesktop ? 24 : 18,
+            isDesktop ? 28 : 16,
+            28,
           ),
-        ),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final f in _MemberFilter.values)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(
-                      f == _MemberFilter.pending
-                          ? '${f.label} (${store.users.where(f.matches).length})'
-                          : f.label,
+              Row(
+                children: [
+                  Expanded(child: Text('Anggota', style: headingStyle(24))),
+                  if (store.userApi != null)
+                    IconButton(
+                      tooltip: 'Segarkan dari server',
+                      onPressed: () async {
+                        await store.refreshUsersFromServer();
+                        if (context.mounted) {
+                          showPortalSnackBar(
+                            context,
+                            'Data anggota disegarkan.',
+                          );
+                        }
+                      },
+                      icon: const Icon(
+                        Icons.refresh_rounded,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                    selected: _filter == f,
-                    showCheckmark: false,
-                    labelStyle: TextStyle(
-                      color: _filter == f
-                          ? Colors.white
-                          : AppColors.textSecondary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12.5,
+                  if (isAdmin)
+                    FilledButton.icon(
+                      key: const Key('admin-open-add-member'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminUploadPage(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                      label: const Text('Tambah anggota'),
                     ),
-                    onSelected: (_) => setState(() => _filter = f),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Verifikasi pendaftar dan tinjau profil lengkap anggota.',
+                style: bodyMutedStyle(size: 13),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: portalCardDecoration(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'Cari nama, email, pendidikan, atau keahlian',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        filled: true,
+                        fillColor: AppColors.background,
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppRadius.control,
+                          ),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppRadius.control,
+                          ),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final f in _MemberFilter.values)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(
+                                  f == _MemberFilter.pending
+                                      ? '${f.label} (${store.users.where(f.matches).length})'
+                                      : f.label,
+                                ),
+                                selected: _filter == f,
+                                showCheckmark: false,
+                                labelStyle: TextStyle(
+                                  color: _filter == f
+                                      ? Colors.white
+                                      : AppColors.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12.5,
+                                ),
+                                onSelected: (_) => setState(() => _filter = f),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (users.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(28),
+                  decoration: portalCardDecoration(),
+                  child: Center(
+                    child: Text(
+                      'Tidak ada anggota di kategori ini.',
+                      style: bodyMutedStyle(size: 13),
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: portalCardDecoration(),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < users.length; i++) ...[
+                        if (i > 0)
+                          const Divider(height: 1, color: AppColors.divider),
+                        ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 6,
+                          ),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  MemberReviewPage(userId: users[i].id),
+                            ),
+                          ),
+                          leading: InitialsAvatar(name: users[i].name),
+                          title: Text(
+                            users[i].name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          subtitle: Text(
+                            [
+                              if (users[i].canModerate) users[i].role.label,
+                              if (users[i].university.isNotEmpty)
+                                users[i].university,
+                              if (users[i].education.isNotEmpty)
+                                users[i].education,
+                              if (users[i].email.isNotEmpty) users[i].email,
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: bodyMutedStyle(size: 12),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _StatusChip(status: users[i].status),
+                              const SizedBox(width: 6),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                                color: AppColors.textMuted,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        if (users.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Center(
-              child: Text(
-                'Tidak ada anggota di kategori ini.',
-                style: bodyMutedStyle(size: 13),
-              ),
-            ),
-          ),
-        for (final user in users)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Material(
-              color: AppColors.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                side: const BorderSide(color: AppColors.border),
-              ),
-              child: ListTile(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => MemberReviewPage(userId: user.id),
-                  ),
-                ),
-                leading: InitialsAvatar(name: user.name),
-                title: Text(
-                  user.name,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  [
-                    if (user.canModerate) user.role.label,
-                    if (user.university.isNotEmpty) user.university,
-                    if (user.education.isNotEmpty) user.education,
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: bodyMutedStyle(size: 12),
-                ),
-                trailing: _StatusChip(status: user.status),
-              ),
-            ),
-          ),
       ],
     );
   }

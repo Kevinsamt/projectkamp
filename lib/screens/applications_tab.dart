@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/portal_widgets.dart';
 
 class ApplicationsTab extends StatelessWidget {
   const ApplicationsTab({
@@ -16,55 +17,66 @@ class ApplicationsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      padding: EdgeInsets.zero,
       children: [
-        Text('Lamaran Saya', style: headingStyle(24)),
-        const SizedBox(height: 6),
-        Text(
-          'Pantau progres seleksi dan jadwal wawancara secara langsung.',
-          style: bodyMutedStyle(size: 13),
-        ),
-        const SizedBox(height: 18),
-        if (applications.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.description_outlined,
-                  size: 38,
-                  color: AppColors.textMuted,
-                ),
-                const SizedBox(height: 10),
-                Text('Belum ada lamaran aktif', style: headingStyle(16)),
-                const SizedBox(height: 6),
-                Text(
-                  'Mulai lamar lowongan dari mitra perusahaan atau referral alumni.',
-                  textAlign: TextAlign.center,
-                  style: bodyMutedStyle(size: 12.5),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: onBrowseJobs,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
+        PortalPageFrame(
+          maxWidth: 820,
+          padding: EdgeInsets.fromLTRB(
+            isDesktop ? 24 : 16,
+            isDesktop ? 24 : 18,
+            isDesktop ? 24 : 16,
+            28,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Lamaran Saya', style: headingStyle(24)),
+              const SizedBox(height: 6),
+              Text(
+                'Pantau progres seleksi dan jadwal wawancara secara langsung.',
+                style: bodyMutedStyle(size: 13),
+              ),
+              const SizedBox(height: 18),
+              if (applications.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(28),
+                  decoration: portalCardDecoration(),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.description_outlined,
+                        size: 38,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(height: 10),
+                      Text('Belum ada lamaran aktif', style: headingStyle(16)),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Mulai lamar lowongan dari mitra perusahaan atau referral alumni.',
+                        textAlign: TextAlign.center,
+                        style: bodyMutedStyle(size: 12.5),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: onBrowseJobs,
+                        child: const Text('Cari Lowongan'),
+                      ),
+                    ],
                   ),
-                  child: const Text('Cari Lowongan'),
-                ),
-              ],
-            ),
-          )
-        else
-          for (final app in applications) ...[
-            _ApplicationCard(application: app, onTap: () => onOpenJob(app.job)),
-            const SizedBox(height: 14),
-          ],
+                )
+              else
+                for (final app in applications) ...[
+                  _ApplicationCard(
+                    application: app,
+                    onTap: () => onOpenJob(app.job),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+            ],
+          ),
+        ),
       ],
     );
   }
