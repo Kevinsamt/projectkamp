@@ -23,7 +23,7 @@ class PortalStore extends ChangeNotifier {
   }) : otpService = otpService ?? _defaultOtpService(),
        userApi = userApi ?? _defaultUserApi(),
        seedDemo = seedDemo ?? (userApi == null && pamasApiBaseUrl.isEmpty),
-       _sessionStorage = sessionStorage ?? SharedPrefsSessionStorage(),
+       _sessionStorage = sessionStorage ?? SessionStorage.platformDefault(),
        _clock = clock ?? DateTime.now {
     if (this.seedDemo) {
       _users.addAll(sampleUsers);
@@ -331,8 +331,8 @@ class PortalStore extends ChangeNotifier {
     required String phone,
     required String newPassword,
   }) async {
-    if (newPassword.length < 6) {
-      return (ok: false, error: 'Kata sandi minimal 6 karakter.');
+    if (newPassword.length < 8) {
+      return (ok: false, error: 'Kata sandi minimal 8 karakter.');
     }
     final normalized = normalizePhone(phone);
     final api = userApi;
@@ -1025,9 +1025,10 @@ class PortalStore extends ChangeNotifier {
     return other != null && other.id != exceptId;
   }
 
-  /// Ganti email/WA login setelah kontak baru lolos OTP. Mengembalikan pesan
-  /// error, atau `null` bila berhasil.
-  String? changeMyContact(OtpChannel channel, String value) {
+  /// Ganti email/WA login setelah OTP WhatsApp berhasil (nomor baru untuk
+  /// ganti nomor, nomor akun untuk ganti email). Bukti OTP ikut dikirim ke
+  /// server. Mengembalikan pesan error, atau `null` bila berhasil.
+  Future<String?> changeMyContact(OtpChannel channel, String value) async {
     final me = _currentUser;
     if (me == null) return 'Belum masuk.';
     if (isContactTaken(channel, value, exceptId: me.id)) {
@@ -1038,12 +1039,25 @@ class PortalStore extends ChangeNotifier {
     final next = channel == OtpChannel.email
         ? me.copyWith(email: value.trim())
         : me.copyWith(whatsapp: normalizePhone(value));
-    _replaceUser(next);
     final api = userApi;
     final token = _authToken;
     if (api != null && token != null) {
-      unawaited(api.updateSelf(token, next));
+      try {
+        final saved = await api.updateSelf(
+          token,
+          next,
+          otpProof: _takeOtpProof(),
+        );
+        if (saved == null) {
+          return 'Gagal menyimpan. Verifikasi OTP WhatsApp lalu coba lagi.';
+        }
+        _replaceUser(saved);
+      } on Object {
+        return 'Server tidak dapat dihubungi. Coba beberapa saat lagi.';
+      }
+      return null;
     }
+    _replaceUser(next);
     return null;
   }
 

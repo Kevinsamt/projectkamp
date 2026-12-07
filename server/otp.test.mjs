@@ -451,24 +451,49 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
       assert.equal(adminBody.user.role, 'admin');
       assert.equal(adminBody.user.passwordHash, undefined);
 
-      // Register anggota baru pakai password lalu login lagi pakai password.
-      res = await fetch(`${url}/api/auth/register`, {
+      // Register anggota baru: wajib OTP WhatsApp nomor yang didaftarkan
+      // (dulu kanal "email" bisa daftar tanpa verifikasi apa pun).
+      const budi = {
+        channel: 'email',
+        password: 'rahasia123',
+        user: { name: 'Budi Siregar', email: 'budi@gmail.com', whatsapp: '081355556666' },
+      };
+      const register = (body) =>
+        fetch(`${url}/api/auth/register`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      res = await register(budi);
+      assert.equal(res.status, 401);
+      assert.equal((await res.json()).error, 'otp_required');
+      await fetch(`${url}/api/otp/request`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          channel: 'email',
-          password: 'rahasia123',
-          user: {
-            name: 'Budi Siregar',
-            email: 'budi@gmail.com',
-            whatsapp: '081355556666',
-          },
-        }),
+        body: JSON.stringify({ phone: '081355556666', purpose: 'register' }),
       });
+      await fetch(`${url}/api/whatsapp/incoming`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
+        body: JSON.stringify({ from: '6281355556666', text: 'PAMAS' }),
+      });
+      res = await fetch(`${url}/api/otp/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: '081355556666', code: '246810' }),
+      });
+      const budiProof = res.headers.get('x-otp-proof');
+      assert.ok(budiProof);
+      res = await register({ ...budi, otpProof: budiProof });
       assert.equal(res.status, 201);
-      res = await loginTwoStep(url, 'budi@gmail.com', 'rahasia123', '246810');
-      assert.equal(res.status, 200);
       assert.equal((await res.json()).user.name, 'Budi Siregar');
+      // Login lagi: kata sandi benar → lanjut OTP ke nomor Budi.
+      res = await fetch(`${url}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ contact: 'budi@gmail.com', password: 'rahasia123' }),
+      });
+      assert.deepEqual(await res.json(), { error: 'otp_required', otpPhone: '6281355556666' });
 
       // Admin tambah akun satu per satu dengan role staff + kata sandi.
       res = await fetch(`${url}/api/users`, {
@@ -588,7 +613,6 @@ test('reset password: pakai OTP WhatsApp kata kunci PAMAS lalu login dengan sand
   });
 });
 
-<<<<<<< Updated upstream
 test('bot: satu permintaan satu kode; kirim ulang lewat aplikasi; tutup setelah masuk', async () => {
   const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
   let t = 1_000_000;
@@ -657,7 +681,9 @@ test('bot: satu permintaan satu kode; kirim ulang lewat aplikasi; tutup setelah 
     assert.equal(res.status, 400);
   } finally {
     s.close();
-=======
+  }
+});
+
 test('UserStore membersihkan dummy lama (termasuk legacy example.com) tanpa menghapus akun asli', async () => {
   const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -685,7 +711,6 @@ test('UserStore membersihkan dummy lama (termasuk legacy example.com) tanpa meng
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
->>>>>>> Stashed changes
   }
 });
 
@@ -766,4 +791,68 @@ test('HTTP: login web/aplikasi memberi masa berlaku berbeda; logout menghapus se
   } finally {
     s.close();
   }
+});
+
+test('keamanan akun: ganti kontak/sandi butuh OTP/sandi lama; reset menutup sesi; sandi min 8', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const users = new UserStore({ initialUsers: DEMO_USERS });
+  const andi = users.findById('u-andi');
+  const s1 = users.issueSession('u-andi', { client: 'app' });
+  const s2 = users.issueSession('u-andi', { client: 'web' });
+  const proofs = new Set();
+  const consumeProof = (proof, phone) =>
+    proofs.delete(`${proof}:${phone}`);
+  const update = (patch, token = s1.token) =>
+    users.updateSelf(users.findById('u-andi'), patch, { consumeProof, currentToken: token });
+
+  // Profil biasa (kontak tidak berubah) tidak butuh OTP.
+  assert.equal(update({ ...andi, city: 'Binjai' }).user.city, 'Binjai');
+
+  // Ganti nomor WA tanpa bukti OTP nomor baru → ditolak.
+  assert.equal(update({ whatsapp: '081399990000' }).error, 'otp_required');
+  proofs.add('p1:6281234567890'); // bukti untuk nomor LAMA tidak cukup
+  assert.equal(update({ whatsapp: '081399990000', otpProof: 'p1' }).error, 'otp_required');
+  proofs.add('p2:6281399990000');
+  assert.equal(update({ whatsapp: '081399990000', otpProof: 'p2' }).user.whatsapp, '6281399990000');
+
+  // Ganti email butuh OTP ke nomor WA akun saat ini.
+  assert.equal(update({ email: 'andi.baru@example.com' }).error, 'otp_required');
+  proofs.add('p3:6281399990000');
+  assert.equal(
+    update({ email: 'andi.baru@example.com', otpProof: 'p3' }).user.email,
+    'andi.baru@example.com',
+  );
+
+  // Ganti sandi butuh sandi lama; sandi baru minimal 8; sesi lain ditutup.
+  assert.equal(update({ password: 'SandiBaru123' }).error, 'invalid_credentials');
+  assert.equal(
+    update({ password: 'pendek', currentPassword: 'pamas123' }).error,
+    'weak_password',
+  );
+  assert.ok(update({ password: 'SandiBaru123', currentPassword: 'pamas123' }).user);
+  assert.equal(users.userForToken(s1.token)?.id, 'u-andi'); // sesi yang dipakai tetap
+  assert.equal(users.userForToken(s2.token), null); // sesi lain keluar
+  assert.equal(users.findById('u-andi').password, undefined);
+
+  // Reset sandi lewat OTP menutup SEMUA sesi (mis. HP yang hilang).
+  assert.equal(users.resetPasswordWithOtp('081399990000', 'pendek').error, 'invalid_fields');
+  assert.ok(users.resetPasswordWithOtp('081399990000', 'SandiLagi123').user);
+  assert.equal(users.userForToken(s1.token), null);
+
+  // Daftar tanpa / dengan sandi pendek ditolak.
+  assert.equal(
+    users.registerMember({ name: 'X', email: 'x@contoh.id', whatsapp: '081311110000' }).error,
+    'weak_password',
+  );
+});
+
+test('file data akun hanya bisa dibaca pemiliknya (0600)', async () => {
+  const { mkdtempSync, statSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const dataFile = join(mkdtempSync(join(tmpdir(), 'pamas-perm-')), 'users.json');
+  const store = new UserStore({ dataFile, initialUsers: DEMO_USERS });
+  store.issueSession('u-andi');
+  assert.equal(statSync(dataFile).mode & 0o777, 0o600);
 });

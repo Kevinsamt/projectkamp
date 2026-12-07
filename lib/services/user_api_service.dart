@@ -235,12 +235,18 @@ class UserApiService {
     return (ok: false, error: '${data['error'] ?? 'failed'}');
   }
 
-  Future<PortalUser?> updateSelf(String token, PortalUser user) async {
+  /// Simpan profil sendiri. Ganti nomor WA / email wajib menyertakan
+  /// [otpProof] (bukti OTP WhatsApp); server menolak tanpa bukti itu.
+  Future<PortalUser?> updateSelf(
+    String token,
+    PortalUser user, {
+    String? otpProof,
+  }) async {
     final res = await _client
         .patch(
           Uri.parse('$_baseUrl/me'),
           headers: _headers(token),
-          body: jsonEncode(user.toJson()),
+          body: jsonEncode({...user.toJson(), 'otpProof': ?otpProof}),
         )
         .timeout(_timeout);
     if (res.statusCode != 200) return null;

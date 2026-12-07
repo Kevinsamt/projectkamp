@@ -1163,7 +1163,7 @@ void main() {
     expect(find.text('Anda belum masuk'), findsOneWidget);
   });
 
-  test('Settings: notification and search privacy preferences', () {
+  test('Settings: notification and search privacy preferences', () async {
     final store = PortalStore();
     store.signIn(store.userById('u-andi')!);
     store.updateMySettings(notifyLikes: false, showInSearch: false);
@@ -1175,7 +1175,7 @@ void main() {
     expect(store.searchMembers('andi'), isEmpty);
     // Email Andi tidak boleh dipakai akun lain.
     expect(
-      store.changeMyContact(OtpChannel.email, 'andi@example.com'),
+      await store.changeMyContact(OtpChannel.email, 'andi@example.com'),
       isNotNull,
     );
 

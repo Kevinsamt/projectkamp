@@ -17,6 +17,17 @@ export const DEFAULT_DEMO_PASSWORD = 'pamas123';
  */
 export const WEB_SESSION_MS = 24 * 60 * 60 * 1000;
 
+/** Panjang minimal kata sandi akun (daftar, reset, ganti, dibuat admin). */
+export const MIN_PASSWORD_LENGTH = 8;
+
+function validPassword(password) {
+  return (
+    typeof password === 'string' &&
+    password.length >= MIN_PASSWORD_LENGTH &&
+    password.length <= 256
+  );
+}
+
 /** Token sesi hanya disimpan sebagai hash di disk. */
 function hashToken(token) {
   return createHash('sha256').update(String(token)).digest('hex');
@@ -378,7 +389,11 @@ export class UserStore {
       tokenHash,
       ...s,
     }));
-    writeFileSync(tmp, JSON.stringify({ users: this.users, sessions }, null, 2), 'utf8');
+    // 0600: berisi hash kata sandi & sesi, hanya bisa dibaca pemilik proses.
+    writeFileSync(tmp, JSON.stringify({ users: this.users, sessions }, null, 2), {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
     renameSync(tmp, this.dataFile);
   }
 
@@ -435,6 +450,20 @@ export class UserStore {
     return user;
   }
 
+  /** Tutup semua sesi milik [userId] (mis. setelah kata sandi diganti). */
+  revokeUserSessions(userId, { exceptToken = null } = {}) {
+    const keep = exceptToken ? hashToken(exceptToken) : null;
+    let removed = 0;
+    for (const [key, session] of this.sessions.entries()) {
+      if (session.userId === userId && key !== keep) {
+        this.sessions.delete(key);
+        removed += 1;
+      }
+    }
+    if (removed > 0) this._save();
+    return removed;
+  }
+
   /** Keluar: hapus sesi ini dari server. */
   revokeSession(token) {
     if (!token || typeof token !== 'string') return false;
@@ -480,7 +509,7 @@ export class UserStore {
 
   resetPasswordWithOtp(rawPhone, newPassword) {
     const phone = normalizePhone(rawPhone);
-    if (!phone || typeof newPassword !== 'string' || newPassword.length < 6) {
+    if (!phone || !validPassword(newPassword)) {
       return { error: 'invalid_fields' };
     }
     const idx = this.users.findIndex((u) => normalizePhone(u.whatsapp) === phone);
@@ -488,6 +517,8 @@ export class UserStore {
     const cur = this.users[idx];
     if (cur.status === 'banned') return { error: 'banned' };
     this.users[idx] = { ...cur, passwordHash: hashPassword(newPassword) };
+    // Sesi lama (mis. dari HP yang hilang) ikut ditutup.
+    this.revokeUserSessions(cur.id);
     this._save();
     return { user: safeUserView(this.users[idx]) };
   }
@@ -515,8 +546,8 @@ export class UserStore {
     if (this.findByContact('email', email) || this.findByContact('whatsapp', phone)) {
       return { error: 'contact_taken' };
     }
-    const rawPassword = typeof draft.password === 'string' ? draft.password : '';
-    const passwordHash = rawPassword.length >= 6 ? hashPassword(rawPassword) : undefined;
+    if (!validPassword(draft.password)) return { error: 'weak_password' };
+    const passwordHash = hashPassword(draft.password);
     const user = sanitizeUserRecord(
       {
         ...draft,
@@ -533,25 +564,52 @@ export class UserStore {
     return { user: safeUserView(user) };
   }
 
-  updateSelf(actor, patch) {
+  /**
+   * Pemilik akun mengubah profilnya. Data login dijaga ketat, karena token
+   * sesi saja tidak cukup untuk mengambil alih akun:
+   * - ganti nomor WhatsApp: wajib bukti OTP untuk nomor BARU;
+   * - ganti email: wajib bukti OTP untuk nomor WhatsApp akun saat ini;
+   * - ganti kata sandi: wajib kata sandi lama (`currentPassword`), lalu
+   *   sesi lain ditutup.
+   * [consumeProof] (proof, phone) → boolean memeriksa bukti OTP.
+   */
+  updateSelf(actor, patch, { consumeProof = () => false, currentToken = null } = {}) {
     if (!actor) return { error: 'unauthorized' };
     const idx = this.users.findIndex((u) => u.id === actor.id);
     if (idx < 0) return { error: 'not_found' };
     const nextEmail = patch.email !== undefined ? sanitizeString(patch.email, 160).toLowerCase() : actor.email;
     const nextWa = patch.whatsapp !== undefined ? (normalizePhone(patch.whatsapp) ?? actor.whatsapp) : actor.whatsapp;
+    const emailChanged = nextEmail !== String(actor.email || '').toLowerCase();
+    const waChanged = normalizePhone(nextWa) !== normalizePhone(actor.whatsapp);
+    if (!nextEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(nextEmail)) {
+      return { error: 'invalid_fields' };
+    }
     const emailConflict = this.users.find((u) => u.id !== actor.id && u.email.toLowerCase() === nextEmail);
     const waConflict = this.users.find((u) => u.id !== actor.id && normalizePhone(u.whatsapp) === nextWa);
     if (emailConflict || waConflict) return { error: 'contact_taken' };
+    if (waChanged && !consumeProof(patch.otpProof, nextWa)) {
+      return { error: 'otp_required' };
+    }
+    if (emailChanged && !waChanged && !consumeProof(patch.otpProof, actor.whatsapp)) {
+      return { error: 'otp_required' };
+    }
 
-    const nextPasswordHash =
-      typeof patch.password === 'string' && patch.password.length >= 6
-        ? hashPassword(patch.password)
-        : actor.passwordHash;
+    const wantsNewPassword = typeof patch.password === 'string' && patch.password !== '';
+    if (wantsNewPassword) {
+      if (!verifyPassword(String(patch.currentPassword ?? ''), actor.passwordHash)) {
+        return { error: 'invalid_credentials' };
+      }
+      if (!validPassword(patch.password)) return { error: 'weak_password' };
+    }
+    const nextPasswordHash = wantsNewPassword ? hashPassword(patch.password) : actor.passwordHash;
 
     const merged = sanitizeUserRecord(
       {
         ...actor,
         ...patch,
+        password: undefined,
+        currentPassword: undefined,
+        otpProof: undefined,
         id: actor.id,
         email: nextEmail,
         whatsapp: nextWa,
@@ -564,6 +622,7 @@ export class UserStore {
       actor.status,
     );
     this.users[idx] = merged;
+    if (wantsNewPassword) this.revokeUserSessions(actor.id, { exceptToken: currentToken });
     this._save();
     return { user: safeUserView(merged) };
   }
@@ -664,7 +723,7 @@ export class UserStore {
     const email = sanitizeString(draft.email, 160).toLowerCase();
     const phone = normalizePhone(draft.whatsapp);
     const password = typeof draft.password === 'string' ? draft.password : '';
-    if (!sanitizeString(draft.name, 120) || !email || !phone || password.length < 6) {
+    if (!sanitizeString(draft.name, 120) || !email || !phone || !validPassword(password)) {
       return { error: 'invalid_fields' };
     }
     if (this.findByContact('email', email) || this.findByContact('whatsapp', phone)) {

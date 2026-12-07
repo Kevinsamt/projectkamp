@@ -382,8 +382,9 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         ...rawDraft,
         ...(typeof body.password === 'string' && body.password ? { password: body.password } : {}),
       };
-      const channel = body.channel === 'whatsapp' ? 'whatsapp' : 'email';
-      if (channel === 'whatsapp' && !users.consumeOtpProof(body.otpProof, draft.whatsapp)) {
+      // Pendaftaran selalu wajib OTP WhatsApp untuk nomor yang didaftarkan
+      // (kanal email belum punya server OTP, jadi tidak boleh dipakai).
+      if (!users.consumeOtpProof(body.otpProof, draft.whatsapp)) {
         return send(res, 401, { error: 'otp_required' });
       }
       const result = users.registerMember(draft);
@@ -425,8 +426,15 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
     if (req.method === 'PATCH' && path === '/api/me') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
       const body = await readJson(req);
-      const result = users.updateSelf(actor, body);
+      const result = users.updateSelf(actor, body, {
+        consumeProof: (proof, phone) => users.consumeOtpProof(proof, phone),
+        currentToken: bearerToken,
+      });
       if (result.error === 'contact_taken') return send(res, 409, { error: 'contact_taken' });
+      if (result.error === 'otp_required') return send(res, 401, { error: 'otp_required' });
+      if (result.error === 'invalid_credentials') {
+        return send(res, 403, { error: 'invalid_credentials' });
+      }
       if (result.error) return send(res, 400, { error: result.error });
       return send(res, 200, { user: result.user });
     }

@@ -66,7 +66,9 @@ class _RegisterPageState extends State<RegisterPage> {
   // Konfirmasi
   bool _agreed = false;
   String? _agreeError;
-  OtpChannel _otpChannel = OtpChannel.whatsapp;
+
+  /// Pendaftaran hanya lewat OTP WhatsApp (server menolak kanal lain).
+  static const _otpChannel = OtpChannel.whatsapp;
   bool _submitting = false;
 
   bool get _alreadyVerified => widget.verifiedChannel != null;
@@ -175,9 +177,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
     if (!_alreadyVerified) {
       setState(() => _submitting = true);
-      final destination = _otpChannel == OtpChannel.whatsapp
-          ? normalizePhone(_phone.text)
-          : _email.text.trim();
+      final destination = normalizePhone(_phone.text);
       final ticket = await requestOtpTicket(
         context,
         store.otpService,
@@ -426,7 +426,7 @@ class _RegisterPageState extends State<RegisterPage> {
             key: const Key('register-password'),
             controller: _password,
             obscureText: _obscurePassword,
-            decoration: _decoration('Kata sandi *', hint: 'Minimal 6 karakter')
+            decoration: _decoration('Kata sandi *', hint: 'Minimal 8 karakter')
                 .copyWith(
                   suffixIcon: IconButton(
                     onPressed: () =>
@@ -439,7 +439,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
                 ),
             validator: (v) =>
-                (v ?? '').length < 6 ? 'Kata sandi minimal 6 karakter' : null,
+                (v ?? '').length < 8 ? 'Kata sandi minimal 8 karakter' : null,
           ),
           if (_contactError != null)
             Padding(
@@ -627,26 +627,9 @@ class _RegisterPageState extends State<RegisterPage> {
             if (!_alreadyVerified) ...[
               const SizedBox(height: 14),
               Text(
-                'Kirim kode verifikasi lewat',
+                'Kode pendaftaran dikirim lewat WhatsApp ke nomor yang kamu '
+                'isi di langkah Kontak.',
                 style: bodyMutedStyle(size: 12.5),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final c in OtpChannel.values)
-                    ChoiceChip(
-                      label: Text(c.label),
-                      selected: _otpChannel == c,
-                      showCheckmark: false,
-                      labelStyle: TextStyle(
-                        color: _otpChannel == c
-                            ? Colors.white
-                            : AppColors.textPrimary,
-                      ),
-                      onSelected: (_) => setState(() => _otpChannel = c),
-                    ),
-                ],
               ),
             ],
             const SizedBox(height: 8),

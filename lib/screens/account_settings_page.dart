@@ -214,11 +214,13 @@ class AccountSettingsPage extends StatelessWidget {
     final destination = channel == OtpChannel.whatsapp
         ? normalizePhone(value)
         : value.trim();
+    // OTP selalu lewat WhatsApp: ke nomor baru untuk ganti nomor, ke nomor
+    // akun saat ini untuk ganti email. Server memeriksa buktinya.
     final ticket = await requestOtpTicket(
       context,
       store.otpService,
-      channel,
-      destination,
+      OtpChannel.whatsapp,
+      channel == OtpChannel.whatsapp ? destination : me.whatsapp,
       purpose: OtpPurpose.contact,
     );
     if (ticket == null || !context.mounted) return;
@@ -231,7 +233,8 @@ class AccountSettingsPage extends StatelessWidget {
       ),
     );
     if (verified != true || !context.mounted) return;
-    final error = store.changeMyContact(channel, destination);
+    final error = await store.changeMyContact(channel, destination);
+    if (!context.mounted) return;
     showPortalSnackBar(
       context,
       error ??
@@ -416,8 +419,9 @@ class _NewContactDialogState extends State<_NewContactDialog> {
         onSubmitted: (_) => _submit(),
         decoration: InputDecoration(
           hintText: _isEmail ? 'nama@gmail.com' : '08xxxxxxxxxx',
-          helperText:
-              'Kode OTP dikirim ke ${_isEmail ? 'email' : 'nomor'} baru.',
+          helperText: _isEmail
+              ? 'Kode OTP dikirim lewat WhatsApp ke nomor akunmu.'
+              : 'Kode OTP dikirim ke nomor baru.',
           errorText: _error,
           border: const OutlineInputBorder(),
         ),

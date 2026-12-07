@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,12 +51,58 @@ class StoredSession {
 }
 
 abstract class SessionStorage {
+  /// HP: [SecureSessionStorage] (Android Keystore / iOS Keychain).
+  /// Web: [SharedPrefsSessionStorage] (localStorage, sesi tetap 24 jam).
+  factory SessionStorage.platformDefault() =>
+      kIsWeb ? SharedPrefsSessionStorage() : SecureSessionStorage();
+
   Future<StoredSession?> load();
   Future<void> save(StoredSession session);
   Future<void> clear();
 }
 
-/// Disimpan lewat shared_preferences (localStorage di web).
+/// Token sesi di HP disimpan terenkripsi lewat Android Keystore / iOS
+/// Keychain, tidak sebagai teks biasa di SharedPreferences.
+class SecureSessionStorage implements SessionStorage {
+  SecureSessionStorage({FlutterSecureStorage? storage})
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  static const _key = 'pamas.session';
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<StoredSession?> load() async {
+    await _dropLegacyPrefs();
+    final raw = await _storage.read(key: _key);
+    if (raw == null) return null;
+    try {
+      return StoredSession.fromJson(jsonDecode(raw));
+    } on FormatException {
+      await _storage.delete(key: _key);
+      return null;
+    }
+  }
+
+  @override
+  Future<void> save(StoredSession session) =>
+      _storage.write(key: _key, value: jsonEncode(session.toJson()));
+
+  @override
+  Future<void> clear() => _storage.delete(key: _key);
+
+  /// Versi uji sebelumnya menyimpan token di SharedPreferences (teks biasa);
+  /// hapus agar tidak tertinggal di perangkat.
+  Future<void> _dropLegacyPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(SharedPrefsSessionStorage._key);
+    } on Object {
+      // Abaikan: tidak ada data lama.
+    }
+  }
+}
+
+/// Disimpan lewat shared_preferences: dipakai di web (localStorage).
 class SharedPrefsSessionStorage implements SessionStorage {
   static const _key = 'pamas.session';
 

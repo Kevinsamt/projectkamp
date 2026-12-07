@@ -676,7 +676,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                     obscureText: _obscurePassword,
                     decoration: _decoration(
                       'Kata sandi baru *',
-                      hint: 'Minimal 6 karakter',
+                      hint: 'Minimal 8 karakter',
                       suffixIcon: IconButton(
                         onPressed: () => setState(
                           () => _obscurePassword = !_obscurePassword,
@@ -688,8 +688,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                         ),
                       ),
                     ),
-                    validator: (v) => (v ?? '').length < 6
-                        ? 'Kata sandi minimal 6 karakter'
+                    validator: (v) => (v ?? '').length < 8
+                        ? 'Kata sandi minimal 8 karakter'
                         : null,
                   ),
                   const SizedBox(height: 12),

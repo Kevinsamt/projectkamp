@@ -230,7 +230,7 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
               obscureText: _obscurePassword,
               decoration: _decoration(
                 'Kata sandi *',
-                hint: 'Minimal 6 karakter',
+                hint: 'Minimal 8 karakter',
                 suffixIcon: IconButton(
                   tooltip: _obscurePassword
                       ? 'Lihat sandi'
@@ -247,7 +247,7 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
                 ),
               ),
               validator: (v) =>
-                  (v ?? '').length < 6 ? 'Kata sandi minimal 6 karakter' : null,
+                  (v ?? '').length < 8 ? 'Kata sandi minimal 8 karakter' : null,
             ),
             if (_submitError != null) ...[
               const SizedBox(height: 12),
