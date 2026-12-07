@@ -268,16 +268,25 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
   const { mkdtempSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
-  const { UserStore } = await import('./user_store.mjs');
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
 
   const dir = mkdtempSync(join(tmpdir(), 'pamas-users-'));
   const dataFile = join(dir, 'users.json');
 
+  // Default produksi mulai bersih tanpa data dummy.
+  const emptyUsers = new UserStore();
+  const emptyPortal = new PortalDataStore();
+  assert.equal(emptyUsers.users.length, 0);
+  assert.equal(emptyPortal.jobs.length, 0);
+  assert.equal(emptyPortal.posts.length, 0);
+
   // 1. Verifikasi OTP WA untuk Admin lalu login & ubah role Andi -> staff.
   await withServer(async (base) => {
     const store = new OtpStore({ secret: SECRET, random: () => 246810 });
-    const userStore = new UserStore({ dataFile });
-    const s = createApp(CONFIG, { store, userStore });
+    const userStore = new UserStore({ dataFile, initialUsers: DEMO_USERS });
+    const portalStore = new PortalDataStore({ seedDemo: true });
+    const s = createApp(CONFIG, { store, userStore, portalStore });
     s.listen(0, '127.0.0.1');
     await once(s, 'listening');
     const url = `http://127.0.0.1:${s.address().port}`;
@@ -392,7 +401,7 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
   });
 
   // 2. Simulasi server restart: muat ulang dari file JSON, role Andi tetap 'staff'.
-  const reloaded = new UserStore({ dataFile });
+  const reloaded = new UserStore({ dataFile, initialUsers: DEMO_USERS });
   assert.equal(reloaded.findById('u-andi').role, 'staff');
   assert.equal(reloaded.findById('u-sari').city, 'Binjai');
 
@@ -500,9 +509,11 @@ test('env admin: ADMIN_1..ADMIN_6 dari .env tersinkron dan login lewat /api/auth
 });
 
 test('reset password: pakai OTP WhatsApp kata kunci PAMAS lalu login dengan sandi baru', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
   await withServer(async () => {
     const store = new OtpStore({ secret: SECRET, random: () => 556677 });
-    const s = createApp(CONFIG, { store });
+    const userStore = new UserStore({ initialUsers: DEMO_USERS });
+    const s = createApp(CONFIG, { store, userStore });
     s.listen(0, '127.0.0.1');
     await once(s, 'listening');
     const url = `http://127.0.0.1:${s.address().port}`;

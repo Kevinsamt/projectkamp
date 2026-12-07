@@ -13,9 +13,20 @@ import 'package:sambung_app/theme/app_colors.dart';
 /// Saat backend tersedia, ganti isi method di sini dengan pemanggilan API —
 /// widget cukup membaca/menulis lewat [PortalScope].
 class PortalStore extends ChangeNotifier {
-  PortalStore({OtpService? otpService, UserApiService? userApi})
+  PortalStore({OtpService? otpService, UserApiService? userApi, bool? seedDemo})
     : otpService = otpService ?? _defaultOtpService(),
-      userApi = userApi ?? _defaultUserApi() {
+      userApi = userApi ?? _defaultUserApi(),
+      seedDemo = seedDemo ?? (userApi == null && pamasApiBaseUrl.isEmpty) {
+    if (this.seedDemo) {
+      _users.addAll(sampleUsers);
+      _jobs.addAll(sampleJobs);
+      for (final u in sampleUsers) {
+        _passwords[u.id] = 'pamas123';
+      }
+      _posts.addAll(samplePosts);
+      _reports.addAll(sampleReports);
+      _notifications.addAll(sampleNotifications);
+    }
     if (this.userApi != null) {
       unawaited(refreshUsersFromServer());
       unawaited(refreshPortalFromServer());
@@ -33,12 +44,11 @@ class PortalStore extends ChangeNotifier {
 
   final OtpService otpService;
   final UserApiService? userApi;
+  final bool seedDemo;
 
-  final List<PortalUser> _users = [...sampleUsers];
-  final List<JobItem> _jobs = [...sampleJobs];
-  final Map<String, String> _passwords = {
-    for (final u in sampleUsers) u.id: 'pamas123',
-  };
+  final List<PortalUser> _users = [];
+  final List<JobItem> _jobs = [];
+  final Map<String, String> _passwords = {};
   PortalUser? _currentUser;
   String? _authToken;
   int _idCounter = 0;
@@ -103,8 +113,11 @@ class PortalStore extends ChangeNotifier {
     if (api == null) return;
     try {
       final remote = await api.fetchUsers(token: _authToken);
-      if (remote.isEmpty) return;
       if (_currentUser?.canModerate ?? false) {
+        _users
+          ..clear()
+          ..addAll(remote);
+      } else if (!seedDemo && _currentUser == null) {
         _users
           ..clear()
           ..addAll(remote);
@@ -333,12 +346,12 @@ class PortalStore extends ChangeNotifier {
   final Set<String> appliedJobIds = {};
   final List<ApplicationItem> applications = [];
 
-  /// Demo: akun Andi punya satu lamaran & satu loker tersimpan.
+  /// Demo: akun Andi punya satu lamaran & satu loker tersimpan (hanya mode demo).
   void _resetPersonalData(PortalUser? user) {
     savedJobIds.clear();
     appliedJobIds.clear();
     applications.clear();
-    if (user?.id == 'u-andi') {
+    if (seedDemo && user?.id == 'u-andi' && sampleJobs.length > 1) {
       savedJobIds.add('job-1');
       applications.add(
         ApplicationItem(
@@ -431,7 +444,7 @@ class PortalStore extends ChangeNotifier {
 
   // ------------------------------------------------------- Feed Beranda
 
-  final List<FeedPost> _posts = [...samplePosts];
+  final List<FeedPost> _posts = [];
 
   List<FeedPost> get posts => List.unmodifiable(_posts);
 
@@ -537,7 +550,7 @@ class PortalStore extends ChangeNotifier {
 
   // ---------------------------------------------------- Laporan postingan
 
-  final List<PostReport> _reports = [...sampleReports];
+  final List<PostReport> _reports = [];
 
   bool hasReportedPost(String postId) {
     final userId = _currentUser?.id;
@@ -626,7 +639,7 @@ class PortalStore extends ChangeNotifier {
 
   // --------------------------------------------------------- Notifikasi
 
-  final List<AppNotification> _notifications = [...sampleNotifications];
+  final List<AppNotification> _notifications = [];
 
   /// Notifikasi milik pengguna yang login (terbaru di atas).
   List<AppNotification> get myNotifications {

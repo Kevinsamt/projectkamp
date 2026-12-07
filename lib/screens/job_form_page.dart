@@ -38,9 +38,22 @@ class _JobFormPageState extends State<JobFormPage> {
   late final _benefits = TextEditingController(
     text: widget.initial?.benefits.join('\n'),
   );
-  late String _companyId = widget.initialCompanyId ?? sampleCompanies.first.id;
+  late String _companyId = widget.initialCompanyId ?? _customCompany;
   late String _workType = widget.initial?.workType ?? jobWorkTypes.first;
   late String _workMode = widget.initial?.workMode ?? jobWorkModes.first;
+  bool _initializedCompany = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initializedCompany) return;
+    _initializedCompany = true;
+    if (widget.initialCompanyId == null &&
+        PortalScope.read(context).seedDemo &&
+        sampleCompanies.isNotEmpty) {
+      _companyId = sampleCompanies.first.id;
+    }
+  }
 
   bool get _isEdit => widget.initial != null;
 
@@ -164,29 +177,37 @@ class _JobFormPageState extends State<JobFormPage> {
                 decoration: _decoration(''),
               )
             else ...[
-              DropdownButtonFormField<String>(
-                initialValue: _companyId,
-                isExpanded: true,
-                decoration: _decoration(''),
-                items: [
-                  for (final c in sampleCompanies)
-                    DropdownMenuItem(value: c.id, child: Text(c.name)),
-                  const DropdownMenuItem(
-                    value: _customCompany,
-                    child: Text('Perusahaan lain (non-mitra)'),
+              if (PortalScope.of(context).seedDemo) ...[
+                DropdownButtonFormField<String>(
+                  initialValue: _companyId,
+                  isExpanded: true,
+                  decoration: _decoration(''),
+                  items: [
+                    for (final c in sampleCompanies)
+                      DropdownMenuItem(value: c.id, child: Text(c.name)),
+                    const DropdownMenuItem(
+                      value: _customCompany,
+                      child: Text('Perusahaan lain (non-mitra)'),
+                    ),
+                  ],
+                  onChanged: (v) => setState(() => _companyId = v!),
+                ),
+                if (_companyId == _customCompany) ...[
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    key: const Key('job-company-name'),
+                    controller: _customName,
+                    decoration: _decoration('Nama perusahaan'),
+                    validator: (v) => _required(v, 'Nama perusahaan'),
                   ),
                 ],
-                onChanged: (v) => setState(() => _companyId = v!),
-              ),
-              if (_companyId == _customCompany) ...[
-                const SizedBox(height: 8),
+              ] else
                 TextFormField(
                   key: const Key('job-company-name'),
                   controller: _customName,
                   decoration: _decoration('Nama perusahaan'),
                   validator: (v) => _required(v, 'Nama perusahaan'),
                 ),
-              ],
             ],
             _label('Lokasi'),
             TextFormField(

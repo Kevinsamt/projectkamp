@@ -38,7 +38,7 @@ export function safeUserView(user) {
   return copy;
 }
 
-export const DEFAULT_USERS = [
+export const DEMO_USERS = [
   {
     id: 'u-admin',
     name: 'Admin PAMAS',
@@ -143,6 +143,18 @@ export const DEFAULT_USERS = [
     showInSearch: true,
   },
 ];
+
+// Produksi mulai bersih tanpa akun dummy; demo hanya dipakai oleh unit test.
+export const DEFAULT_USERS = [];
+
+const DUMMY_USER_EMAILS = new Map(
+  DEMO_USERS.map((u) => [u.id, String(u.email || '').toLowerCase()]),
+);
+
+function isDummyDemoUser(user) {
+  const expectedEmail = DUMMY_USER_EMAILS.get(user?.id);
+  return Boolean(expectedEmail && String(user?.email || '').toLowerCase() === expectedEmail);
+}
 
 function sanitizeString(value, maxLen = 400) {
   return String(value ?? '').trim().slice(0, maxLen);
@@ -262,22 +274,31 @@ export class UserStore {
   }
 
   _load(initialUsers) {
-    const defaultIds = new Set(DEFAULT_USERS.map((u) => u.id));
+    const demoIds = new Set(DEMO_USERS.map((u) => u.id));
+    const stripDummy = initialUsers.length === 0;
     if (this.dataFile && existsSync(this.dataFile)) {
       try {
         const parsed = JSON.parse(readFileSync(this.dataFile, 'utf8'));
-        if (Array.isArray(parsed.users) && parsed.users.length > 0) {
+        if (Array.isArray(parsed.users)) {
           let changed = false;
-          this.users = parsed.users.map((u) => {
-            const record = sanitizeUserRecord(u, 'anggota', 'active');
-            if (!record.passwordHash && defaultIds.has(record.id)) {
+          const loaded = [];
+          for (const raw of parsed.users) {
+            const record = sanitizeUserRecord(raw, 'anggota', 'active');
+            if (stripDummy && isDummyDemoUser(record)) {
+              changed = true;
+              continue;
+            }
+            if (!record.passwordHash && demoIds.has(record.id)) {
               record.passwordHash = hashPassword(DEFAULT_DEMO_PASSWORD);
               changed = true;
             }
-            return record;
-          });
-          if (changed) this._save();
-          return;
+            loaded.push(record);
+          }
+          if (loaded.length > 0 || stripDummy) {
+            this.users = loaded;
+            if (changed) this._save();
+            return;
+          }
         }
       } catch {
         // Jika file rusak, fallback ke seed default.
@@ -285,7 +306,7 @@ export class UserStore {
     }
     this.users = initialUsers.map((u) => {
       const record = sanitizeUserRecord(u, u.role, u.status);
-      if (!record.passwordHash && defaultIds.has(record.id)) {
+      if (!record.passwordHash && demoIds.has(record.id)) {
         record.passwordHash = hashPassword(DEFAULT_DEMO_PASSWORD);
       }
       return record;

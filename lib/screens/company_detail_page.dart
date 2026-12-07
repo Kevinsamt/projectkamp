@@ -35,10 +35,41 @@ class _CompaniesListPageState extends State<CompaniesListPage> {
     super.dispose();
   }
 
+  List<CompanyInfo> _deriveCompaniesFromJobs() {
+    final byKey = <String, CompanyInfo>{};
+    for (final job in widget.jobs) {
+      final key = job.companyId.isNotEmpty
+          ? job.companyId
+          : job.company.trim().toLowerCase();
+      if (key.isEmpty || byKey.containsKey(key)) continue;
+      byKey[key] = CompanyInfo(
+        id: job.companyId.isEmpty ? key : job.companyId,
+        name: job.company,
+        industry: job.badgeLabel,
+        location: job.location,
+        address: job.location,
+        employeeCount: '-',
+        foundedYear: '-',
+        website: '-',
+        about: 'Perusahaan penyedia lowongan di portal PAMAS.',
+        alumniCount: 0,
+        isOfficialPartner: job.badgeType == JobBadgeType.officialPartner,
+        badgeLabel: job.badgeLabel,
+        logoText: job.logoText,
+        logoSubtext: job.logoSubtext,
+        logoColor: job.logoColor,
+      );
+    }
+    return byKey.values.toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final seedDemo = PortalScope.of(context).seedDemo;
+    final sourceCompanies =
+        seedDemo ? sampleCompanies : _deriveCompaniesFromJobs();
     final query = _searchController.text.trim().toLowerCase();
-    final filtered = sampleCompanies.where((company) {
+    final filtered = sourceCompanies.where((company) {
       if (query.isEmpty) return true;
       return company.name.toLowerCase().contains(query) ||
           company.industry.toLowerCase().contains(query) ||
@@ -90,27 +121,64 @@ class _CompaniesListPageState extends State<CompaniesListPage> {
             ),
           ),
           const SizedBox(height: 16),
-          for (final company in filtered) ...[
-            _CompanyDirectoryCard(
-              company: company,
-              openJobsCount: widget.jobs
-                  .where((job) => job.companyId == company.id)
-                  .length,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => CompanyDetailPage(
-                    company: company,
-                    allJobs: widget.jobs,
-                    savedJobIds: widget.savedJobIds,
-                    appliedJobIds: widget.appliedJobIds,
-                    onToggleSave: widget.onToggleSave,
-                    onApplyJob: widget.onApplyJob,
+          if (filtered.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.business_outlined,
+                    color: AppColors.textMuted,
+                    size: 32,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    query.isEmpty
+                        ? 'Belum ada perusahaan mitra'
+                        : 'Perusahaan tidak ditemukan',
+                    style: headingStyle(15),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    query.isEmpty
+                        ? 'Daftar perusahaan akan muncul otomatis dari lowongan yang diterbitkan.'
+                        : 'Coba ubah kata kunci pencarian perusahaan.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            for (final company in filtered) ...[
+              _CompanyDirectoryCard(
+                company: company,
+                openJobsCount: widget.jobs
+                    .where((job) => job.companyId == company.id)
+                    .length,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CompanyDetailPage(
+                      company: company,
+                      allJobs: widget.jobs,
+                      savedJobIds: widget.savedJobIds,
+                      appliedJobIds: widget.appliedJobIds,
+                      onToggleSave: widget.onToggleSave,
+                      onApplyJob: widget.onApplyJob,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-          ],
+              const SizedBox(height: 12),
+            ],
         ],
       ),
     );

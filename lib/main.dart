@@ -243,7 +243,7 @@ class _PortalShellState extends State<PortalShell> {
                 onApplyJob: _applyJob,
               ),
             ),
-      const TrainingTab(trainings: sampleTrainings),
+      TrainingTab(trainings: store.seedDemo ? sampleTrainings : const []),
       user == null
           ? const GuestPrompt(
               title: 'Profil',

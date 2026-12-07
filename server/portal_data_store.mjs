@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const DEFAULT_JOBS = [
+export const DEMO_JOBS = [
   {
     id: 'job-1',
     companyId: 'pt-bank-sumut',
@@ -119,7 +119,7 @@ export const DEFAULT_JOBS = [
   },
 ];
 
-export const DEFAULT_POSTS = [
+export const DEMO_POSTS = [
   {
     id: 'post-1',
     authorId: 'u-admin',
@@ -166,7 +166,7 @@ export const DEFAULT_POSTS = [
   },
 ];
 
-export const DEFAULT_REPORTS = [
+export const DEMO_REPORTS = [
   {
     id: 'r-1',
     postId: 'post-3',
@@ -179,7 +179,7 @@ export const DEFAULT_REPORTS = [
   },
 ];
 
-export const DEFAULT_NOTIFICATIONS = [
+export const DEMO_NOTIFICATIONS = [
   {
     id: 'n-1',
     userId: 'u-andi',
@@ -200,9 +200,20 @@ export const DEFAULT_NOTIFICATIONS = [
   },
 ];
 
+export const DEFAULT_JOBS = [];
+export const DEFAULT_POSTS = [];
+export const DEFAULT_REPORTS = [];
+export const DEFAULT_NOTIFICATIONS = [];
+
+const DUMMY_JOB_IDS = new Map(DEMO_JOBS.map((j) => [j.id, j.title]));
+const DUMMY_POST_IDS = new Map(DEMO_POSTS.map((p) => [p.id, p.authorId]));
+const DUMMY_REPORT_IDS = new Set(DEMO_REPORTS.map((r) => r.id));
+const DUMMY_NOTIF_IDS = new Set(DEMO_NOTIFICATIONS.map((n) => n.id));
+
 export class PortalDataStore {
-  constructor({ dataFile = '' } = {}) {
+  constructor({ dataFile = '', seedDemo = false } = {}) {
     this.dataFile = dataFile;
+    this.seedDemo = seedDemo;
     this.jobs = [];
     this.posts = [];
     this.reports = [];
@@ -217,44 +228,80 @@ export class PortalDataStore {
       try {
         const parsed = JSON.parse(readFileSync(this.dataFile, 'utf8'));
         if (Array.isArray(parsed.jobs)) {
-          this.jobs = parsed.jobs;
-          this.posts = Array.isArray(parsed.posts) ? parsed.posts : [...DEFAULT_POSTS];
-          this.reports = Array.isArray(parsed.reports) ? parsed.reports : [...DEFAULT_REPORTS];
-          this.notifications = Array.isArray(parsed.notifications)
-            ? parsed.notifications
-            : [...DEFAULT_NOTIFICATIONS];
-          this.savedByUser = parsed.savedByUser ?? { 'u-andi': ['job-1'] };
-          this.applicationsByUser = parsed.applicationsByUser ?? {
-            'u-andi': [
-              {
-                job: DEFAULT_JOBS[1],
-                status: 'Review HR',
-                appliedAt: 'Dikirim 2 hari lalu',
-                stepIndex: 1,
-              },
-            ],
-          };
+          let changed = false;
+          this.jobs = parsed.jobs.filter((j) => {
+            if (!this.seedDemo && DUMMY_JOB_IDS.get(j?.id) === j?.title) {
+              changed = true;
+              return false;
+            }
+            return true;
+          });
+          this.posts = (Array.isArray(parsed.posts) ? parsed.posts : []).filter((p) => {
+            if (!this.seedDemo && DUMMY_POST_IDS.get(p?.id) === p?.authorId) {
+              changed = true;
+              return false;
+            }
+            return true;
+          });
+          this.reports = (Array.isArray(parsed.reports) ? parsed.reports : []).filter((r) => {
+            if (!this.seedDemo && DUMMY_REPORT_IDS.has(r?.id) && r?.reporterId === 'u-andi') {
+              changed = true;
+              return false;
+            }
+            return true;
+          });
+          this.notifications = (
+            Array.isArray(parsed.notifications) ? parsed.notifications : []
+          ).filter((n) => {
+            if (!this.seedDemo && DUMMY_NOTIF_IDS.has(n?.id) && n?.userId === 'u-andi') {
+              changed = true;
+              return false;
+            }
+            return true;
+          });
+          this.savedByUser = { ...(parsed.savedByUser ?? {}) };
+          this.applicationsByUser = { ...(parsed.applicationsByUser ?? {}) };
+          if (!this.seedDemo) {
+            if (this.savedByUser['u-andi']) {
+              delete this.savedByUser['u-andi'];
+              changed = true;
+            }
+            if (this.applicationsByUser['u-andi']) {
+              delete this.applicationsByUser['u-andi'];
+              changed = true;
+            }
+          }
+          if (changed) this._save();
           return;
         }
       } catch {
         // Fallback ke data awal bila file rusak.
       }
     }
-    this.jobs = structuredClone(DEFAULT_JOBS);
-    this.posts = structuredClone(DEFAULT_POSTS);
-    this.reports = structuredClone(DEFAULT_REPORTS);
-    this.notifications = structuredClone(DEFAULT_NOTIFICATIONS);
-    this.savedByUser = { 'u-andi': ['job-1'] };
-    this.applicationsByUser = {
-      'u-andi': [
-        {
-          job: structuredClone(DEFAULT_JOBS[1]),
-          status: 'Review HR',
-          appliedAt: 'Dikirim 2 hari lalu',
-          stepIndex: 1,
-        },
-      ],
-    };
+    if (this.seedDemo) {
+      this.jobs = structuredClone(DEMO_JOBS);
+      this.posts = structuredClone(DEMO_POSTS);
+      this.reports = structuredClone(DEMO_REPORTS);
+      this.notifications = structuredClone(DEMO_NOTIFICATIONS);
+      this.savedByUser = { 'u-andi': ['job-1'] };
+      this.applicationsByUser = {
+        'u-andi': [
+          {
+            job: structuredClone(DEMO_JOBS[1]),
+            status: 'Review HR',
+            appliedAt: 'Dikirim 2 hari lalu',
+            stepIndex: 1,
+          },
+        ],
+      };
+    } else {
+      this.jobs = [];
+      this.posts = [];
+      this.reports = [];
+      this.notifications = [];
+      this.savedByUser = {};
+      this.applicationsByUser = {};
+    }
     this._save();
   }
 

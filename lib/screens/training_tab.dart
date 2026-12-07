@@ -20,18 +20,45 @@ class TrainingTab extends StatelessWidget {
           style: bodyMutedStyle(size: 13),
         ),
         const SizedBox(height: 18),
-        for (final item in trainings) ...[
-          TrainingBannerCard(
-            training: item,
-            showProgress: true,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => TrainingDetailPage(training: item),
+        if (trainings.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.menu_book_outlined,
+                  size: 40,
+                  color: AppColors.textMuted,
+                ),
+                const SizedBox(height: 12),
+                Text('Belum ada kelas pelatihan', style: headingStyle(17)),
+                const SizedBox(height: 6),
+                Text(
+                  'Kelas kompetensi resmi dari PAMAS akan tampil di sini.',
+                  textAlign: TextAlign.center,
+                  style: bodyMutedStyle(size: 13),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final item in trainings) ...[
+            TrainingBannerCard(
+              training: item,
+              showProgress: true,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => TrainingDetailPage(training: item),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-        ],
+            const SizedBox(height: 16),
+          ],
       ],
     );
   }

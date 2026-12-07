@@ -175,20 +175,20 @@ class ProfileTab extends StatelessWidget {
         _ProfileMenuTile(
           icon: Icons.description_outlined,
           title: 'CV & Portofolio',
-          subtitle: 'CV-Andi-Pratama-2026.pdf · Terverifikasi',
+          subtitle: 'Kelola dokumen CV ${user.name}',
           onTap: () => showPortalSnackBar(
             context,
-            'CV Andi Pratama siap digunakan untuk melamar.',
+            'Belum ada dokumen CV yang diunggah.',
           ),
         ),
         const SizedBox(height: 10),
         _ProfileMenuTile(
           icon: Icons.workspace_premium_outlined,
           title: 'Sertifikat Pelatihan',
-          subtitle: '1 sertifikat selesai · Strategi CV ATS',
+          subtitle: 'Belum ada sertifikat pelatihan',
           onTap: () => showPortalSnackBar(
             context,
-            'Menampilkan daftar sertifikat alumni.',
+            'Belum ada sertifikat pelatihan yang diterbitkan.',
           ),
         ),
         const SizedBox(height: 18),
