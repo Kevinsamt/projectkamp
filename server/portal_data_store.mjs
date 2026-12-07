@@ -417,7 +417,8 @@ export class PortalDataStore {
   toggleSave(actor, jobId) {
     if (!actor) return { error: 'unauthorized' };
     const list = new Set(this.savedByUser[actor.id] ?? []);
-    if (!list.add(jobId)) list.delete(jobId);
+    if (list.has(jobId)) list.delete(jobId);
+    else list.add(jobId);
     this.savedByUser[actor.id] = [...list];
     this._save();
     return { savedJobIds: this.savedByUser[actor.id] };
@@ -501,8 +502,9 @@ export class PortalDataStore {
     const idx = this.posts.findIndex((p) => p.id === postId);
     if (idx < 0) return { error: 'not_found' };
     const likes = new Set(this.posts[idx].likedBy ?? []);
-    const liked = likes.add(actor.id);
-    if (!liked) likes.delete(actor.id);
+    const liked = !likes.has(actor.id);
+    if (liked) likes.add(actor.id);
+    else likes.delete(actor.id);
     this.posts[idx] = { ...this.posts[idx], likedBy: [...likes] };
     if (liked && this.posts[idx].authorId !== actor.id) {
       this._notify(this.posts[idx].authorId, 'like', `${actor.name} menyukai postinganmu.`, { postId });
@@ -543,6 +545,28 @@ export class PortalDataStore {
         { postId },
       );
     }
+    this._save();
+    return { post: this.posts[idx] };
+  }
+
+  deleteComment(actor, postId, commentId) {
+    if (!actor) return { error: 'unauthorized' };
+    const idx = this.posts.findIndex((p) => p.id === postId);
+    if (idx < 0) return { error: 'not_found' };
+    const post = this.posts[idx];
+    const comments = post.comments ?? [];
+    const comment = comments.find((c) => c.id === commentId);
+    if (!comment) return { error: 'not_found' };
+    const canDelete =
+      actor.role === 'admin' ||
+      actor.role === 'staff' ||
+      comment.authorId === actor.id ||
+      post.authorId === actor.id;
+    if (!canDelete) return { error: 'forbidden' };
+    this.posts[idx] = {
+      ...post,
+      comments: comments.filter((c) => c.id !== commentId),
+    };
     this._save();
     return { post: this.posts[idx] };
   }

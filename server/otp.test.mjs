@@ -1313,3 +1313,105 @@ test('staff punya akses penuh setara admin kecuali terhadap akun admin', async (
     s.close();
   }
 });
+
+test('toggleSave, toggleLike dapat dibatalkan (unsave/unlike) dan deleteComment tersimpan di server', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const portalStore = new PortalDataStore({ seedDemo: true, now: () => clock });
+  const s = createApp(
+    CONFIG,
+    {
+      store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }),
+      userStore,
+      portalStore,
+      now: () => clock,
+    },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const loginAndi = await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233');
+    assert.equal(loginAndi.status, 200);
+    const andiToken = (await loginAndi.json()).token;
+
+    clock += 35_000;
+    const loginSari = await loginTwoStep(url, 'sari.lubis@gmail.com', 'pamas123', '112233');
+    assert.equal(loginSari.status, 200);
+    const sariToken = (await loginSari.json()).token;
+
+    // 1. toggleSave: job-1 sudah tersimpan untuk Andi -> klik pertama menghapus, kedua menyimpan lagi.
+    let res = await fetch(`${url}/api/jobs/job-1/save`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).savedJobIds.includes('job-1'), false);
+
+    res = await fetch(`${url}/api/jobs/job-1/save`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).savedJobIds.includes('job-1'), true);
+
+    // 2. toggleLike: like lalu unlike pada post-2.
+    res = await fetch(`${url}/api/posts/post-2/like`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).post.likedBy.includes('u-andi'), true);
+
+    const notifAfterLike = portalStore.notifications.filter((n) => n.postId === 'post-2').length;
+    res = await fetch(`${url}/api/posts/post-2/like`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).post.likedBy.includes('u-andi'), false);
+    assert.equal(
+      portalStore.notifications.filter((n) => n.postId === 'post-2').length,
+      notifAfterLike,
+      'unlike tidak boleh mengirim notifikasi like baru',
+    );
+
+    // 3. addComment lalu deleteComment: orang lain ditolak 403, penulis bisa hapus, hilang saat fetch ulang.
+    res = await fetch(`${url}/api/posts/post-2/comments`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({ text: 'Komentar sementara' }),
+    });
+    assert.equal(res.status, 201);
+    const createdComment = (await res.json()).post.comments.at(-1);
+    assert.equal(createdComment.text, 'Komentar sementara');
+
+    res = await fetch(`${url}/api/posts/post-2/comments/${createdComment.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${sariToken}` },
+    });
+    assert.equal(res.status, 403);
+
+    res = await fetch(`${url}/api/posts/post-2/comments/${createdComment.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 200);
+    const remaining = (await res.json()).post.comments;
+    assert.equal(remaining.some((c) => c.id === createdComment.id), false);
+
+    res = await fetch(`${url}/api/posts/post-2/comments/${createdComment.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 404);
+  } finally {
+    s.close();
+  }
+});

@@ -587,9 +587,37 @@ class PortalStore extends ChangeNotifier {
     final api = userApi;
     final token = _authToken;
     if (api != null && token != null) {
-      unawaited(api.createPost(token, post).catchError((_) {}));
+      unawaited(_syncCreatedPost(api, token, post.id, post));
     }
     return post;
+  }
+
+  Future<void> _syncCreatedPost(
+    UserApiService api,
+    String token,
+    String localId,
+    FeedPost draft,
+  ) async {
+    try {
+      final serverPost = await api.createPost(token, draft);
+      if (serverPost == null) return;
+      _updatePost(
+        localId,
+        (local) => FeedPost(
+          id: serverPost.id,
+          authorId: local.authorId,
+          authorName: local.authorName,
+          content: local.content,
+          createdAgo: serverPost.createdAgo,
+          category: local.category,
+          likedBy: local.likedBy,
+          comments: local.comments,
+          media: local.media,
+        ),
+      );
+    } on Object {
+      // Abaikan jika server sementara tidak terjangkau.
+    }
   }
 
   void toggleLike(String postId) {
@@ -622,13 +650,14 @@ class PortalStore extends ChangeNotifier {
     final user = _currentUser;
     final body = text.trim();
     if (user == null || body.isEmpty || !user.canParticipate) return;
+    final commentId = _nextId('c');
     _updatePost(
       postId,
       (post) => post.copyWith(
         comments: [
           ...post.comments,
           FeedComment(
-            id: _nextId('c'),
+            id: commentId,
             authorId: user.id,
             authorName: user.name,
             text: body,
@@ -640,7 +669,7 @@ class PortalStore extends ChangeNotifier {
     final api = userApi;
     final token = _authToken;
     if (api != null && token != null) {
-      unawaited(api.addComment(token, postId, body).catchError((_) {}));
+      unawaited(_syncAddedComment(api, token, postId, commentId, body));
     }
     final post = findPost(postId);
     if (post != null) {
@@ -847,6 +876,32 @@ class PortalStore extends ChangeNotifier {
             user.id == post.authorId);
   }
 
+  Future<void> _syncAddedComment(
+    UserApiService api,
+    String token,
+    String postId,
+    String localCommentId,
+    String text,
+  ) async {
+    try {
+      final serverPost = await api.addComment(token, postId, text);
+      if (serverPost == null || serverPost.comments.isEmpty) return;
+      final serverComment = serverPost.comments.last;
+      _updatePost(postId, (post) {
+        final hasLocal = post.comments.any((c) => c.id == localCommentId);
+        if (!hasLocal) return post;
+        return post.copyWith(
+          comments: [
+            for (final c in post.comments)
+              c.id == localCommentId ? serverComment : c,
+          ],
+        );
+      });
+    } on Object {
+      // Abaikan jika server sementara tidak terjangkau.
+    }
+  }
+
   void deleteComment(String postId, String commentId) {
     final post = findPost(postId);
     final comment = post?.comments.where((c) => c.id == commentId).firstOrNull;
@@ -859,6 +914,11 @@ class PortalStore extends ChangeNotifier {
         comments: p.comments.where((c) => c.id != commentId).toList(),
       ),
     );
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.deleteComment(token, postId, commentId).catchError((_) {}));
+    }
   }
 
   void _updatePost(String postId, FeedPost Function(FeedPost) change) {
