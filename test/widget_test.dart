@@ -1150,10 +1150,6 @@ void main() {
     final submit = find.byKey(const Key('settings-delete-submit'));
     expect(tester.widget<FilledButton>(submit).onPressed, isNull);
     await tester.enterText(
-      find.byKey(const Key('settings-delete-password')),
-      'pamas123',
-    );
-    await tester.enterText(
       find.byKey(const Key('settings-delete-confirm')),
       'hapus',
     );
@@ -1257,10 +1253,6 @@ void main() {
     expect(find.text('Diatur oleh admin'), findsOneWidget);
     await tester.tap(find.byKey(const Key('settings-delete-account')));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('settings-delete-password')),
-      'pamas123',
-    );
     await tester.enterText(
       find.byKey(const Key('settings-delete-confirm')),
       'HAPUS',

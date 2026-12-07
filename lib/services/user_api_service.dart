@@ -259,7 +259,6 @@ class UserApiService {
 
   Future<({bool ok, String? error, String? otpPhone})> deleteSelf(
     String token, {
-    required String password,
     String? otpProof,
   }) async {
     final res = await _client
@@ -267,7 +266,6 @@ class UserApiService {
           Uri.parse('$_baseUrl/me'),
           headers: _headers(token),
           body: jsonEncode({
-            'password': password,
             'otpProof': ?otpProof,
           }),
         )
@@ -281,7 +279,6 @@ class UserApiService {
   Future<({bool ok, String? error, String? otpPhone})> deleteUserByAdmin(
     String token,
     String userId, {
-    required String password,
     String? otpProof,
   }) async {
     final res = await _client
@@ -289,7 +286,6 @@ class UserApiService {
           Uri.parse('$_baseUrl/users/${Uri.encodeComponent(userId)}'),
           headers: _headers(token),
           body: jsonEncode({
-            'password': password,
             'otpProof': ?otpProof,
           }),
         )

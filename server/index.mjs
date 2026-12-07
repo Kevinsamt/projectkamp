@@ -34,7 +34,7 @@ import {
 } from './otp_core.mjs';
 import { startConfiguredTunnel } from './tunnel.mjs';
 import { PortalDataStore } from './portal_data_store.mjs';
-import { UserStore, safeUserView, verifyPassword } from './user_store.mjs';
+import { UserStore, safeUserView } from './user_store.mjs';
 
 const MAX_BODY_BYTES = 16 * 1024;
 
@@ -324,10 +324,6 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
           const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
           const requester = users.userForToken(token);
           if (!requester) return send(res, 401, { error: 'unauthorized' });
-          const password = typeof body.password === 'string' ? body.password : '';
-          if (requester.passwordHash && !verifyPassword(password, requester.passwordHash)) {
-            return send(res, 401, { error: 'invalid_credentials' });
-          }
           phone = normalizePhone(requester.whatsapp);
           break;
         }
@@ -454,10 +450,6 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
     async function verifyTwoStepDelete(verifier) {
       const hasJson = String(req.headers['content-type'] || '').includes('application/json');
       const body = hasJson ? await readJson(req) : {};
-      const password = typeof body.password === 'string' ? body.password : '';
-      if (verifier.passwordHash && !verifyPassword(password, verifier.passwordHash)) {
-        return { errorStatus: 401, errorBody: { error: 'invalid_credentials' } };
-      }
       const phone = normalizePhone(verifier.whatsapp);
       if (phone && !users.consumeOtpProof(body.otpProof, phone)) {
         if (!body.otpProof && !otpRequestFor(phone)) openOtpRequest(phone);

@@ -259,12 +259,12 @@ class AccountSettingsPage extends StatelessWidget {
   /// menghapus akun sendiri.
 }
 
-Future<({String password, OtpTicket? ticket})?> _promptTwoStepDelete(
+Future<({bool confirmed, OtpTicket? ticket})?> _promptTwoStepDelete(
   BuildContext context, {
   required String title,
   required String description,
 }) {
-  return showDialog<({String password, OtpTicket? ticket})>(
+  return showDialog<({bool confirmed, OtpTicket? ticket})>(
     context: context,
     builder: (_) => _DeleteAccountDialog(
       title: title,
@@ -278,28 +278,28 @@ Future<void> confirmAndDeleteMyAccount(BuildContext context) async {
   final me = store.currentUser;
   if (me == null || me.isAdmin) return;
   final navigator = Navigator.of(context);
-  final verifiedStep1 = await _promptTwoStepDelete(
+  final step1 = await _promptTwoStepDelete(
     context,
     title: 'Hapus akun permanen?',
     description:
         'Akun, postingan, komentar, dan lamaranmu akan dihapus dan tidak '
         'bisa dikembalikan. Lakukan verifikasi 2 langkah untuk melanjutkan.',
   );
-  if (verifiedStep1 == null || !context.mounted) return;
+  if (step1 == null || !step1.confirmed || !context.mounted) return;
 
-  if (verifiedStep1.ticket != null) {
+  if (step1.ticket != null) {
     final otpOk = await navigator.push<bool>(
       MaterialPageRoute(
         builder: (_) => OtpVerificationPage(
           otpService: store.otpService,
-          initialTicket: verifiedStep1.ticket!,
+          initialTicket: step1.ticket!,
         ),
       ),
     );
     if (otpOk != true || !context.mounted) return;
   }
 
-  final res = await store.deleteMyAccount(password: verifiedStep1.password);
+  final res = await store.deleteMyAccount();
   if (!context.mounted) return;
   if (!res.ok) {
     showPortalSnackBar(context, res.error ?? 'Gagal menghapus akun.');
@@ -315,31 +315,28 @@ Future<bool> confirmAndDeleteMemberByAdmin(
 ) async {
   final store = PortalScope.read(context);
   final navigator = Navigator.of(context);
-  final verifiedStep1 = await _promptTwoStepDelete(
+  final step1 = await _promptTwoStepDelete(
     context,
     title: 'Hapus akun ${target.name}?',
     description:
         'Akun ${target.name} beserta postingan, komentar, dan lamarannya akan '
-        'dihapus permanen. Masukkan kata sandi adminmu lalu verifikasi OTP.',
+        'dihapus permanen. Konfirmasi penghapusan lalu verifikasi OTP WhatsApp.',
   );
-  if (verifiedStep1 == null || !context.mounted) return false;
+  if (step1 == null || !step1.confirmed || !context.mounted) return false;
 
-  if (verifiedStep1.ticket != null) {
+  if (step1.ticket != null) {
     final otpOk = await navigator.push<bool>(
       MaterialPageRoute(
         builder: (_) => OtpVerificationPage(
           otpService: store.otpService,
-          initialTicket: verifiedStep1.ticket!,
+          initialTicket: step1.ticket!,
         ),
       ),
     );
     if (otpOk != true || !context.mounted) return false;
   }
 
-  final res = await store.deleteMemberByAdmin(
-    target.id,
-    password: verifiedStep1.password,
-  );
+  final res = await store.deleteMemberByAdmin(target.id);
   if (!context.mounted) return false;
   if (!res.ok) {
     showPortalSnackBar(context, res.error ?? 'Gagal menghapus akun.');
@@ -548,15 +545,12 @@ class _DeleteAccountDialog extends StatefulWidget {
 
 class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   final _confirmController = TextEditingController();
-  final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
   bool _checking = false;
   String? _error;
 
   @override
   void dispose() {
     _confirmController.dispose();
-    _passwordController.dispose();
     super.dispose();
   }
 
@@ -564,42 +558,26 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     final store = PortalScope.read(context);
     final me = store.currentUser;
     if (me == null) return;
-    final password = _passwordController.text;
-    if (password.isEmpty) {
-      setState(() => _error = 'Masukkan kata sandi akun.');
-      return;
-    }
-
     setState(() {
       _checking = true;
       _error = null;
     });
 
     final phone = normalizePhone(me.whatsapp);
-    if (store.userApi == null) {
-      if (!store.matchesCurrentPasswordDemo(password)) {
-        setState(() {
-          _checking = false;
-          _error = 'Kata sandi salah.';
-        });
-        return;
-      }
-      OtpTicket? ticket;
-      if (phone.isNotEmpty) {
-        ticket = await store.otpService.sendCode(
-          OtpChannel.whatsapp,
-          phone,
-          purpose: OtpPurpose.delete,
-        );
-      }
+    if (phone.isEmpty) {
       if (!mounted) return;
-      Navigator.pop(context, (password: password, ticket: ticket));
+      Navigator.pop(context, (confirmed: true, ticket: null));
       return;
     }
 
-    if (phone.isEmpty) {
+    if (store.userApi == null) {
+      final ticket = await store.otpService.sendCode(
+        OtpChannel.whatsapp,
+        phone,
+        purpose: OtpPurpose.delete,
+      );
       if (!mounted) return;
-      Navigator.pop(context, (password: password, ticket: null));
+      Navigator.pop(context, (confirmed: true, ticket: ticket));
       return;
     }
 
@@ -608,20 +586,15 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
         OtpChannel.whatsapp,
         phone,
         purpose: OtpPurpose.delete,
-        requestData: {
-          'password': password,
-          'token': store.authToken ?? '',
-        },
+        requestData: {'token': store.authToken ?? ''},
       );
       if (!mounted) return;
-      Navigator.pop(context, (password: password, ticket: ticket));
+      Navigator.pop(context, (confirmed: true, ticket: ticket));
     } on OtpRequestException catch (e) {
       if (!mounted) return;
       setState(() {
         _checking = false;
-        _error = e.message.contains('sandi')
-            ? 'Kata sandi salah.'
-            : e.message;
+        _error = e.message;
       });
     } on Object {
       if (!mounted) return;
@@ -634,9 +607,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final confirmed =
-        _confirmController.text.trim().toUpperCase() == 'HAPUS' &&
-        _passwordController.text.isNotEmpty;
+    final confirmed = _confirmController.text.trim().toUpperCase() == 'HAPUS';
     final hasPhone =
         normalizePhone(PortalScope.read(context).currentUser?.whatsapp ?? '')
             .isNotEmpty;
@@ -650,46 +621,18 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             Text(widget.description, style: bodyMutedStyle(size: 13)),
             const SizedBox(height: 12),
             Text(
-              'Langkah 1 · Kata sandi akun',
-              style: headingStyle(13),
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              key: const Key('settings-delete-password'),
-              controller: _passwordController,
-              obscureText: _obscurePassword,
-              onChanged: (_) => setState(() => _error = null),
-              decoration: InputDecoration(
-                hintText: 'Masukkan kata sandi',
-                errorText: _error,
-                border: const OutlineInputBorder(),
-                isDense: true,
-                suffixIcon: IconButton(
-                  tooltip: _obscurePassword ? 'Tampilkan' : 'Sembunyikan',
-                  onPressed: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    size: 18,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Ketik HAPUS untuk konfirmasi',
+              'Langkah 1 · Ketik HAPUS untuk konfirmasi',
               style: headingStyle(13),
             ),
             const SizedBox(height: 6),
             TextField(
               key: const Key('settings-delete-confirm'),
               controller: _confirmController,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
+              onChanged: (_) => setState(() => _error = null),
+              decoration: InputDecoration(
                 hintText: 'HAPUS',
-                border: OutlineInputBorder(),
+                errorText: _error,
+                border: const OutlineInputBorder(),
                 isDense: true,
               ),
             ),

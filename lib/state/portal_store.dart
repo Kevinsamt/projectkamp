@@ -1062,13 +1062,6 @@ class PortalStore extends ChangeNotifier {
     return null;
   }
 
-  /// Periksa kata sandi akun aktif pada mode demo (tanpa server).
-  bool matchesCurrentPasswordDemo(String password) {
-    final me = _currentUser;
-    if (me == null) return false;
-    return password == (_passwords[me.id] ?? 'pamas123');
-  }
-
   void _removeUserLocally(String userId) {
     _users.removeWhere((u) => u.id == userId);
     _posts.removeWhere((p) => p.authorId == userId);
@@ -1085,10 +1078,8 @@ class PortalStore extends ChangeNotifier {
     _notifications.removeWhere((n) => n.userId == userId);
   }
 
-  /// Hapus akun sendiri setelah verifikasi 2 langkah (kata sandi + OTP WA).
-  Future<({bool ok, String? error})> deleteMyAccount({
-    required String password,
-  }) async {
+  /// Hapus akun sendiri setelah verifikasi 2 langkah (konfirmasi + OTP WA).
+  Future<({bool ok, String? error})> deleteMyAccount() async {
     final me = _currentUser;
     if (me == null || me.isAdmin) {
       return (ok: false, error: 'Akun admin tidak dapat dihapus dari sini.');
@@ -1099,14 +1090,12 @@ class PortalStore extends ChangeNotifier {
       try {
         final res = await api.deleteSelf(
           token,
-          password: password,
           otpProof: _takeOtpProof(),
         );
         if (!res.ok) {
           return (
             ok: false,
             error: switch (res.error) {
-              'invalid_credentials' => 'Kata sandi salah.',
               'otp_required' => 'Verifikasi OTP WhatsApp diperlukan.',
               _ => 'Gagal menghapus akun.',
             },
@@ -1118,19 +1107,16 @@ class PortalStore extends ChangeNotifier {
           error: 'Server tidak dapat dihubungi. Coba beberapa saat lagi.',
         );
       }
-    } else if (!matchesCurrentPasswordDemo(password)) {
-      return (ok: false, error: 'Kata sandi salah.');
     }
     _removeUserLocally(me.id);
     signOut();
     return (ok: true, error: null);
   }
 
-  /// Admin menghapus akun anggota/staff setelah verifikasi 2 langkah akun admin.
+  /// Admin menghapus akun anggota/staff setelah verifikasi 2 langkah (konfirmasi + OTP WA).
   Future<({bool ok, String? error})> deleteMemberByAdmin(
-    String targetUserId, {
-    required String password,
-  }) async {
+    String targetUserId,
+  ) async {
     final me = _currentUser;
     final target = userById(targetUserId);
     if (me == null || !me.isAdmin || target == null) {
@@ -1146,14 +1132,12 @@ class PortalStore extends ChangeNotifier {
         final res = await api.deleteUserByAdmin(
           token,
           targetUserId,
-          password: password,
           otpProof: _takeOtpProof(),
         );
         if (!res.ok) {
           return (
             ok: false,
             error: switch (res.error) {
-              'invalid_credentials' => 'Kata sandi salah.',
               'otp_required' => 'Verifikasi OTP WhatsApp diperlukan.',
               _ => 'Gagal menghapus akun.',
             },
@@ -1165,8 +1149,6 @@ class PortalStore extends ChangeNotifier {
           error: 'Server tidak dapat dihubungi. Coba beberapa saat lagi.',
         );
       }
-    } else if (!matchesCurrentPasswordDemo(password)) {
-      return (ok: false, error: 'Kata sandi salah.');
     }
     _removeUserLocally(targetUserId);
     notifyListeners();
