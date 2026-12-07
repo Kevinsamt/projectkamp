@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/otp_service.dart';
@@ -59,6 +60,13 @@ class UserApiService {
   final http.Client _client;
   static const _timeout = Duration(seconds: 12);
 
+  /// Jenis klien untuk server: sesi web berlaku 24 jam, sesi aplikasi HP
+  /// berlaku sampai Keluar.
+  static String get clientKind => kIsWeb ? 'web' : 'app';
+
+  static DateTime? _expiresAt(Object? raw) =>
+      raw is num ? DateTime.fromMillisecondsSinceEpoch(raw.toInt()) : null;
+
   Map<String, String> _headers([String? token]) => {
     'content-type': 'application/json',
     if (token != null && token.isNotEmpty) 'authorization': 'Bearer $token',
@@ -94,7 +102,15 @@ class UserApiService {
   /// Satu pintu masuk: kata sandi dulu, lalu bukti OTP WhatsApp.
   /// Tanpa [otpProof] server membalas `otp_required` beserta [otpPhone],
   /// nomor WhatsApp akun yang harus diverifikasi.
-  Future<({String? token, PortalUser? user, String? error, String? otpPhone})>
+  Future<
+    ({
+      String? token,
+      PortalUser? user,
+      String? error,
+      String? otpPhone,
+      DateTime? expiresAt,
+    })
+  >
   loginWithPassword({
     required String contact,
     required String password,
@@ -108,6 +124,7 @@ class UserApiService {
             'contact': contact,
             'password': password,
             'otpProof': ?otpProof,
+            'client': clientKind,
           }),
         )
         .timeout(_timeout);
@@ -119,6 +136,7 @@ class UserApiService {
         user: null,
         error: '${data['error'] ?? 'failed'}',
         otpPhone: phone is String && phone.isNotEmpty ? phone : null,
+        expiresAt: null,
       );
     }
     final token = '${data['token'] ?? ''}';
@@ -129,6 +147,7 @@ class UserApiService {
         user: null,
         error: 'invalid_response',
         otpPhone: null,
+        expiresAt: null,
       );
     }
     return (
@@ -136,10 +155,11 @@ class UserApiService {
       user: PortalUser.fromJson(rawUser),
       error: null,
       otpPhone: null,
+      expiresAt: _expiresAt(data['expiresAt']),
     );
   }
 
-  Future<({String token, PortalUser user})?> register({
+  Future<({String token, PortalUser user, DateTime? expiresAt})?> register({
     required PortalUser draft,
     required OtpChannel channel,
     String? otpProof,
@@ -154,6 +174,7 @@ class UserApiService {
             'otpProof': ?otpProof,
             'password': ?password,
             'user': draft.toJson(),
+            'client': clientKind,
           }),
         )
         .timeout(_timeout);
@@ -162,8 +183,36 @@ class UserApiService {
     final token = '${data['token'] ?? ''}';
     final rawUser = data['user'];
     if (token.isEmpty || rawUser is! Map<String, dynamic>) return null;
-    return (token: token, user: PortalUser.fromJson(rawUser));
+    return (
+      token: token,
+      user: PortalUser.fromJson(rawUser),
+      expiresAt: _expiresAt(data['expiresAt']),
+    );
   }
+
+  /// Cek sesi tersimpan. [unauthorized] = sesi sudah tidak berlaku (habis,
+  /// keluar, atau akun diblokir); error jaringan dilempar sebagai exception.
+  Future<({PortalUser? user, bool unauthorized})> fetchMe(String token) async {
+    final res = await _client
+        .get(Uri.parse('$_baseUrl/auth/me'), headers: _headers(token))
+        .timeout(_timeout);
+    if (res.statusCode == 401) return (user: null, unauthorized: true);
+    if (res.statusCode != 200) {
+      throw Exception('auth/me HTTP ${res.statusCode}');
+    }
+    final rawUser = (jsonDecode(res.body) as Map<String, dynamic>)['user'];
+    return (
+      user: rawUser is Map<String, dynamic>
+          ? PortalUser.fromJson(rawUser)
+          : null,
+      unauthorized: rawUser is! Map<String, dynamic>,
+    );
+  }
+
+  /// Keluar: hapus sesi di server.
+  Future<void> logout(String token) => _client
+      .post(Uri.parse('$_baseUrl/auth/logout'), headers: _headers(token))
+      .timeout(_timeout);
 
   Future<({bool ok, String? error})> resetPassword({
     required String phone,

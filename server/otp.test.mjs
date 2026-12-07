@@ -658,3 +658,82 @@ test('bot: satu permintaan satu kode; kirim ulang lewat aplikasi; tutup setelah 
     s.close();
   }
 });
+
+test('sesi: web 24 jam, aplikasi sampai Keluar, tetap ada setelah restart', async () => {
+  const { mkdtempSync, readFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { DEMO_USERS, UserStore, WEB_SESSION_MS } = await import('./user_store.mjs');
+  const dataFile = join(mkdtempSync(join(tmpdir(), 'pamas-sesi-')), 'users.json');
+  let t = 1_000_000;
+  const now = () => t;
+  let store = new UserStore({ dataFile, initialUsers: DEMO_USERS, now });
+
+  const web = store.issueSession('u-andi', { client: 'web' });
+  const app = store.issueSession('u-andi', { client: 'app' });
+  const unknown = store.issueSession('u-andi', { client: 'lain' });
+  assert.equal(web.expiresAt, t + WEB_SESSION_MS);
+  assert.equal(app.expiresAt, null);
+  assert.equal(unknown.expiresAt, t + WEB_SESSION_MS); // bawaan: aturan web
+  assert.doesNotMatch(readFileSync(dataFile, 'utf8'), new RegExp(web.token)); // hanya hash
+
+  // Server restart: sesi dimuat lagi dari file.
+  store = new UserStore({ dataFile, initialUsers: DEMO_USERS, now });
+  assert.equal(store.userForToken(web.token)?.id, 'u-andi');
+  assert.equal(store.userForToken(app.token)?.id, 'u-andi');
+
+  // Lewat 24 jam: sesi web habis, sesi aplikasi tetap.
+  t += WEB_SESSION_MS + 1;
+  assert.equal(store.userForToken(web.token), null);
+  assert.equal(store.userForToken(app.token)?.id, 'u-andi');
+  t += 365 * 24 * 60 * 60 * 1000;
+  assert.equal(store.userForToken(app.token)?.id, 'u-andi');
+
+  // Keluar menghapus sesi aplikasi.
+  assert.equal(store.revokeSession(app.token), true);
+  assert.equal(store.userForToken(app.token), null);
+  store = new UserStore({ dataFile, initialUsers: DEMO_USERS, now });
+  assert.equal(store.userForToken(app.token), null);
+});
+
+test('HTTP: login web/aplikasi memberi masa berlaku berbeda; logout menghapus sesi', async () => {
+  const { DEMO_USERS, UserStore, WEB_SESSION_MS } = await import('./user_store.mjs');
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const s = createApp(CONFIG, { store: new OtpStore({ secret: SECRET, random: () => 111222 }), userStore });
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  const post = (path, body, headers = {}) =>
+    fetch(`${url}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+  const loginAs = async (client) => {
+    const otpProof = userStore.issueOtpProof('6281234567890');
+    const res = await post('/api/auth/login', {
+      contact: 'andi@example.com',
+      password: 'pamas123',
+      otpProof,
+      client,
+    });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  try {
+    const before = Date.now();
+    const web = await loginAs('web');
+    assert.ok(web.expiresAt >= before + WEB_SESSION_MS - 1000);
+    const app = await loginAs('app');
+    assert.equal(app.expiresAt, null);
+
+    const me = (token) =>
+      fetch(`${url}/api/auth/me`, { headers: { authorization: `Bearer ${token}` } });
+    assert.equal((await me(app.token)).status, 200);
+    assert.equal((await post('/api/auth/logout', {}, { authorization: `Bearer ${app.token}` })).status, 200);
+    assert.equal((await me(app.token)).status, 401);
+    assert.equal((await me(web.token)).status, 200); // sesi lain tidak ikut keluar
+  } finally {
+    s.close();
+  }
+});

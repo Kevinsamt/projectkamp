@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/otp_service.dart';
+import 'package:sambung_app/services/session_storage.dart';
 import 'package:sambung_app/services/user_api_service.dart';
 import 'package:sambung_app/state/portal_store.dart';
 
@@ -122,4 +123,203 @@ void main() {
     expect(sentProof, isNull);
     expect(store.currentUser, isNull);
   });
+
+  test(
+    'Sesi aplikasi: tetap masuk setelah dibuka ulang, sampai Keluar',
+    () async {
+      final valid = <String>{};
+      final loggedOut = <String>[];
+      final storage = MemorySessionStorage();
+      final client = _sessionServer(validTokens: valid, loggedOut: loggedOut);
+
+      var store = _sessionStore(client, storage);
+      await store.sessionRestored;
+      expect(store.currentUser, isNull);
+      final login = await store.signInWithPassword(
+        identifier: 'andi@example.com',
+        password: 'pamas123',
+        otpVerified: true,
+      );
+      expect(login.user?.id, 'u-andi');
+      await _settle();
+      expect(storage.session?.token, 'tok-1');
+      expect(storage.session?.expiresAt, isNull); // aplikasi: tanpa batas
+      store.dispose();
+
+      // Aplikasi ditutup lalu dibuka lagi: langsung masuk.
+      store = _sessionStore(client, storage);
+      await store.sessionRestored;
+      expect(store.currentUser?.id, 'u-andi');
+
+      // Keluar: sesi dihapus di server dan di perangkat.
+      store.signOut();
+      await _settle();
+      expect(loggedOut, ['tok-1']);
+      expect(storage.session, isNull);
+      store.dispose();
+
+      store = _sessionStore(client, storage);
+      addTearDown(store.dispose);
+      await store.sessionRestored;
+      expect(store.currentUser, isNull);
+    },
+  );
+
+  test('Sesi web: habis setelah 24 jam, harus login ulang', () async {
+    final valid = <String>{};
+    final storage = MemorySessionStorage();
+    var now = DateTime(2026, 12, 7, 9);
+    final client = _sessionServer(
+      validTokens: valid,
+      loggedOut: [],
+      expiresAtMs: now.add(const Duration(hours: 24)).millisecondsSinceEpoch,
+    );
+
+    var store = _sessionStore(client, storage, clock: () => now);
+    await store.sessionRestored;
+    await store.signInWithPassword(
+      identifier: 'andi@example.com',
+      password: 'pamas123',
+      otpVerified: true,
+    );
+    await _settle();
+    expect(
+      storage.session?.expiresAt,
+      DateTime(2026, 12, 7, 9).add(const Duration(hours: 24)),
+    );
+    store.dispose();
+
+    // Dibuka lagi 23 jam kemudian: masih masuk.
+    now = now.add(const Duration(hours: 23));
+    store = _sessionStore(client, storage, clock: () => now);
+    await store.sessionRestored;
+    expect(store.currentUser?.id, 'u-andi');
+    store.dispose();
+
+    // Dibuka lagi setelah 24 jam: keluar & sesi di perangkat dihapus.
+    now = now.add(const Duration(hours: 2));
+    store = _sessionStore(client, storage, clock: () => now);
+    addTearDown(store.dispose);
+    await store.sessionRestored;
+    expect(store.currentUser, isNull);
+    expect(store.sessionExpired, isTrue);
+    expect(storage.session, isNull);
+  });
+
+  test(
+    'Sesi web: halaman yang tetap terbuka ikut keluar saat 24 jam habis',
+    () async {
+      final storage = MemorySessionStorage();
+      final login = DateTime.now();
+      final client = _sessionServer(
+        validTokens: {},
+        loggedOut: [],
+        // Anggap login 24 jam kurang 50 ms yang lalu.
+        expiresAtMs: login
+            .add(const Duration(milliseconds: 50))
+            .millisecondsSinceEpoch,
+      );
+      final store = _sessionStore(client, storage);
+      addTearDown(store.dispose);
+      await store.sessionRestored;
+      await store.signInWithPassword(
+        identifier: 'andi@example.com',
+        password: 'pamas123',
+        otpVerified: true,
+      );
+      expect(store.currentUser?.id, 'u-andi');
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(store.currentUser, isNull);
+      expect(store.sessionExpired, isTrue);
+      expect(storage.session, isNull);
+    },
+  );
+
+  test(
+    'Sesi tersimpan yang ditolak server (diblokir / sudah keluar) dihapus',
+    () async {
+      final storage = MemorySessionStorage()
+        ..session = StoredSession(
+          token: 'tok-lama',
+          user: const PortalUser(
+            id: 'u-andi',
+            name: 'Andi Pratama',
+            email: 'andi@example.com',
+            whatsapp: '6281234567890',
+            role: UserRole.anggota,
+          ),
+        );
+      final store = _sessionStore(
+        _sessionServer(validTokens: {}, loggedOut: []),
+        storage,
+      );
+      addTearDown(store.dispose);
+      await store.sessionRestored;
+      expect(store.currentUser, isNull);
+      expect(storage.session, isNull);
+    },
+  );
 }
+
+/// Server palsu untuk sesi: login selalu berhasil (bukti OTP dianggap sah),
+/// `/auth/me` hanya menerima token di [validTokens].
+MockClient _sessionServer({
+  required Set<String> validTokens,
+  required List<String> loggedOut,
+  int? expiresAtMs,
+}) {
+  final andi = {
+    'id': 'u-andi',
+    'name': 'Andi Pratama',
+    'email': 'andi@example.com',
+    'whatsapp': '6281234567890',
+    'role': 'anggota',
+    'status': 'active',
+  };
+  return MockClient((req) async {
+    final auth = req.headers['authorization'] ?? '';
+    final token = auth.startsWith('Bearer ') ? auth.substring(7) : '';
+    switch (req.url.path) {
+      case '/api/auth/login':
+        validTokens.add('tok-1');
+        return http.Response(
+          jsonEncode({
+            'token': 'tok-1',
+            'expiresAt': expiresAtMs,
+            'user': andi,
+          }),
+          200,
+        );
+      case '/api/auth/me':
+        return validTokens.contains(token)
+            ? http.Response(jsonEncode({'user': andi}), 200)
+            : http.Response('{"error":"unauthorized"}', 401);
+      case '/api/auth/logout':
+        loggedOut.add(token);
+        validTokens.remove(token);
+        return http.Response('{"ok":true}', 200);
+      case '/api/users':
+        return http.Response('{"users":[]}', 200);
+      case '/api/portal':
+        return http.Response(
+          '{"jobs":[],"posts":[],"reports":[],"notifications":[],"savedJobIds":[],"applications":[]}',
+          200,
+        );
+    }
+    return http.Response('{"error":"not_found"}', 404);
+  });
+}
+
+PortalStore _sessionStore(
+  MockClient client,
+  SessionStorage storage, {
+  DateTime Function()? clock,
+}) => PortalStore(
+  otpService: MockOtpService(),
+  userApi: UserApiService(baseUrl: 'https://pamas.example/api', client: client),
+  sessionStorage: storage,
+  clock: clock,
+);
+
+Future<void> _settle() =>
+    Future<void>.delayed(const Duration(milliseconds: 20));

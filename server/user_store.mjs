@@ -1,7 +1,7 @@
 // Penyimpanan persisten akun, sesi, dan role PAMAS berbasis file JSON.
 // Tanpa dependency eksternal; menulis secara atomik ke disk saat ada perubahan.
 
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { normalizePhone } from './otp_core.mjs';
@@ -9,6 +9,18 @@ import { normalizePhone } from './otp_core.mjs';
 export const VALID_ROLES = new Set(['anggota', 'staff', 'admin']);
 export const VALID_STATUSES = new Set(['pending', 'active', 'restricted', 'banned']);
 export const DEFAULT_DEMO_PASSWORD = 'pamas123';
+
+/**
+ * Masa berlaku sesi login. Web: 24 jam, lalu wajib login ulang (keamanan).
+ * Aplikasi HP: tidak kedaluwarsa sampai pengguna menekan Keluar, supaya
+ * notifikasi push tetap sampai.
+ */
+export const WEB_SESSION_MS = 24 * 60 * 60 * 1000;
+
+/** Token sesi hanya disimpan sebagai hash di disk. */
+function hashToken(token) {
+  return createHash('sha256').update(String(token)).digest('hex');
+}
 
 export function hashPassword(password) {
   const salt = randomBytes(16).toString('hex');
@@ -216,11 +228,19 @@ export function publicUserView(user) {
 }
 
 export class UserStore {
-  constructor({ dataFile = '', initialUsers = DEFAULT_USERS, env = null } = {}) {
+  constructor({
+    dataFile = '',
+    initialUsers = DEFAULT_USERS,
+    env = null,
+    now = () => Date.now(),
+  } = {}) {
     this.dataFile = dataFile;
+    this.now = now;
     this.users = [];
-    this.sessions = new Map(); // token -> userId
+    // hash token -> { userId, client: 'web' | 'app', expiresAt: ms | null }
+    this.sessions = new Map();
     this.otpProofs = new Map(); // proof -> { phone, expiresAt }
+    this._loadSessions();
     this._load(initialUsers);
     if (env) this.syncEnvAccounts(env);
   }
@@ -314,12 +334,36 @@ export class UserStore {
     this._save();
   }
 
+  /** Sesi tersimpan di file yang sama dengan akun, agar tetap ada setelah restart. */
+  _loadSessions() {
+    if (!this.dataFile || !existsSync(this.dataFile)) return;
+    try {
+      const parsed = JSON.parse(readFileSync(this.dataFile, 'utf8'));
+      for (const raw of Array.isArray(parsed.sessions) ? parsed.sessions : []) {
+        if (typeof raw?.tokenHash !== 'string' || typeof raw.userId !== 'string') continue;
+        const expiresAt = typeof raw.expiresAt === 'number' ? raw.expiresAt : null;
+        if (expiresAt !== null && expiresAt <= this.now()) continue;
+        this.sessions.set(raw.tokenHash, {
+          userId: raw.userId,
+          client: raw.client === 'app' ? 'app' : 'web',
+          expiresAt,
+        });
+      }
+    } catch {
+      // File rusak: mulai tanpa sesi (pengguna login ulang).
+    }
+  }
+
   _save() {
     if (!this.dataFile) return;
     const dir = dirname(this.dataFile);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
     const tmp = `${this.dataFile}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ users: this.users }, null, 2), 'utf8');
+    const sessions = [...this.sessions.entries()].map(([tokenHash, s]) => ({
+      tokenHash,
+      ...s,
+    }));
+    writeFileSync(tmp, JSON.stringify({ users: this.users, sessions }, null, 2), 'utf8');
     renameSync(tmp, this.dataFile);
   }
 
@@ -341,17 +385,47 @@ export class UserStore {
     return Boolean(normalized && entry.phone === normalized);
   }
 
-  issueSession(userId) {
+  /**
+   * Buat sesi baru. [client] 'app' = aplikasi HP (berlaku sampai Keluar),
+   * selain itu web (berlaku [WEB_SESSION_MS]).
+   */
+  issueSession(userId, { client = 'web' } = {}) {
     const token = randomBytes(24).toString('hex');
-    this.sessions.set(token, userId);
-    return token;
+    const kind = client === 'app' ? 'app' : 'web';
+    const expiresAt = kind === 'app' ? null : this.now() + WEB_SESSION_MS;
+    this.sessions.set(hashToken(token), { userId, client: kind, expiresAt });
+    this._save();
+    return { token, expiresAt };
+  }
+
+  sessionForToken(token) {
+    if (!token || typeof token !== 'string') return null;
+    const key = hashToken(token);
+    const session = this.sessions.get(key);
+    if (!session) return null;
+    if (session.expiresAt !== null && session.expiresAt <= this.now()) {
+      this.sessions.delete(key);
+      this._save();
+      return null;
+    }
+    return session;
   }
 
   userForToken(token) {
-    if (!token) return null;
-    const userId = this.sessions.get(token);
-    if (!userId) return null;
-    return this.findById(userId);
+    const session = this.sessionForToken(token);
+    if (!session) return null;
+    const user = this.findById(session.userId);
+    // Akun yang diblokir atau dihapus tidak bisa memakai sesi lamanya.
+    if (!user || user.status === 'banned') return null;
+    return user;
+  }
+
+  /** Keluar: hapus sesi ini dari server. */
+  revokeSession(token) {
+    if (!token || typeof token !== 'string') return false;
+    const removed = this.sessions.delete(hashToken(token));
+    if (removed) this._save();
+    return removed;
   }
 
   findById(id) {
@@ -483,8 +557,8 @@ export class UserStore {
     if (!actor) return { error: 'unauthorized' };
     if (actor.role === 'admin') return { error: 'forbidden' };
     this.users = this.users.filter((u) => u.id !== actor.id);
-    for (const [token, uid] of this.sessions.entries()) {
-      if (uid === actor.id) this.sessions.delete(token);
+    for (const [key, session] of this.sessions.entries()) {
+      if (session.userId === actor.id) this.sessions.delete(key);
     }
     this._save();
     return { ok: true };

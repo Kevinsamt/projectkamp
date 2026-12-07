@@ -369,8 +369,10 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         if (!body.otpProof && !otpRequestFor(phone)) openOtpRequest(phone);
         return send(res, 401, { error: 'otp_required', otpPhone: phone });
       }
-      const token = users.issueSession(result.user.id);
-      return send(res, 200, { token, user: result.user });
+      const { token, expiresAt } = users.issueSession(result.user.id, {
+        client: body.client,
+      });
+      return send(res, 200, { token, expiresAt, user: result.user });
     }
 
     if (req.method === 'POST' && path === '/api/auth/register') {
@@ -387,8 +389,10 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       const result = users.registerMember(draft);
       if (result.error === 'contact_taken') return send(res, 409, { error: 'contact_taken' });
       if (result.error) return send(res, 400, { error: result.error });
-      const token = users.issueSession(result.user.id);
-      return send(res, 201, { token, user: safeUserView(result.user) });
+      const { token, expiresAt } = users.issueSession(result.user.id, {
+        client: body.client,
+      });
+      return send(res, 201, { token, expiresAt, user: safeUserView(result.user) });
     }
 
     if (req.method === 'POST' && path === '/api/auth/reset-password') {
@@ -405,6 +409,11 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (result.error === 'user_not_found') return send(res, 404, { error: 'user_not_found' });
       if (result.error === 'banned') return send(res, 403, { error: 'banned' });
       if (result.error) return send(res, 400, { error: result.error });
+      return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'POST' && path === '/api/auth/logout') {
+      users.revokeSession(bearerToken);
       return send(res, 200, { ok: true });
     }
 

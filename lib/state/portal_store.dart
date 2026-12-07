@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/media_service.dart';
 import 'package:sambung_app/services/otp_service.dart';
+import 'package:sambung_app/services/session_storage.dart';
 import 'package:sambung_app/services/user_api_service.dart';
 import 'package:sambung_app/services/whatsapp_bot_otp_service.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -13,10 +14,17 @@ import 'package:sambung_app/theme/app_colors.dart';
 /// Saat backend tersedia, ganti isi method di sini dengan pemanggilan API —
 /// widget cukup membaca/menulis lewat [PortalScope].
 class PortalStore extends ChangeNotifier {
-  PortalStore({OtpService? otpService, UserApiService? userApi, bool? seedDemo})
-    : otpService = otpService ?? _defaultOtpService(),
-      userApi = userApi ?? _defaultUserApi(),
-      seedDemo = seedDemo ?? (userApi == null && pamasApiBaseUrl.isEmpty) {
+  PortalStore({
+    OtpService? otpService,
+    UserApiService? userApi,
+    bool? seedDemo,
+    SessionStorage? sessionStorage,
+    DateTime Function()? clock,
+  }) : otpService = otpService ?? _defaultOtpService(),
+       userApi = userApi ?? _defaultUserApi(),
+       seedDemo = seedDemo ?? (userApi == null && pamasApiBaseUrl.isEmpty),
+       _sessionStorage = sessionStorage ?? SharedPrefsSessionStorage(),
+       _clock = clock ?? DateTime.now {
     if (this.seedDemo) {
       _users.addAll(sampleUsers);
       _jobs.addAll(sampleJobs);
@@ -27,11 +35,16 @@ class PortalStore extends ChangeNotifier {
       _reports.addAll(sampleReports);
       _notifications.addAll(sampleNotifications);
     }
-    if (this.userApi != null) {
-      unawaited(refreshUsersFromServer());
-      unawaited(refreshPortalFromServer());
-    }
+    sessionRestored = this.userApi != null
+        ? _restoreSession().whenComplete(() {
+            unawaited(refreshUsersFromServer());
+            unawaited(refreshPortalFromServer());
+          })
+        : Future<void>.value();
   }
+
+  /// Selesai saat sesi tersimpan di perangkat sudah dicek (dipakai test).
+  late final Future<void> sessionRestored;
 
   /// Server OTP sungguhan bila aplikasi di-build dengan
   /// `--dart-define=PAMAS_API_BASE_URL=...`; selain itu mode demo.
@@ -45,6 +58,12 @@ class PortalStore extends ChangeNotifier {
   final OtpService otpService;
   final UserApiService? userApi;
   final bool seedDemo;
+  final SessionStorage _sessionStorage;
+  final DateTime Function() _clock;
+  Timer? _sessionTimer;
+
+  /// `true` setelah sesi web habis (24 jam) dan pengguna dikeluarkan.
+  bool sessionExpired = false;
 
   final List<PortalUser> _users = [];
   final List<JobItem> _jobs = [];
@@ -96,10 +115,95 @@ class PortalStore extends ChangeNotifier {
   }
 
   void signOut() {
+    final token = _authToken;
+    final api = userApi;
+    if (token != null && api != null) {
+      unawaited(api.logout(token).catchError((_) {}));
+    }
+    _endSession();
     _currentUser = null;
-    _authToken = null;
     _resetPersonalData(null);
     notifyListeners();
+  }
+
+  // ------------------------------------------------- Sesi di perangkat
+
+  /// Simpan sesi setelah login/daftar berhasil. Web: keluar otomatis saat
+  /// [expiresAt] (24 jam). Aplikasi HP: [expiresAt] kosong, tetap masuk
+  /// sampai Keluar.
+  void _startSession(String token, PortalUser user, DateTime? expiresAt) {
+    _authToken = token;
+    sessionExpired = false;
+    _scheduleExpiry(expiresAt);
+    unawaited(
+      _sessionStorage
+          .save(StoredSession(token: token, user: user, expiresAt: expiresAt))
+          .catchError((_) {}),
+    );
+  }
+
+  void _endSession() {
+    _sessionTimer?.cancel();
+    _sessionTimer = null;
+    _authToken = null;
+    unawaited(_sessionStorage.clear().catchError((_) {}));
+  }
+
+  void _scheduleExpiry(DateTime? expiresAt) {
+    _sessionTimer?.cancel();
+    _sessionTimer = null;
+    if (expiresAt == null) return;
+    final left = expiresAt.difference(_clock());
+    _sessionTimer = Timer(left.isNegative ? Duration.zero : left, () {
+      if (_currentUser == null) return;
+      sessionExpired = true;
+      signOut();
+    });
+  }
+
+  /// Saat aplikasi dibuka: pakai sesi tersimpan bila masih berlaku.
+  Future<void> _restoreSession() async {
+    final api = userApi;
+    StoredSession? saved;
+    try {
+      saved = await _sessionStorage.load();
+    } on Object {
+      return;
+    }
+    if (api == null || saved == null) return;
+    if (saved.isExpired(_clock())) {
+      sessionExpired = true;
+      await _sessionStorage.clear().catchError((_) {});
+      return;
+    }
+    PortalUser user = saved.user;
+    try {
+      final me = await api.fetchMe(saved.token);
+      if (me.unauthorized || me.user == null) {
+        await _sessionStorage.clear().catchError((_) {});
+        return;
+      }
+      user = me.user!;
+    } on Object {
+      // Server tidak terjangkau (mis. HP sedang offline): tetap masuk dengan
+      // data terakhir; server menolak sendiri bila sesinya sudah tidak sah.
+    }
+    if (_currentUser != null) return; // sudah login lewat layar Masuk
+    _authToken = saved.token;
+    _scheduleExpiry(saved.expiresAt);
+    final idx = _users.indexWhere((u) => u.id == user.id);
+    if (idx >= 0) {
+      _users[idx] = user;
+    } else {
+      _users.add(user);
+    }
+    signIn(user);
+  }
+
+  @override
+  void dispose() {
+    _sessionTimer?.cancel();
+    super.dispose();
   }
 
   String? _takeOtpProof() {
@@ -170,7 +274,7 @@ class PortalStore extends ChangeNotifier {
           otpProof: otpVerified ? _takeOtpProof() : null,
         );
         if (result.user != null && result.token != null) {
-          _authToken = result.token;
+          _startSession(result.token!, result.user!, result.expiresAt);
           final idx = _users.indexWhere((u) => u.id == result.user!.id);
           if (idx >= 0) {
             _users[idx] = result.user!;
@@ -326,7 +430,7 @@ class PortalStore extends ChangeNotifier {
         password: password,
       );
       if (result == null) return null;
-      _authToken = result.token;
+      _startSession(result.token, result.user, result.expiresAt);
       _users.add(result.user);
       if (password != null && password.isNotEmpty) {
         _passwords[result.user.id] = password;
