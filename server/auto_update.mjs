@@ -72,19 +72,15 @@ export function shouldEnableAutoUpdate(dir, env = process.env) {
 export function resolveUpdateConfig(env = process.env) {
   const repo = String(env.AUTO_UPDATE_REPO || DEFAULT_REPO).trim();
   const branch = String(env.AUTO_UPDATE_BRANCH || DEFAULT_BRANCH).trim();
-  const token = String(env.AUTO_UPDATE_TOKEN || env.GITHUB_TOKEN || '').trim();
   const versionUrl = String(
     env.AUTO_UPDATE_VERSION_URL ||
-      (token
-        ? `https://api.github.com/repos/${repo}/contents/version.json?ref=${branch}`
-        : `https://raw.githubusercontent.com/${repo}/${branch}/version.json`),
+      `https://raw.githubusercontent.com/${repo}/${branch}/version.json`,
   ).trim();
   const tarballUrl = String(
     env.AUTO_UPDATE_TARBALL_URL ||
-      (token
-        ? `https://api.github.com/repos/${repo}/tarball/${branch}`
-        : `https://github.com/${repo}/archive/refs/heads/${branch}.tar.gz`),
+      `https://github.com/${repo}/archive/refs/heads/${branch}.tar.gz`,
   ).trim();
+  const token = String(env.AUTO_UPDATE_TOKEN || env.GITHUB_TOKEN || '').trim();
   const intervalSeconds = Math.max(15, Number(env.AUTO_UPDATE_INTERVAL_SECONDS || 60) || 60);
   return {
     repo,
@@ -153,6 +149,19 @@ function applyStageToDir(stageDir, targetDir) {
   }
 }
 
+function isAllowedUpdateUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'https:') return true;
+    return (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function checkAndApplyUpdate(
   dir,
   {
@@ -163,19 +172,17 @@ export async function checkAndApplyUpdate(
   } = {},
 ) {
   const config = resolveUpdateConfig(env);
+  if (!isAllowedUpdateUrl(config.versionUrl) || !isAllowedUpdateUrl(config.tarballUrl)) {
+    return { updated: false, reason: 'insecure_url' };
+  }
   assertAllowedUpdateHost(config.versionUrl, env);
   assertAllowedUpdateHost(config.tarballUrl, env);
   const authHeaders = config.token
-    ? { authorization: `Bearer ${config.token}`, 'user-agent': 'pamas-auto-updater' }
+    ? { authorization: `Bearer ${config.token}` }
     : {};
   const sep = config.versionUrl.includes('?') ? '&' : '?';
   const versionRes = await fetchImpl(`${config.versionUrl}${sep}_ts=${Date.now()}`, {
-    headers: {
-      'cache-control': 'no-cache',
-      pragma: 'no-cache',
-      ...(config.token ? { accept: 'application/vnd.github.raw+json' } : {}),
-      ...authHeaders,
-    },
+    headers: { 'cache-control': 'no-cache', pragma: 'no-cache', ...authHeaders },
   });
   if (!versionRes.ok) {
     if (versionRes.status === 401 || versionRes.status === 403 || versionRes.status === 404) {
@@ -187,7 +194,7 @@ export async function checkAndApplyUpdate(
   }
   const remote = await versionRes.json();
   const remoteCommit = String(remote?.commit || '').trim();
-  if (!remoteCommit) {
+  if (!/^[0-9a-z_-]{7,64}$/i.test(remoteCommit)) {
     return { updated: false, reason: 'invalid_version' };
   }
 
@@ -204,10 +211,7 @@ export async function checkAndApplyUpdate(
   try {
     const tarRes = await fetchImpl(config.tarballUrl, {
       redirect: 'follow',
-      headers: {
-        ...(config.token ? { accept: 'application/vnd.github+json' } : {}),
-        ...authHeaders,
-      },
+      headers: authHeaders,
     });
     if (!tarRes.ok) {
       throw new Error(`gagal unduh arsip (HTTP ${tarRes.status})`);

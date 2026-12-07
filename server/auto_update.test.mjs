@@ -78,9 +78,8 @@ test('checkAndApplyUpdate memperbarui web/ & kode server tanpa menyentuh .env at
   assert.equal(existsSync(join(hostDir, 'web', 'index.html')), true);
 });
 
-test('checkAndApplyUpdate memakai GitHub API + Bearer GITHUB_TOKEN untuk repo Private dan log jelas saat 404', async () => {
+test('checkAndApplyUpdate mengirim Bearer GITHUB_TOKEN dan memberi log jelas saat HTTP 404', async () => {
   const hostDir = mkdtempSync(join(tmpdir(), 'pamas-priv-'));
-  const seenUrls = [];
   const seenHeaders = [];
   const logs = [];
   const res = await checkAndApplyUpdate(hostDir, {
@@ -89,8 +88,7 @@ test('checkAndApplyUpdate memakai GitHub API + Bearer GITHUB_TOKEN untuk repo Pr
       AUTO_UPDATE_BRANCH: 'deploy',
       GITHUB_TOKEN: 'ghp_secret_test',
     },
-    fetchImpl: async (url, opts) => {
-      seenUrls.push(String(url));
+    fetchImpl: async (_url, opts) => {
       seenHeaders.push(opts?.headers?.authorization);
       return new Response('Not Found', { status: 404 });
     },
@@ -98,9 +96,18 @@ test('checkAndApplyUpdate memakai GitHub API + Bearer GITHUB_TOKEN untuk repo Pr
   });
   assert.equal(res.updated, false);
   assert.equal(res.reason, 'http_404');
-  assert.match(seenUrls[0], /^https:\/\/api\.github\.com\/repos\/Kevinsamt\/projectkamp\/contents\/version\.json\?ref=deploy/);
   assert.deepEqual(seenHeaders, ['Bearer ghp_secret_test']);
   assert.match(logs.join('\n'), /Private/);
+
+  const insecure = await checkAndApplyUpdate(hostDir, {
+    env: { AUTO_UPDATE_VERSION_URL: 'http://evil.example.com/version.json' },
+    fetchImpl: async () => {
+      throw new Error('tidak boleh memanggil HTTP non-lokal');
+    },
+    log: () => {},
+  });
+  assert.equal(insecure.updated, false);
+  assert.equal(insecure.reason, 'insecure_url');
 });
 
 test('assertAllowedUpdateHost: hanya GitHub, kecuali override sadar-risiko', () => {

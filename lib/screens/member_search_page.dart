@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
@@ -60,6 +61,48 @@ class _MemberSearchPageState extends State<MemberSearchPage> {
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
+    if (!store.seedDemo && store.currentUser == null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          backgroundColor: AppColors.surface,
+          surfaceTintColor: Colors.transparent,
+          title: Text('Cari anggota', style: headingStyle(18)),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.lock_outline_rounded,
+                  size: 38,
+                  color: AppColors.textMuted,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Masuk untuk mencari anggota PAMAS',
+                  textAlign: TextAlign.center,
+                  style: headingStyle(16),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Direktori anggota hanya tersedia bagi anggota PAMAS yang sudah masuk.',
+                  textAlign: TextAlign.center,
+                  style: bodyMutedStyle(size: 13),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => openLoginScreen(context),
+                  child: const Text('Masuk / Daftar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final results = store.searchMembers(_controller.text);
 
     return Scaffold(

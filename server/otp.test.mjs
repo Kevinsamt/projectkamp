@@ -309,12 +309,9 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
     await once(s, 'listening');
     const url = `http://127.0.0.1:${s.address().port}`;
     try {
-      // Tanpa login: hanya anggota publik aktif, kontak disembunyikan.
+      // Tanpa login: direktori anggota terkunci (anti-scrape).
       let res = await fetch(`${url}/api/users`);
-      assert.equal(res.status, 200);
-      let list = (await res.json()).users;
-      assert.equal(list.some((u) => u.id === 'u-admin'), false);
-      assert.equal(list.find((u) => u.id === 'u-andi').email, undefined);
+      assert.equal(res.status, 401);
 
       const login = (body) =>
         fetch(`${url}/api/auth/login`, {
@@ -1044,5 +1041,106 @@ test('clientIp: X-Forwarded-For palsu tidak melewati batas percobaan (pakai X-Re
     assert.ok(sawRateLimited, 'rotasi X-Forwarded-For tidak boleh melewati rate limit');
   } finally {
     s.close();
+  }
+});
+
+test('keamanan tambahan: header CSP/X-Frame-Options, anti-enumeration reset, batas postingan & rate-limit ganti sandi', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+
+  const webRoot = mkdtempSync(join(tmpdir(), 'pamas-sec-web-'));
+  writeFileSync(join(webRoot, 'index.html'), '<html><body>ok</body></html>');
+
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const portalStore = new PortalDataStore({ seedDemo: true, now: () => clock });
+  const s = createApp(
+    { ...CONFIG, webRoot, trustProxy: true },
+    { store: new OtpStore({ secret: SECRET, random: () => 223344, now: () => clock }), userStore, portalStore, now: () => clock },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    // 1. Header anti-clickjacking & CSP pada halaman web dan API.
+    let res = await fetch(`${url}/`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-frame-options'), 'DENY');
+    assert.match(res.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
+
+    res = await fetch(`${url}/api/health`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-frame-options'), 'DENY');
+
+    // 2. /api/otp/request reset memberi respons identik untuk nomor terdaftar vs tidak terdaftar.
+    const rKnown = await fetch(`${url}/api/otp/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone: '081234567890', purpose: 'reset' }),
+    });
+    const rUnknown = await fetch(`${url}/api/otp/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone: '081999888777', purpose: 'reset' }),
+    });
+    assert.equal(rKnown.status, 200);
+    assert.equal(rUnknown.status, 200);
+    assert.deepEqual(await rKnown.json(), await rUnknown.json());
+
+    // 3. Login Andi -> cek batas postingan, komentar, dan rate-limit ganti password.
+    const loginAndi = await loginTwoStep(url, 'andi@example.com', 'pamas123', '223344');
+    assert.equal(loginAndi.status, 200);
+    const andiToken = (await loginAndi.json()).token;
+
+    // Panjang postingan > 1500 karakter ditolak.
+    res = await fetch(`${url}/api/posts`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${andiToken}` },
+      body: JSON.stringify({ content: 'a'.repeat(1501), category: 'berbagi' }),
+    });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, 'too_long');
+
+    // Kuota postingan per jendela (10 / 10 menit): postingan ke-11 kena 429.
+    for (let i = 0; i < 10; i++) {
+      res = await fetch(`${url}/api/posts`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${andiToken}` },
+        body: JSON.stringify({ content: `Postingan ke-${i}`, category: 'berbagi' }),
+      });
+      assert.equal(res.status, 201);
+    }
+    res = await fetch(`${url}/api/posts`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${andiToken}` },
+      body: JSON.stringify({ content: 'Spam ke-11', category: 'berbagi' }),
+    });
+    assert.equal(res.status, 429);
+
+    // Rate-limit pengecekan sandi lama di PATCH /api/me (ganti IP tetap terblokir per akun).
+    let blockedChangePwd = false;
+    for (let i = 1; i <= 12; i++) {
+      res = await fetch(`${url}/api/me`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${andiToken}`,
+          'cf-connecting-ip': `198.51.100.${i}`,
+        },
+        body: JSON.stringify({ currentPassword: 'salah', password: 'SandiBaru123' }),
+      });
+      if (res.status === 429) {
+        blockedChangePwd = true;
+        break;
+      }
+      assert.equal(res.status, 403);
+    }
+    assert.ok(blockedChangePwd, 'ganti password lewat /api/me harus punya rate limit');
+  } finally {
+    s.close();
+    rmSync(webRoot, { recursive: true, force: true });
   }
 });

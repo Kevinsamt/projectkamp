@@ -132,10 +132,12 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       config: { ttlMs: config.ttlMinutes * 60 * 1000 },
     });
   const users = userStore ?? new UserStore({ dataFile: config.dataFile || '', env });
-  const portal = portalStore ?? new PortalDataStore({ dataFile: config.portalFile || '' });
+  const portal = portalStore ?? new PortalDataStore({ dataFile: config.portalFile || '', now });
   const verifyLimiter = new IpLimiter({ limit: 30, windowMs: 5 * 60 * 1000, now });
-  // Batasi tebakan kata sandi per IP.
+  // Batasi tebakan kata sandi per IP dan per akun agar rotasi proxy tidak
+  // bisa dipakai untuk brute-force.
   const loginLimiter = new IpLimiter({ limit: 20, windowMs: 5 * 60 * 1000, now });
+  const accountLimiter = new IpLimiter({ limit: 10, windowMs: 10 * 60 * 1000, now });
   const currentTime = now ?? (() => Date.now());
 
   // Nomor yang boleh menerima kode dari bot: nomor → { expiresAt, issued }.
@@ -202,6 +204,8 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
+      'x-frame-options': 'DENY',
+      'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
       ...extraHeaders,
     });
     res.end(json);
@@ -291,6 +295,10 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         return send(res, 429, { error: 'rate_limited' });
       }
       const body = await readJson(req);
+      const targetPhone = normalizePhone(body.phone);
+      if (targetPhone && !accountLimiter.allow(`verify:${targetPhone}`)) {
+        return send(res, 429, { error: 'rate_limited' });
+      }
       const result = otp.verify(body.phone, body.code);
       if (result === 'success') {
         const verifiedPhone = normalizePhone(body.phone);
@@ -321,12 +329,20 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
           break;
         }
         case 'register':
-        case 'reset':
           // Sengaja tidak mengecek apakah nomor sudah terdaftar di sini,
           // agar tidak bisa dipakai menebak nomor anggota (enumeration).
-          // Pendaftaran tetap ditolak di /api/auth/register (butuh OTP) dan
-          // reset tetap gagal di /api/auth/reset-password bila akun tak ada.
           break;
+        case 'reset': {
+          // Hanya buka permintaan kode kalau nomor benar-benar terdaftar dan
+          // tidak diblokir, tapi tetap balas 200 yang identik agar tidak
+          // membocorkan daftar nomor terdaftar.
+          const existing = phone ? users.findByContact('whatsapp', phone) : null;
+          if (!phone) return send(res, 400, { error: 'invalid_phone' });
+          if (existing && existing.status !== 'banned') {
+            openOtpRequest(phone);
+          }
+          return send(res, 200, { requested: true, ttlMinutes: OTP_REQUEST_MS / 60000 });
+        }
         case 'contact':
           break;
         case 'delete': {
@@ -350,6 +366,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
     const actor = users.userForToken(bearerToken);
 
     if (req.method === 'GET' && path === '/api/users') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
       return send(res, 200, { users: users.visibleUsersFor(actor) });
     }
 
@@ -373,6 +390,10 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       }
       const body = await readJson(req);
       const contact = String(body.contact || '').trim();
+      const accountKey = `login:${normalizePhone(contact) || contact.toLowerCase()}`;
+      if (contact && !accountLimiter.allow(accountKey)) {
+        return send(res, 429, { error: 'rate_limited' });
+      }
       const password = typeof body.password === 'string' ? body.password : '';
       const result = users.verifyLoginWithPassword(contact, password);
       if (result.error === 'banned') return send(res, 403, { error: 'banned' });
@@ -444,6 +465,11 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
     if (req.method === 'PATCH' && path === '/api/me') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
       const body = await readJson(req);
+      if (body.password !== undefined || body.currentPassword !== undefined) {
+        if (!loginLimiter.allow(clientIp(req)) || !accountLimiter.allow(`pwd:${actor.id}`)) {
+          return send(res, 429, { error: 'rate_limited' });
+        }
+      }
       const result = users.updateSelf(actor, body, {
         consumeProof: (proof, phone) => users.consumeOtpProof(proof, phone),
         currentToken: bearerToken,
@@ -566,6 +592,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       const body = await readJson(req, 256 * 1024);
       const result = portal.createPost(actor, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      if (result.error === 'rate_limited') return send(res, 429, { error: 'rate_limited' });
       if (result.error) return send(res, 400, { error: result.error });
       return send(res, 201, { post: result.post });
     }
@@ -593,6 +620,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         const result = portal.addComment(actor, postId, body.text);
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error === 'rate_limited') return send(res, 429, { error: 'rate_limited' });
         if (result.error) return send(res, 400, { error: result.error });
         return send(res, 201, { post: result.post });
       }
@@ -684,7 +712,10 @@ async function serveStatic(webRoot, urlPath, req, res) {
     'content-type': CONTENT_TYPES[ext] ?? 'application/octet-stream',
     'cache-control': longCache ? 'public, max-age=86400' : 'no-cache',
     'x-content-type-options': 'nosniff',
+    'x-frame-options': 'DENY',
     'referrer-policy': 'same-origin',
+    'content-security-policy':
+      "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://www.gstatic.com https://fonts.gstatic.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
   });
   return res.end(req.method === 'HEAD' ? undefined : body);
 }

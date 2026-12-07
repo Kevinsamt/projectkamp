@@ -123,6 +123,7 @@ class PortalStore extends ChangeNotifier {
     }
     _endSession();
     _currentUser = null;
+    if (!seedDemo) _users.clear();
     _resetPersonalData(null);
     notifyListeners();
   }
@@ -215,9 +216,10 @@ class PortalStore extends ChangeNotifier {
   /// Muat ulang daftar anggota (atau semua akun bila admin/staff) dari server.
   Future<void> refreshUsersFromServer() async {
     final api = userApi;
-    if (api == null) return;
+    final token = _authToken;
+    if (api == null || token == null) return;
     try {
-      final remote = await api.fetchUsers(token: _authToken);
+      final remote = await api.fetchUsers(token: token);
       if (_currentUser?.canModerate ?? false) {
         _users
           ..clear()

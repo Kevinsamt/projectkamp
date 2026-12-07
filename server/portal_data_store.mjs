@@ -210,17 +210,42 @@ const DUMMY_POST_IDS = new Map(DEMO_POSTS.map((p) => [p.id, p.authorId]));
 const DUMMY_REPORT_IDS = new Set(DEMO_REPORTS.map((r) => r.id));
 const DUMMY_NOTIF_IDS = new Set(DEMO_NOTIFICATIONS.map((n) => n.id));
 
+export const MAX_POST_LENGTH = 1500;
+export const MAX_COMMENT_LENGTH = 500;
+export const MAX_POST_MEDIA = 4;
+export const MAX_POSTS_PER_USER = 200;
+export const MAX_POSTS_PER_WINDOW = 10;
+export const POST_WINDOW_MS = 10 * 60 * 1000;
+export const MAX_COMMENTS_PER_WINDOW = 30;
+export const COMMENT_WINDOW_MS = 5 * 60 * 1000;
+
 export class PortalDataStore {
-  constructor({ dataFile = '', seedDemo = false } = {}) {
+  constructor({ dataFile = '', seedDemo = false, now = () => Date.now() } = {}) {
     this.dataFile = dataFile;
     this.seedDemo = seedDemo;
+    this.now = now;
     this.jobs = [];
     this.posts = [];
     this.reports = [];
     this.notifications = [];
     this.savedByUser = {};
     this.applicationsByUser = {};
+    this.postHits = new Map();
+    this.commentHits = new Map();
     this._load();
+  }
+
+  _allowQuota(bucket, userId, limit, windowMs) {
+    const t = this.now();
+    const recent = (bucket.get(userId) ?? []).filter((ts) => t - ts < windowMs);
+    if (recent.length >= limit) {
+      bucket.set(userId, recent);
+      return false;
+    }
+    recent.push(t);
+    bucket.set(userId, recent);
+    if (bucket.size > 10_000) bucket.clear();
+    return true;
   }
 
   _load() {
@@ -414,7 +439,17 @@ export class PortalDataStore {
   createPost(actor, { content, category, media = [] }) {
     if (!actor || actor.status !== 'active') return { error: 'forbidden' };
     const text = String(content ?? '').trim();
-    if (!text && media.length === 0) return { error: 'invalid_fields' };
+    const mediaList = Array.isArray(media) ? media : [];
+    if (!text && mediaList.length === 0) return { error: 'invalid_fields' };
+    if (text.length > MAX_POST_LENGTH) return { error: 'too_long' };
+    if (mediaList.length > MAX_POST_MEDIA) return { error: 'too_many_media' };
+    if (actor.role !== 'admin') {
+      const ownCount = this.posts.filter((p) => p.authorId === actor.id).length;
+      if (ownCount >= MAX_POSTS_PER_USER) return { error: 'quota_exceeded' };
+      if (!this._allowQuota(this.postHits, actor.id, MAX_POSTS_PER_WINDOW, POST_WINDOW_MS)) {
+        return { error: 'rate_limited' };
+      }
+    }
     const post = {
       id: `post-${Date.now()}-${randomBytes(2).toString('hex')}`,
       authorId: actor.id,
@@ -424,7 +459,7 @@ export class PortalDataStore {
       content: text,
       likedBy: [],
       comments: [],
-      media: Array.isArray(media) ? media : [],
+      media: mediaList,
     };
     this.posts.unshift(post);
     this._save();
@@ -474,6 +509,13 @@ export class PortalDataStore {
     if (!actor || actor.status !== 'active') return { error: 'forbidden' };
     const body = String(text ?? '').trim();
     if (!body) return { error: 'invalid_fields' };
+    if (body.length > MAX_COMMENT_LENGTH) return { error: 'too_long' };
+    if (
+      actor.role !== 'admin' &&
+      !this._allowQuota(this.commentHits, actor.id, MAX_COMMENTS_PER_WINDOW, COMMENT_WINDOW_MS)
+    ) {
+      return { error: 'rate_limited' };
+    }
     const idx = this.posts.findIndex((p) => p.id === postId);
     if (idx < 0) return { error: 'not_found' };
     const comment = {
