@@ -356,11 +356,11 @@ export class PortalDataStore {
 
   snapshotFor(actor) {
     const uid = actor?.id;
-    const isAdmin = actor?.role === 'admin';
+    const isMod = actor?.role === 'admin' || actor?.role === 'staff';
     return {
       jobs: this.jobs,
       posts: this.posts,
-      reports: isAdmin ? this.reports : [],
+      reports: isMod ? this.reports : [],
       notifications: uid ? this.notifications.filter((n) => n.userId === uid) : [],
       savedJobIds: uid ? (this.savedByUser[uid] ?? []) : [],
       applications: uid ? (this.applicationsByUser[uid] ?? []) : [],
@@ -381,7 +381,9 @@ export class PortalDataStore {
   }
 
   addJob(actor, job) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     const created = {
       ...job,
       id: job.id || `job-${Date.now()}-${randomBytes(2).toString('hex')}`,
@@ -393,7 +395,9 @@ export class PortalDataStore {
   }
 
   updateJob(actor, jobId, patch) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     const idx = this.jobs.findIndex((j) => j.id === jobId);
     if (idx < 0) return { error: 'not_found' };
     this.jobs[idx] = { ...this.jobs[idx], ...patch, id: jobId };
@@ -402,7 +406,9 @@ export class PortalDataStore {
   }
 
   deleteJob(actor, jobId) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     this.jobs = this.jobs.filter((j) => j.id !== jobId);
     this._save();
     return { ok: true };
@@ -411,7 +417,8 @@ export class PortalDataStore {
   toggleSave(actor, jobId) {
     if (!actor) return { error: 'unauthorized' };
     const list = new Set(this.savedByUser[actor.id] ?? []);
-    if (!list.add(jobId)) list.delete(jobId);
+    if (list.has(jobId)) list.delete(jobId);
+    else list.add(jobId);
     this.savedByUser[actor.id] = [...list];
     this._save();
     return { savedJobIds: this.savedByUser[actor.id] };
@@ -443,7 +450,7 @@ export class PortalDataStore {
     if (!text && mediaList.length === 0) return { error: 'invalid_fields' };
     if (text.length > MAX_POST_LENGTH) return { error: 'too_long' };
     if (mediaList.length > MAX_POST_MEDIA) return { error: 'too_many_media' };
-    if (actor.role !== 'admin') {
+    if (actor.role !== 'admin' && actor.role !== 'staff') {
       const ownCount = this.posts.filter((p) => p.authorId === actor.id).length;
       if (ownCount >= MAX_POSTS_PER_USER) return { error: 'quota_exceeded' };
       if (!this._allowQuota(this.postHits, actor.id, MAX_POSTS_PER_WINDOW, POST_WINDOW_MS)) {
@@ -495,8 +502,9 @@ export class PortalDataStore {
     const idx = this.posts.findIndex((p) => p.id === postId);
     if (idx < 0) return { error: 'not_found' };
     const likes = new Set(this.posts[idx].likedBy ?? []);
-    const liked = likes.add(actor.id);
-    if (!liked) likes.delete(actor.id);
+    const liked = !likes.has(actor.id);
+    if (liked) likes.add(actor.id);
+    else likes.delete(actor.id);
     this.posts[idx] = { ...this.posts[idx], likedBy: [...likes] };
     if (liked && this.posts[idx].authorId !== actor.id) {
       this._notify(this.posts[idx].authorId, 'like', `${actor.name} menyukai postinganmu.`, { postId });
@@ -512,6 +520,7 @@ export class PortalDataStore {
     if (body.length > MAX_COMMENT_LENGTH) return { error: 'too_long' };
     if (
       actor.role !== 'admin' &&
+      actor.role !== 'staff' &&
       !this._allowQuota(this.commentHits, actor.id, MAX_COMMENTS_PER_WINDOW, COMMENT_WINDOW_MS)
     ) {
       return { error: 'rate_limited' };
@@ -536,6 +545,28 @@ export class PortalDataStore {
         { postId },
       );
     }
+    this._save();
+    return { post: this.posts[idx] };
+  }
+
+  deleteComment(actor, postId, commentId) {
+    if (!actor) return { error: 'unauthorized' };
+    const idx = this.posts.findIndex((p) => p.id === postId);
+    if (idx < 0) return { error: 'not_found' };
+    const post = this.posts[idx];
+    const comments = post.comments ?? [];
+    const comment = comments.find((c) => c.id === commentId);
+    if (!comment) return { error: 'not_found' };
+    const canDelete =
+      actor.role === 'admin' ||
+      actor.role === 'staff' ||
+      comment.authorId === actor.id ||
+      post.authorId === actor.id;
+    if (!canDelete) return { error: 'forbidden' };
+    this.posts[idx] = {
+      ...post,
+      comments: comments.filter((c) => c.id !== commentId),
+    };
     this._save();
     return { post: this.posts[idx] };
   }
@@ -565,7 +596,9 @@ export class PortalDataStore {
   }
 
   dismissReports(actor, postId) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     for (let i = 0; i < this.reports.length; i++) {
       if (this.reports[i].postId === postId && this.reports[i].status === 'pending') {
         this.reports[i] = { ...this.reports[i], status: 'dismissed' };

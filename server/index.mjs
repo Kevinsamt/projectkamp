@@ -521,7 +521,9 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         return send(res, 404, { error: 'not_found' });
       }
       if (req.method === 'DELETE') {
-        if (actor.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+        if (actor.role !== 'admin' && actor.role !== 'staff') {
+          return send(res, 403, { error: 'forbidden' });
+        }
         const target = users.findById(targetId);
         if (!target) return send(res, 404, { error: 'not_found' });
         if (target.id === actor.id || target.role === 'admin') {
@@ -623,6 +625,14 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         if (result.error === 'rate_limited') return send(res, 429, { error: 'rate_limited' });
         if (result.error) return send(res, 400, { error: result.error });
         return send(res, 201, { post: result.post });
+      }
+      if (parts.length === 3 && parts[1] === 'comments' && req.method === 'DELETE') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const commentId = decodeURIComponent(parts[2] || '');
+        const result = portal.deleteComment(actor, postId, commentId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        return send(res, 200, { post: result.post });
       }
       if (parts.length === 2 && parts[1] === 'report' && req.method === 'POST') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });

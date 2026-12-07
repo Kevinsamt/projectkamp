@@ -259,6 +259,99 @@ void main() {
       expect(storage.session, isNull);
     },
   );
+
+  test(
+    'createPost, addComment, dan deleteComment sinkron dengan ID server',
+    () async {
+      final deletedCalls = <String>[];
+      final mockClient = MockClient((req) async {
+        if (req.method == 'POST' && req.url.path == '/api/auth/login') {
+          return http.Response(
+            jsonEncode({'token': 'tok-andi', 'user': sampleUsers[2].toJson()}),
+            200,
+          );
+        }
+        if (req.method == 'GET' && req.url.path == '/api/users') {
+          return http.Response('{"users":[]}', 200);
+        }
+        if (req.method == 'GET' && req.url.path == '/api/portal') {
+          return http.Response(
+            '{"jobs":[],"posts":[],"reports":[],"notifications":[],"savedJobIds":[],"applications":[]}',
+            200,
+          );
+        }
+        if (req.method == 'POST' && req.url.path == '/api/posts') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'post': {...body, 'id': 'srv-post-1', 'createdAgo': 'Baru saja'},
+            }),
+            201,
+          );
+        }
+        if (req.method == 'POST' &&
+            req.url.path == '/api/posts/srv-post-1/comments') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'post': {
+                'id': 'srv-post-1',
+                'authorId': 'u-andi',
+                'authorName': 'Andi Pratama',
+                'content': 'Halo server',
+                'createdAgo': 'Baru saja',
+                'category': 'berbagi',
+                'likedBy': <String>[],
+                'comments': [
+                  {
+                    'id': 'srv-c-1',
+                    'authorId': 'u-andi',
+                    'authorName': 'Andi Pratama',
+                    'text': body['text'],
+                    'createdAgo': 'Baru saja',
+                  },
+                ],
+              },
+            }),
+            201,
+          );
+        }
+        if (req.method == 'DELETE' &&
+            req.url.path == '/api/posts/srv-post-1/comments/srv-c-1') {
+          deletedCalls.add(req.url.path);
+          return http.Response('{"post":{"id":"srv-post-1"}}', 200);
+        }
+        return http.Response('{"error":"not_found"}', 404);
+      });
+
+      final api = UserApiService(
+        baseUrl: 'https://pamas.example/api',
+        client: mockClient,
+      );
+      final store = PortalStore(otpService: MockOtpService(), userApi: api);
+      addTearDown(store.dispose);
+
+      await store.signInWithPassword(
+        identifier: 'andi@example.com',
+        password: 'pamas123',
+        otpVerified: true,
+      );
+      await _settle();
+
+      store.createPost('Halo server', PostCategory.berbagi);
+      await _settle();
+      expect(store.posts.first.id, 'srv-post-1');
+
+      store.addComment('srv-post-1', 'Tes hapus komentar');
+      await _settle();
+      expect(store.posts.first.comments.single.id, 'srv-c-1');
+
+      store.deleteComment('srv-post-1', 'srv-c-1');
+      await _settle();
+      expect(store.posts.first.comments, isEmpty);
+      expect(deletedCalls, ['/api/posts/srv-post-1/comments/srv-c-1']);
+    },
+  );
 }
 
 /// Server palsu untuk sesi: login selalu berhasil (bukti OTP dianggap sah),

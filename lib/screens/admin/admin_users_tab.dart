@@ -51,7 +51,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
-    final isAdmin = store.currentUser?.isAdmin ?? false;
+    final canModerate = store.currentUser?.canModerate ?? false;
     final q = _search.text.trim().toLowerCase();
     final users = store.users.where((u) {
       if (u.isAdmin || !_filter.matches(u)) return false;
@@ -102,7 +102,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                         color: AppColors.textSecondary,
                       ),
                     ),
-                  if (isAdmin)
+                  if (canModerate)
                     FilledButton.icon(
                       key: const Key('admin-open-add-member'),
                       onPressed: () => Navigator.of(context).push(
@@ -452,8 +452,8 @@ class MemberReviewPage extends StatelessWidget {
           icon: const Icon(Icons.verified_rounded, size: 18),
           label: const Text('Verifikasi akun'),
         ),
-      if (me.isAdmin && user.id != me.id) ...[
-        // Peran staff hanya diberikan / dicabut oleh admin.
+      if (me.canModerate && user.id != me.id && !user.isAdmin) ...[
+        // Admin & staff punya akses penuh untuk mengelola anggota/staff.
         if (user.role == UserRole.anggota &&
             user.status == AccountStatus.active)
           OutlinedButton.icon(
@@ -533,7 +533,7 @@ class MemberReviewPage extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         title: Text('Profil anggota', style: headingStyle(18)),
         actions: [
-          if (me.isAdmin)
+          if (me.canModerate && !user.isAdmin)
             IconButton(
               tooltip: 'Edit data',
               icon: const Icon(Icons.edit_outlined),
@@ -600,14 +600,6 @@ class MemberReviewPage extends StatelessWidget {
             const SizedBox(height: 16),
             Wrap(spacing: 8, runSpacing: 8, children: actions),
           ],
-          if (!me.isAdmin && user.status != AccountStatus.pending)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Text(
-                'Pembatasan & pemblokiran akun hanya bisa dilakukan admin.',
-                style: bodyMutedStyle(size: 12),
-              ),
-            ),
         ],
       ),
     );

@@ -12,11 +12,11 @@ import 'package:sambung_app/widgets/portal_widgets.dart';
 enum _Page { dashboard, jobs, posts, members }
 
 /// Panel pengelola PAMAS (masuk lewat OTP): pantau semua akun, kelola
-/// postingan anggota, dan (khusus admin) unggah lowongan resmi.
+/// postingan anggota, dan unggah lowongan resmi.
 ///
-/// - Staff: verifikasi pendaftar, hapus postingan yang tidak relevan.
-/// - Admin: semua akses staff + unggah/kelola lowongan, atur peran,
-///   batasi/blokir akun, upload data anggota.
+/// Staff dan Admin memiliki akses penuh yang sama terhadap pengelolaan
+/// anggota, postingan, dan lowongan resmi (staff tidak bisa mengubah/menghapus
+/// akun Admin).
 class AdminShell extends StatefulWidget {
   const AdminShell({required this.onLogout, super.key});
 
@@ -42,17 +42,15 @@ class _AdminShellState extends State<AdminShell> {
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
-    final isAdmin = store.currentUser?.isAdmin ?? false;
     final pendingMembers = store.users
-        .where((u) => u.status == AccountStatus.pending)
+        .where(
+          (u) => u.role == UserRole.anggota && u.status == AccountStatus.pending,
+        )
         .length;
-    // Kosong untuk staff: laporan hanya untuk admin.
     final reportedPosts = store.pendingReportsByPost.length;
-
-    // Lowongan hanya dikelola admin, jadi tab-nya tidak tampil untuk staff.
     final pages = [
       _Page.dashboard,
-      if (isAdmin) _Page.jobs,
+      _Page.jobs,
       _Page.posts,
       _Page.members,
     ];
@@ -342,11 +340,8 @@ class _Dashboard extends StatelessWidget {
               Text('Panel ${user.role.label} PAMAS', style: headingStyle(24)),
               const SizedBox(height: 4),
               Text(
-                user.isAdmin
-                    ? 'Pantau semua akun, kelola postingan anggota, dan unggah '
-                          'lowongan resmi.'
-                    : 'Pantau akun, verifikasi pendaftar, dan kelola postingan '
-                          'anggota.',
+                'Pantau semua akun, kelola postingan anggota, dan unggah '
+                'lowongan resmi.',
                 style: bodyMutedStyle(size: 13),
               ),
               const SizedBox(height: 18),
@@ -376,28 +371,19 @@ class _Dashboard extends StatelessWidget {
                     color: AppColors.amber,
                     onTap: () => onNavigate(_Page.members),
                   ),
-                  if (user.isAdmin)
-                    _StatCard(
-                      label: 'Postingan dilaporkan',
-                      value: store.pendingReportsByPost.length,
-                      icon: Icons.flag_rounded,
-                      color: AppColors.brand,
-                      onTap: () => onNavigate(_Page.posts),
-                    )
-                  else
-                    _StatCard(
-                      label: 'Postingan',
-                      value: store.posts.length,
-                      icon: Icons.forum_rounded,
-                      color: AppColors.blue,
-                      onTap: () => onNavigate(_Page.posts),
-                    ),
+                  _StatCard(
+                    label: 'Postingan dilaporkan',
+                    value: store.pendingReportsByPost.length,
+                    icon: Icons.flag_rounded,
+                    color: AppColors.brand,
+                    onTap: () => onNavigate(_Page.posts),
+                  ),
                   _StatCard(
                     label: 'Lowongan resmi',
                     value: store.jobs.length,
                     icon: Icons.work_rounded,
                     color: AppColors.brand,
-                    onTap: user.isAdmin ? () => onNavigate(_Page.jobs) : null,
+                    onTap: () => onNavigate(_Page.jobs),
                   ),
                 ],
               ),
@@ -418,31 +404,28 @@ class _Dashboard extends StatelessWidget {
                     _QuickAction(
                       icon: Icons.forum_rounded,
                       title: 'Kelola postingan',
-                      subtitle: user.isAdmin
-                          ? 'Tinjau laporan & hapus postingan yang tidak relevan'
-                          : 'Hapus postingan yang tidak relevan',
+                      subtitle:
+                          'Tinjau laporan & hapus postingan yang tidak relevan',
                       onTap: () => onNavigate(_Page.posts),
                     ),
-                    if (user.isAdmin) ...[
-                      const Divider(height: 1, color: AppColors.divider),
-                      _QuickAction(
-                        icon: Icons.post_add_rounded,
-                        title: 'Unggah lowongan',
-                        subtitle: 'Langsung tayang sebagai lowongan resmi',
-                        onTap: () => openAdminPostJob(context),
-                      ),
-                      const Divider(height: 1, color: AppColors.divider),
-                      _QuickAction(
-                        icon: Icons.upload_file_rounded,
-                        title: 'Upload data anggota',
-                        subtitle: 'Impor daftar anggota PAMAS (CSV)',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const AdminUploadPage(),
-                          ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _QuickAction(
+                      icon: Icons.post_add_rounded,
+                      title: 'Unggah lowongan',
+                      subtitle: 'Langsung tayang sebagai lowongan resmi',
+                      onTap: () => openAdminPostJob(context),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _QuickAction(
+                      icon: Icons.upload_file_rounded,
+                      title: 'Upload data anggota',
+                      subtitle: 'Impor daftar anggota PAMAS (CSV)',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminUploadPage(),
                         ),
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),

@@ -414,13 +414,24 @@ class UserApiService {
       )
       .timeout(_timeout);
 
-  Future<void> createPost(String token, FeedPost post) => _client
-      .post(
-        Uri.parse('$_baseUrl/posts'),
-        headers: _headers(token),
-        body: jsonEncode(post.toJson()),
-      )
-      .timeout(_timeout);
+  FeedPost? _parsePostResponse(http.Response res, int expectedStatus) {
+    if (res.statusCode != expectedStatus) return null;
+    final decoded = jsonDecode(res.body);
+    if (decoded is! Map<String, dynamic>) return null;
+    final rawPost = decoded['post'];
+    return rawPost is Map<String, dynamic> ? FeedPost.fromJson(rawPost) : null;
+  }
+
+  Future<FeedPost?> createPost(String token, FeedPost post) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/posts'),
+          headers: _headers(token),
+          body: jsonEncode(post.toJson()),
+        )
+        .timeout(_timeout);
+    return _parsePostResponse(res, 201);
+  }
 
   Future<void> deletePost(String token, String postId) => _client
       .delete(
@@ -436,13 +447,26 @@ class UserApiService {
       )
       .timeout(_timeout);
 
-  Future<void> addComment(String token, String postId, String text) => _client
-      .post(
-        Uri.parse('$_baseUrl/posts/${Uri.encodeComponent(postId)}/comments'),
-        headers: _headers(token),
-        body: jsonEncode({'text': text}),
-      )
-      .timeout(_timeout);
+  Future<FeedPost?> addComment(String token, String postId, String text) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/posts/${Uri.encodeComponent(postId)}/comments'),
+          headers: _headers(token),
+          body: jsonEncode({'text': text}),
+        )
+        .timeout(_timeout);
+    return _parsePostResponse(res, 201);
+  }
+
+  Future<void> deleteComment(String token, String postId, String commentId) =>
+      _client
+          .delete(
+            Uri.parse(
+              '$_baseUrl/posts/${Uri.encodeComponent(postId)}/comments/${Uri.encodeComponent(commentId)}',
+            ),
+            headers: _headers(token),
+          )
+          .timeout(_timeout);
 
   Future<void> reportPost(
     String token,

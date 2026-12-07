@@ -392,7 +392,7 @@ class PortalStore extends ChangeNotifier {
       _posts
         ..clear()
         ..addAll(snap.posts);
-      if (_currentUser?.isAdmin ?? false) {
+      if (_currentUser?.canModerate ?? false) {
         _reports
           ..clear()
           ..addAll(snap.reports);
@@ -506,10 +506,9 @@ class PortalStore extends ChangeNotifier {
 
   // ------------------------------------------------------------ Lowongan
 
-  /// Lowongan hanya diunggah admin, jadi semuanya resmi dan langsung tayang.
-  /// Mengembalikan `null` bila yang memanggil bukan admin.
+  /// Lowongan diunggah admin atau staff, langsung resmi tayang.
   JobItem? postJob(JobDraft draft) {
-    if (!(_currentUser?.isAdmin ?? false)) return null;
+    if (!(_currentUser?.canModerate ?? false)) return null;
     final job = draft.toJob(id: _nextId('job'), postedAgo: 'Baru saja');
     _jobs.insert(0, job);
     notifyListeners();
@@ -522,7 +521,7 @@ class PortalStore extends ChangeNotifier {
   }
 
   void updateJob(JobItem updated) {
-    if (!(_currentUser?.isAdmin ?? false)) return;
+    if (!(_currentUser?.canModerate ?? false)) return;
     _updateJob(updated.id, (_) => updated);
     final api = userApi;
     final token = _authToken;
@@ -532,7 +531,7 @@ class PortalStore extends ChangeNotifier {
   }
 
   void deleteJob(String jobId) {
-    if (!(_currentUser?.isAdmin ?? false)) return;
+    if (!(_currentUser?.canModerate ?? false)) return;
     _jobs.removeWhere((j) => j.id == jobId);
     notifyListeners();
     final api = userApi;
@@ -588,9 +587,37 @@ class PortalStore extends ChangeNotifier {
     final api = userApi;
     final token = _authToken;
     if (api != null && token != null) {
-      unawaited(api.createPost(token, post).catchError((_) {}));
+      unawaited(_syncCreatedPost(api, token, post.id, post));
     }
     return post;
+  }
+
+  Future<void> _syncCreatedPost(
+    UserApiService api,
+    String token,
+    String localId,
+    FeedPost draft,
+  ) async {
+    try {
+      final serverPost = await api.createPost(token, draft);
+      if (serverPost == null) return;
+      _updatePost(
+        localId,
+        (local) => FeedPost(
+          id: serverPost.id,
+          authorId: local.authorId,
+          authorName: local.authorName,
+          content: local.content,
+          createdAgo: serverPost.createdAgo,
+          category: local.category,
+          likedBy: local.likedBy,
+          comments: local.comments,
+          media: local.media,
+        ),
+      );
+    } on Object {
+      // Abaikan jika server sementara tidak terjangkau.
+    }
   }
 
   void toggleLike(String postId) {
@@ -623,13 +650,14 @@ class PortalStore extends ChangeNotifier {
     final user = _currentUser;
     final body = text.trim();
     if (user == null || body.isEmpty || !user.canParticipate) return;
+    final commentId = _nextId('c');
     _updatePost(
       postId,
       (post) => post.copyWith(
         comments: [
           ...post.comments,
           FeedComment(
-            id: _nextId('c'),
+            id: commentId,
             authorId: user.id,
             authorName: user.name,
             text: body,
@@ -641,7 +669,7 @@ class PortalStore extends ChangeNotifier {
     final api = userApi;
     final token = _authToken;
     if (api != null && token != null) {
-      unawaited(api.addComment(token, postId, body).catchError((_) {}));
+      unawaited(_syncAddedComment(api, token, postId, commentId, body));
     }
     final post = findPost(postId);
     if (post != null) {
@@ -703,7 +731,7 @@ class PortalStore extends ChangeNotifier {
   /// Laporan yang masih menunggu, dikelompokkan per postingan (khusus admin;
   /// staff & anggota mendapat daftar kosong).
   Map<String, List<PostReport>> get pendingReportsByPost {
-    if (!(_currentUser?.isAdmin ?? false)) return const {};
+    if (!(_currentUser?.canModerate ?? false)) return const {};
     final result = <String, List<PostReport>>{};
     for (final r in _reports) {
       if (r.status != ReportStatus.pending || findPost(r.postId) == null) {
@@ -714,9 +742,9 @@ class PortalStore extends ChangeNotifier {
     return result;
   }
 
-  /// Admin menilai laporan tidak beralasan; postingan tetap tayang.
+  /// Pengelola menilai laporan tidak beralasan; postingan tetap tayang.
   void dismissReports(String postId) {
-    if (!(_currentUser?.isAdmin ?? false)) return;
+    if (!(_currentUser?.canModerate ?? false)) return;
     _resolveReports(postId, ReportStatus.dismissed);
     final api = userApi;
     final token = _authToken;
@@ -848,6 +876,32 @@ class PortalStore extends ChangeNotifier {
             user.id == post.authorId);
   }
 
+  Future<void> _syncAddedComment(
+    UserApiService api,
+    String token,
+    String postId,
+    String localCommentId,
+    String text,
+  ) async {
+    try {
+      final serverPost = await api.addComment(token, postId, text);
+      if (serverPost == null || serverPost.comments.isEmpty) return;
+      final serverComment = serverPost.comments.last;
+      _updatePost(postId, (post) {
+        final hasLocal = post.comments.any((c) => c.id == localCommentId);
+        if (!hasLocal) return post;
+        return post.copyWith(
+          comments: [
+            for (final c in post.comments)
+              c.id == localCommentId ? serverComment : c,
+          ],
+        );
+      });
+    } on Object {
+      // Abaikan jika server sementara tidak terjangkau.
+    }
+  }
+
   void deleteComment(String postId, String commentId) {
     final post = findPost(postId);
     final comment = post?.comments.where((c) => c.id == commentId).firstOrNull;
@@ -860,6 +914,11 @@ class PortalStore extends ChangeNotifier {
         comments: p.comments.where((c) => c.id != commentId).toList(),
       ),
     );
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.deleteComment(token, postId, commentId).catchError((_) {}));
+    }
   }
 
   void _updatePost(String postId, FeedPost Function(FeedPost) change) {
@@ -911,13 +970,15 @@ class PortalStore extends ChangeNotifier {
     return null;
   }
 
-  /// Admin mengubah data anggota, termasuk memberi/mencabut peran staff.
-  /// Admin tidak bisa mengubah peran akunnya sendiri.
+  /// Admin & staff mengubah data anggota, termasuk memberi/mencabut peran staff.
+  /// Pengelola tidak bisa mengubah peran dirinya sendiri atau akun admin.
   void updateUser(PortalUser updated) {
     final me = _currentUser;
     final current = userById(updated.id);
-    if (me == null || !me.isAdmin || current == null) return;
+    if (me == null || !me.canModerate || current == null) return;
     if (current.id == me.id && updated.role != current.role) return;
+    if (current.isAdmin && !me.isAdmin) return;
+    if (updated.role == UserRole.admin && !me.isAdmin) return;
     _replaceUser(updated);
     final api = userApi;
     final token = _authToken;
@@ -1123,7 +1184,7 @@ class PortalStore extends ChangeNotifier {
   ) async {
     final me = _currentUser;
     final target = userById(targetUserId);
-    if (me == null || !me.isAdmin || target == null) {
+    if (me == null || !me.canModerate || target == null) {
       return (ok: false, error: 'Tidak memiliki izin.');
     }
     if (target.id == me.id || target.isAdmin) {
@@ -1159,17 +1220,15 @@ class PortalStore extends ChangeNotifier {
     return (ok: true, error: null);
   }
 
-  /// Staff boleh memverifikasi pendaftar; mengubah ke dibatasi/diblokir
-  /// (atau membuka kembali) hanya admin.
+  /// Admin & staff memiliki akses penuh untuk memverifikasi, membatasi,
+  /// memblokir, maupun memulihkan akun non-admin.
   bool canSetStatus(PortalUser target, AccountStatus status) {
     final user = _currentUser;
     if (user == null || !user.canModerate || target.id == user.id) {
       return false;
     }
-    if (target.canModerate && !user.isAdmin) return false;
-    if (user.isAdmin) return true;
-    return target.status == AccountStatus.pending &&
-        status == AccountStatus.active;
+    if (target.isAdmin) return false;
+    return true;
   }
 
   void setAccountStatus(String userId, AccountStatus status) {
@@ -1205,8 +1264,8 @@ class PortalStore extends ChangeNotifier {
     required UserRole role,
     required String password,
   }) async {
-    if (!(_currentUser?.isAdmin ?? false)) {
-      return (user: null, error: 'Hanya admin yang bisa menambah akun.');
+    if (!(_currentUser?.canModerate ?? false)) {
+      return (user: null, error: 'Hanya pengelola yang bisa menambah akun.');
     }
     final cleanEmail = email.trim().toLowerCase();
     final cleanPhone = normalizePhone(whatsapp);
