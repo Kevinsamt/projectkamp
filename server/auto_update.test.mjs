@@ -76,3 +76,25 @@ test('checkAndApplyUpdate memperbarui web/ & kode server tanpa menyentuh .env at
   assert.equal(res2.reason, 'up_to_date');
   assert.equal(existsSync(join(hostDir, 'web', 'index.html')), true);
 });
+
+test('checkAndApplyUpdate mengirim Bearer GITHUB_TOKEN dan memberi log jelas saat HTTP 404', async () => {
+  const hostDir = mkdtempSync(join(tmpdir(), 'pamas-priv-'));
+  const seenHeaders = [];
+  const logs = [];
+  const res = await checkAndApplyUpdate(hostDir, {
+    env: {
+      AUTO_UPDATE_REPO: 'Kevinsamt/projectkamp',
+      AUTO_UPDATE_BRANCH: 'deploy',
+      GITHUB_TOKEN: 'ghp_secret_test',
+    },
+    fetchImpl: async (_url, opts) => {
+      seenHeaders.push(opts?.headers?.authorization);
+      return new Response('Not Found', { status: 404 });
+    },
+    log: (m) => logs.push(m),
+  });
+  assert.equal(res.updated, false);
+  assert.equal(res.reason, 'http_404');
+  assert.deepEqual(seenHeaders, ['Bearer ghp_secret_test']);
+  assert.match(logs.join('\n'), /Private/);
+});

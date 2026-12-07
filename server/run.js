@@ -51,11 +51,15 @@ async function bootstrapIfNeeded() {
   ).trim();
 
    
+  const token = String(process.env.AUTO_UPDATE_TOKEN || process.env.GITHUB_TOKEN || '').trim();
   console.log(`[bootstrap] Mengunduh paket PAMAS dari ${repo}@${branch}...`);
   const tmpRoot = join(here, `.tmp-boot-${Date.now()}`);
   const archive = `${tmpRoot}.tar.gz`;
   try {
-    const res = await fetch(url, { redirect: 'follow' });
+    const res = await fetch(url, {
+      redirect: 'follow',
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const buf = Buffer.from(await res.arrayBuffer());
     writeFileSync(archive, buf);

@@ -53,12 +53,14 @@ export function resolveUpdateConfig(env = process.env) {
     env.AUTO_UPDATE_TARBALL_URL ||
       `https://github.com/${repo}/archive/refs/heads/${branch}.tar.gz`,
   ).trim();
+  const token = String(env.AUTO_UPDATE_TOKEN || env.GITHUB_TOKEN || '').trim();
   const intervalSeconds = Math.max(15, Number(env.AUTO_UPDATE_INTERVAL_SECONDS || 60) || 60);
   return {
     repo,
     branch,
     versionUrl,
     tarballUrl,
+    token,
     intervalMs: intervalSeconds * 1000,
   };
 }
@@ -130,11 +132,19 @@ export async function checkAndApplyUpdate(
   } = {},
 ) {
   const config = resolveUpdateConfig(env);
+  const authHeaders = config.token
+    ? { authorization: `Bearer ${config.token}` }
+    : {};
   const sep = config.versionUrl.includes('?') ? '&' : '?';
   const versionRes = await fetchImpl(`${config.versionUrl}${sep}_ts=${Date.now()}`, {
-    headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
+    headers: { 'cache-control': 'no-cache', pragma: 'no-cache', ...authHeaders },
   });
   if (!versionRes.ok) {
+    if (versionRes.status === 401 || versionRes.status === 403 || versionRes.status === 404) {
+      log(
+        `[update] Gagal cek versi (HTTP ${versionRes.status}). Jika repo GitHub Private, ubah ke Public atau isi GITHUB_TOKEN di .env.`,
+      );
+    }
     return { updated: false, reason: `http_${versionRes.status}` };
   }
   const remote = await versionRes.json();
@@ -154,7 +164,10 @@ export async function checkAndApplyUpdate(
   const tmpRoot = join(dir, `.tmp-update-${Date.now()}`);
   const archivePath = `${tmpRoot}.tar.gz`;
   try {
-    const tarRes = await fetchImpl(config.tarballUrl, { redirect: 'follow' });
+    const tarRes = await fetchImpl(config.tarballUrl, {
+      redirect: 'follow',
+      headers: authHeaders,
+    });
     if (!tarRes.ok) {
       throw new Error(`gagal unduh arsip (HTTP ${tarRes.status})`);
     }
