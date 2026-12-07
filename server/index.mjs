@@ -24,6 +24,8 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+import { gzip as gzipCallback } from 'node:zlib';
 import {
   OtpStore,
   botReply,
@@ -694,6 +696,26 @@ const CONTENT_TYPES = {
 };
 
 /** Sajikan Flutter web; path tanpa ekstensi jatuh ke index.html (SPA). */
+const gzipAsync = promisify(gzipCallback);
+
+// Tipe yang layak dikompres gzip (teks & wasm). PNG/JPG/woff2 sudah terkompres.
+const COMPRESSIBLE_EXT = new Set([
+  '.js', '.mjs', '.css', '.html', '.json', '.svg', '.wasm', '.ttf', '.otf',
+  '.map', '.txt', '.frag',
+]);
+
+// Aset web statis jarang berubah (hanya saat redeploy), jadi hasil gzip
+// disimpan di memori per file+mtime agar tidak dikompres ulang tiap request.
+const gzipCache = new Map();
+async function gzippedBody(file, mtimeMs, body) {
+  const hit = gzipCache.get(file);
+  if (hit && hit.mtimeMs === mtimeMs) return hit.buf;
+  const buf = await gzipAsync(body, { level: 6 });
+  if (gzipCache.size > 300) gzipCache.clear();
+  gzipCache.set(file, { mtimeMs, buf });
+  return buf;
+}
+
 async function serveStatic(webRoot, urlPath, req, res) {
   let decoded;
   try {
@@ -718,16 +740,22 @@ async function serveStatic(webRoot, urlPath, req, res) {
   const body = await readFile(file);
   const ext = extname(file).toLowerCase();
   const longCache = /[\\/](canvaskit|assets)[\\/]/.test(file.slice(webRoot.length));
+  const acceptsGzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+  const useGzip = acceptsGzip && COMPRESSIBLE_EXT.has(ext) && body.length > 1024;
+  const payload = useGzip
+    ? await gzippedBody(file, statSync(file).mtimeMs, body)
+    : body;
   res.writeHead(200, {
     'content-type': CONTENT_TYPES[ext] ?? 'application/octet-stream',
     'cache-control': longCache ? 'public, max-age=86400' : 'no-cache',
+    ...(useGzip ? { 'content-encoding': 'gzip', vary: 'Accept-Encoding' } : {}),
     'x-content-type-options': 'nosniff',
     'x-frame-options': 'DENY',
     'referrer-policy': 'same-origin',
     'content-security-policy':
       "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://www.gstatic.com https://fonts.gstatic.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
   });
-  return res.end(req.method === 'HEAD' ? undefined : body);
+  return res.end(req.method === 'HEAD' ? undefined : payload);
 }
 
 class HttpError extends Error {

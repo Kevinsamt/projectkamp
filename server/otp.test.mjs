@@ -1415,3 +1415,42 @@ test('toggleSave, toggleLike dapat dibatalkan (unsave/unlike) dan deleteComment 
     s.close();
   }
 });
+
+test('web statis: gzip untuk aset teks/js bila klien menerima; mentah bila tidak', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { gzipSync } = await import('node:zlib');
+  const web = mkdtempSync(join(tmpdir(), 'pamas-gz-'));
+  writeFileSync(join(web, 'index.html'), '<title>PAMAS</title>');
+  const bigJs = 'const x=' + JSON.stringify('a'.repeat(5000)) + ';console.log(x);';
+  writeFileSync(join(web, 'main.dart.js'), bigJs);
+  // PNG (biner, tidak dikompres ulang).
+  writeFileSync(join(web, 'logo.png'), Buffer.alloc(4096, 7));
+
+  const server = createApp({ ...CONFIG, webRoot: web });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    // Dengan gzip: header content-encoding gzip, Vary, dan isi (auto-unzip) utuh.
+    let res = await fetch(`${base}/main.dart.js`, { headers: { 'accept-encoding': 'gzip' } });
+    assert.equal(res.headers.get('content-encoding'), 'gzip');
+    assert.match(res.headers.get('vary') || '', /Accept-Encoding/i);
+    assert.equal(await res.text(), bigJs);
+
+    // gzip memang jauh lebih kecil dari mentah.
+    assert.ok(gzipSync(bigJs).length < Buffer.byteLength(bigJs) / 2);
+
+    // Tanpa gzip -> mentah.
+    res = await fetch(`${base}/main.dart.js`, { headers: { 'accept-encoding': 'identity' } });
+    assert.equal(res.headers.get('content-encoding'), null);
+    assert.equal(await res.text(), bigJs);
+
+    // PNG tidak dikompres meski klien menerima gzip.
+    res = await fetch(`${base}/logo.png`, { headers: { 'accept-encoding': 'gzip' } });
+    assert.equal(res.headers.get('content-encoding'), null);
+  } finally {
+    server.close();
+  }
+});
