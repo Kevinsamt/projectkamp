@@ -525,7 +525,7 @@ export class UserStore {
 
   visibleUsersFor(actor) {
     if (actor && (actor.role === 'admin' || actor.role === 'staff')) {
-      return this.users.map(safeUserView);
+      return this.users.filter((u) => u.role !== 'admin').map(safeUserView);
     }
     return this.users
       .filter(

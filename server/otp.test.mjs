@@ -362,6 +362,13 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
       assert.equal(adminUser.role, 'admin');
       assert.equal(adminUser.passwordHash, undefined);
 
+      // Daftar /api/users untuk admin/staff tidak menampilkan akun admin.
+      res = await fetch(`${url}/api/users`, {
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+      assert.equal(res.status, 200);
+      assert.equal((await res.json()).users.some((u) => u.role === 'admin'), false);
+
       // Admin menjadikan Andi sebagai staff.
       res = await fetch(`${url}/api/users/u-andi`, {
         method: 'PATCH',

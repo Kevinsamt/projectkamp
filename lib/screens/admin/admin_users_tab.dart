@@ -16,15 +16,16 @@ extension on _MemberFilter {
     _MemberFilter.all => 'Semua',
     _MemberFilter.restricted => 'Dibatasi',
     _MemberFilter.banned => 'Diblokir',
-    _MemberFilter.team => 'Staff & Admin',
+    _MemberFilter.team => 'Staff',
   };
 
   bool matches(PortalUser u) => switch (this) {
-    _MemberFilter.pending => u.status == AccountStatus.pending,
-    _MemberFilter.all => true,
-    _MemberFilter.restricted => u.status == AccountStatus.restricted,
-    _MemberFilter.banned => u.status == AccountStatus.banned,
-    _MemberFilter.team => u.canModerate,
+    _MemberFilter.pending => !u.isAdmin && u.status == AccountStatus.pending,
+    _MemberFilter.all => !u.isAdmin,
+    _MemberFilter.restricted =>
+      !u.isAdmin && u.status == AccountStatus.restricted,
+    _MemberFilter.banned => !u.isAdmin && u.status == AccountStatus.banned,
+    _MemberFilter.team => u.isStaff,
   };
 }
 
@@ -53,7 +54,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
     final isAdmin = store.currentUser?.isAdmin ?? false;
     final q = _search.text.trim().toLowerCase();
     final users = store.users.where((u) {
-      if (!_filter.matches(u)) return false;
+      if (u.isAdmin || !_filter.matches(u)) return false;
       if (q.isEmpty) return true;
       return [
         u.name,

@@ -889,6 +889,7 @@ class PortalStore extends ChangeNotifier {
     for (final user in _users) {
       if (user.id == userId) return user;
     }
+    if (_currentUser?.id == userId) return _currentUser;
     return null;
   }
 
@@ -940,10 +941,11 @@ class PortalStore extends ChangeNotifier {
   }
 
   void _replaceUser(PortalUser updated) {
-    final index = _users.indexWhere((u) => u.id == updated.id);
-    if (index < 0) return;
-    _users[index] = updated;
     if (_currentUser?.id == updated.id) _currentUser = updated;
+    final index = _users.indexWhere((u) => u.id == updated.id);
+    if (index >= 0) {
+      _users[index] = updated;
+    }
     notifyListeners();
   }
 
