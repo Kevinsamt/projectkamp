@@ -257,11 +257,62 @@ class UserApiService {
         : null;
   }
 
-  Future<bool> deleteSelf(String token) async {
+  Future<({bool ok, String? error, String? otpPhone})> deleteSelf(
+    String token, {
+    required String password,
+    String? otpProof,
+  }) async {
     final res = await _client
-        .delete(Uri.parse('$_baseUrl/me'), headers: _headers(token))
+        .delete(
+          Uri.parse('$_baseUrl/me'),
+          headers: _headers(token),
+          body: jsonEncode({
+            'password': password,
+            'otpProof': ?otpProof,
+          }),
+        )
         .timeout(_timeout);
-    return res.statusCode == 200;
+    if (res.statusCode == 200) {
+      return (ok: true, error: null, otpPhone: null);
+    }
+    return _parseDeleteError(res);
+  }
+
+  Future<({bool ok, String? error, String? otpPhone})> deleteUserByAdmin(
+    String token,
+    String userId, {
+    required String password,
+    String? otpProof,
+  }) async {
+    final res = await _client
+        .delete(
+          Uri.parse('$_baseUrl/users/${Uri.encodeComponent(userId)}'),
+          headers: _headers(token),
+          body: jsonEncode({
+            'password': password,
+            'otpProof': ?otpProof,
+          }),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 200) {
+      return (ok: true, error: null, otpPhone: null);
+    }
+    return _parseDeleteError(res);
+  }
+
+  ({bool ok, String? error, String? otpPhone}) _parseDeleteError(
+    http.Response res,
+  ) {
+    try {
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      return (
+        ok: false,
+        error: body['error'] as String?,
+        otpPhone: body['otpPhone'] as String?,
+      );
+    } on Object {
+      return (ok: false, error: 'http_${res.statusCode}', otpPhone: null);
+    }
   }
 
   Future<PortalUser?> updateUserByAdmin(

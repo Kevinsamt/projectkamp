@@ -543,4 +543,41 @@ export class PortalDataStore {
     this._save();
     return { ok: true };
   }
+
+  removeUserData(userId) {
+    if (!userId) return;
+    let changed = false;
+    const prevPostsLen = this.posts.length;
+    this.posts = this.posts
+      .filter((p) => p.authorId !== userId)
+      .map((p) => {
+        const likedBy = (p.likedBy ?? []).filter((id) => id !== userId);
+        const comments = (p.comments ?? []).filter((c) => c.authorId !== userId);
+        if (likedBy.length !== (p.likedBy ?? []).length || comments.length !== (p.comments ?? []).length) {
+          changed = true;
+          return { ...p, likedBy, comments };
+        }
+        return p;
+      });
+    if (this.posts.length !== prevPostsLen) changed = true;
+
+    const livePostIds = new Set(this.posts.map((p) => p.id));
+    const prevReportsLen = this.reports.length;
+    this.reports = this.reports.filter((r) => r.reporterId !== userId && livePostIds.has(r.postId));
+    if (this.reports.length !== prevReportsLen) changed = true;
+
+    const prevNotifLen = this.notifications.length;
+    this.notifications = this.notifications.filter((n) => n.userId !== userId);
+    if (this.notifications.length !== prevNotifLen) changed = true;
+
+    if (this.savedByUser[userId]) {
+      delete this.savedByUser[userId];
+      changed = true;
+    }
+    if (this.applicationsByUser[userId]) {
+      delete this.applicationsByUser[userId];
+      changed = true;
+    }
+    if (changed) this._save();
+  }
 }

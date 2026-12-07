@@ -1150,11 +1150,20 @@ void main() {
     final submit = find.byKey(const Key('settings-delete-submit'));
     expect(tester.widget<FilledButton>(submit).onPressed, isNull);
     await tester.enterText(
+      find.byKey(const Key('settings-delete-password')),
+      'pamas123',
+    );
+    await tester.enterText(
       find.byKey(const Key('settings-delete-confirm')),
       'hapus',
     );
     await tester.pump();
     await tester.tap(submit);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('otp-input')),
+      _demoCode(tester),
+    );
     await tester.pumpAndSettle();
 
     expect(store.currentUser, isNull);
@@ -1249,11 +1258,20 @@ void main() {
     await tester.tap(find.byKey(const Key('settings-delete-account')));
     await tester.pumpAndSettle();
     await tester.enterText(
+      find.byKey(const Key('settings-delete-password')),
+      'pamas123',
+    );
+    await tester.enterText(
       find.byKey(const Key('settings-delete-confirm')),
       'HAPUS',
     );
     await tester.pump();
     await tester.tap(find.byKey(const Key('settings-delete-submit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('otp-input')),
+      _demoCode(tester),
+    );
     await tester.pumpAndSettle();
 
     expect(store.userById('u-staff'), isNull);

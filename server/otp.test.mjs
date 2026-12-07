@@ -856,3 +856,125 @@ test('file data akun hanya bisa dibaca pemiliknya (0600)', async () => {
   store.issueSession('u-andi');
   assert.equal(statSync(dataFile).mode & 0o777, 0o600);
 });
+
+test('hapus akun: butuh verifikasi 2 langkah (kata sandi + OTP WA) untuk hapus sendiri maupun oleh admin', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+  await withServer(async () => {
+    let clock = 1_700_000_000_000;
+    const store = new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock });
+    const userStore = new UserStore({ initialUsers: DEMO_USERS });
+    const portalStore = new PortalDataStore({ seedDemo: true });
+    const s = createApp(CONFIG, { store, userStore, portalStore, now: () => clock });
+    s.listen(0, '127.0.0.1');
+    await once(s, 'listening');
+    const url = `http://127.0.0.1:${s.address().port}`;
+    try {
+      const loginAndi = await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233');
+      assert.equal(loginAndi.status, 200);
+      const andiToken = (await loginAndi.json()).token;
+      clock += 35_000;
+
+      // Langkah 1: minta OTP hapus akun dengan sandi salah ditolak.
+      let res = await fetch(`${url}/api/otp/request`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${andiToken}`,
+        },
+        body: JSON.stringify({ phone: '6281234567890', purpose: 'delete', password: 'salah' }),
+      });
+      assert.equal(res.status, 401);
+
+      // DELETE /api/me tanpa sandi / OTP ditolak.
+      res = await fetch(`${url}/api/me`, {
+        method: 'DELETE',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${andiToken}`,
+        },
+        body: JSON.stringify({ password: 'pamas123' }),
+      });
+      assert.equal(res.status, 401);
+      assert.equal((await res.json()).error, 'otp_required');
+
+      // Minta & verifikasi OTP hapus akun.
+      res = await fetch(`${url}/api/otp/request`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${andiToken}`,
+        },
+        body: JSON.stringify({ phone: '6281234567890', purpose: 'delete', password: 'pamas123' }),
+      });
+      assert.equal(res.status, 200);
+      await fetch(`${url}/api/whatsapp/incoming`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
+        body: JSON.stringify({ from: '6281234567890', text: 'PAMAS' }),
+      });
+      res = await fetch(`${url}/api/otp/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: '6281234567890', code: '112233' }),
+      });
+      const andiDeleteProof = res.headers.get('x-otp-proof');
+      assert.ok(andiDeleteProof);
+
+      res = await fetch(`${url}/api/me`, {
+        method: 'DELETE',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${andiToken}`,
+        },
+        body: JSON.stringify({ password: 'pamas123', otpProof: andiDeleteProof }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal(userStore.findById('u-andi'), null);
+      assert.equal(portalStore.posts.some((p) => p.authorId === 'u-andi'), false);
+
+      // Admin menghapus Sari juga wajib verifikasi 2 langkah admin (sandi + OTP).
+      const loginAdmin = await loginTwoStep(url, 'admin.pamas@gmail.com', 'pamas123', '112233');
+      assert.equal(loginAdmin.status, 200);
+      const adminToken = (await loginAdmin.json()).token;
+      clock += 35_000;
+
+      res = await fetch(`${url}/api/users/u-sari`, {
+        method: 'DELETE',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ password: 'pamas123' }),
+      });
+      assert.equal(res.status, 401);
+      assert.equal((await res.json()).error, 'otp_required');
+
+      await fetch(`${url}/api/whatsapp/incoming`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
+        body: JSON.stringify({ from: '6281200000001', text: 'PAMAS' }),
+      });
+      res = await fetch(`${url}/api/otp/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: '6281200000001', code: '112233' }),
+      });
+      const adminDeleteProof = res.headers.get('x-otp-proof');
+      assert.ok(adminDeleteProof);
+
+      res = await fetch(`${url}/api/users/u-sari`, {
+        method: 'DELETE',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ password: 'pamas123', otpProof: adminDeleteProof }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal(userStore.findById('u-sari'), null);
+    } finally {
+      s.close();
+    }
+  });
+});

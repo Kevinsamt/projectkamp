@@ -631,9 +631,20 @@ export class UserStore {
     if (!actor) return { error: 'unauthorized' };
     if (actor.role === 'admin') return { error: 'forbidden' };
     this.users = this.users.filter((u) => u.id !== actor.id);
-    for (const [key, session] of this.sessions.entries()) {
-      if (session.userId === actor.id) this.sessions.delete(key);
+    this.revokeUserSessions(actor.id);
+    this._save();
+    return { ok: true };
+  }
+
+  deleteByAdmin(actor, targetId) {
+    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    const target = this.findById(targetId);
+    if (!target) return { error: 'not_found' };
+    if (target.id === actor.id || target.role === 'admin') {
+      return { error: 'forbidden' };
     }
+    this.users = this.users.filter((u) => u.id !== target.id);
+    this.revokeUserSessions(target.id);
     this._save();
     return { ok: true };
   }

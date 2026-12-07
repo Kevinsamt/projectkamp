@@ -34,7 +34,7 @@ import {
 } from './otp_core.mjs';
 import { startConfiguredTunnel } from './tunnel.mjs';
 import { PortalDataStore } from './portal_data_store.mjs';
-import { UserStore, safeUserView } from './user_store.mjs';
+import { UserStore, safeUserView, verifyPassword } from './user_store.mjs';
 
 const MAX_BODY_BYTES = 16 * 1024;
 
@@ -319,6 +319,18 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
           break;
         case 'contact':
           break;
+        case 'delete': {
+          const authHeader = String(req.headers.authorization || '');
+          const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+          const requester = users.userForToken(token);
+          if (!requester) return send(res, 401, { error: 'unauthorized' });
+          const password = typeof body.password === 'string' ? body.password : '';
+          if (requester.passwordHash && !verifyPassword(password, requester.passwordHash)) {
+            return send(res, 401, { error: 'invalid_credentials' });
+          }
+          phone = normalizePhone(requester.whatsapp);
+          break;
+        }
         default:
           return send(res, 400, { error: 'invalid_purpose' });
       }
@@ -439,10 +451,29 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       return send(res, 200, { user: result.user });
     }
 
+    async function verifyTwoStepDelete(verifier) {
+      const hasJson = String(req.headers['content-type'] || '').includes('application/json');
+      const body = hasJson ? await readJson(req) : {};
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (verifier.passwordHash && !verifyPassword(password, verifier.passwordHash)) {
+        return { errorStatus: 401, errorBody: { error: 'invalid_credentials' } };
+      }
+      const phone = normalizePhone(verifier.whatsapp);
+      if (phone && !users.consumeOtpProof(body.otpProof, phone)) {
+        if (!body.otpProof && !otpRequestFor(phone)) openOtpRequest(phone);
+        return { errorStatus: 401, errorBody: { error: 'otp_required', otpPhone: phone } };
+      }
+      return { ok: true };
+    }
+
     if (req.method === 'DELETE' && path === '/api/me') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
+      if (actor.role === 'admin') return send(res, 403, { error: 'forbidden' });
+      const check = await verifyTwoStepDelete(actor);
+      if (!check.ok) return send(res, check.errorStatus, check.errorBody);
       const result = users.deleteSelf(actor);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      portal.removeUserData(actor.id);
       return send(res, 200, { ok: true });
     }
 
@@ -455,11 +486,26 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       return send(res, 200, { added: result.added });
     }
 
-    if (req.method === 'PATCH' && path.startsWith('/api/users/')) {
+    if ((req.method === 'PATCH' || req.method === 'DELETE') && path.startsWith('/api/users/')) {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
       const targetId = decodeURIComponent(path.slice('/api/users/'.length));
       if (!targetId || targetId.includes('/')) {
         return send(res, 404, { error: 'not_found' });
+      }
+      if (req.method === 'DELETE') {
+        if (actor.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+        const target = users.findById(targetId);
+        if (!target) return send(res, 404, { error: 'not_found' });
+        if (target.id === actor.id || target.role === 'admin') {
+          return send(res, 403, { error: 'forbidden' });
+        }
+        const check = await verifyTwoStepDelete(actor);
+        if (!check.ok) return send(res, check.errorStatus, check.errorBody);
+        const result = users.deleteByAdmin(actor, targetId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        portal.removeUserData(targetId);
+        return send(res, 200, { ok: true });
       }
       const body = await readJson(req);
       const result = users.updateByAdminOrStaff(actor, targetId, body);

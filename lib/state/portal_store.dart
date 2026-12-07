@@ -73,6 +73,7 @@ class PortalStore extends ChangeNotifier {
   int _idCounter = 0;
 
   PortalUser? get currentUser => _currentUser;
+  String? get authToken => _authToken;
   List<PortalUser> get users => List.unmodifiable(_users);
 
   /// Semua lowongan (diunggah admin, sudah resmi).
@@ -1061,30 +1062,115 @@ class PortalStore extends ChangeNotifier {
     return null;
   }
 
-  /// Hapus akun sendiri beserta postingan, komentar, suka, laporan, dan
-  /// notifikasinya. Admin tidak bisa menghapus akunnya sendiri dari sini.
-  void deleteMyAccount() {
+  /// Periksa kata sandi akun aktif pada mode demo (tanpa server).
+  bool matchesCurrentPasswordDemo(String password) {
     final me = _currentUser;
-    if (me == null || me.isAdmin) return;
-    _users.removeWhere((u) => u.id == me.id);
-    _posts.removeWhere((p) => p.authorId == me.id);
+    if (me == null) return false;
+    return password == (_passwords[me.id] ?? 'pamas123');
+  }
+
+  void _removeUserLocally(String userId) {
+    _users.removeWhere((u) => u.id == userId);
+    _posts.removeWhere((p) => p.authorId == userId);
     for (var i = 0; i < _posts.length; i++) {
       final p = _posts[i];
       _posts[i] = p.copyWith(
-        likedBy: {...p.likedBy}..remove(me.id),
-        comments: p.comments.where((c) => c.authorId != me.id).toList(),
+        likedBy: {...p.likedBy}..remove(userId),
+        comments: p.comments.where((c) => c.authorId != userId).toList(),
       );
     }
     _reports.removeWhere(
-      (r) => r.reporterId == me.id || findPost(r.postId) == null,
+      (r) => r.reporterId == userId || findPost(r.postId) == null,
     );
-    _notifications.removeWhere((n) => n.userId == me.id);
+    _notifications.removeWhere((n) => n.userId == userId);
+  }
+
+  /// Hapus akun sendiri setelah verifikasi 2 langkah (kata sandi + OTP WA).
+  Future<({bool ok, String? error})> deleteMyAccount({
+    required String password,
+  }) async {
+    final me = _currentUser;
+    if (me == null || me.isAdmin) {
+      return (ok: false, error: 'Akun admin tidak dapat dihapus dari sini.');
+    }
     final api = userApi;
     final token = _authToken;
     if (api != null && token != null) {
-      unawaited(api.deleteSelf(token));
+      try {
+        final res = await api.deleteSelf(
+          token,
+          password: password,
+          otpProof: _takeOtpProof(),
+        );
+        if (!res.ok) {
+          return (
+            ok: false,
+            error: switch (res.error) {
+              'invalid_credentials' => 'Kata sandi salah.',
+              'otp_required' => 'Verifikasi OTP WhatsApp diperlukan.',
+              _ => 'Gagal menghapus akun.',
+            },
+          );
+        }
+      } on Object {
+        return (
+          ok: false,
+          error: 'Server tidak dapat dihubungi. Coba beberapa saat lagi.',
+        );
+      }
+    } else if (!matchesCurrentPasswordDemo(password)) {
+      return (ok: false, error: 'Kata sandi salah.');
     }
+    _removeUserLocally(me.id);
     signOut();
+    return (ok: true, error: null);
+  }
+
+  /// Admin menghapus akun anggota/staff setelah verifikasi 2 langkah akun admin.
+  Future<({bool ok, String? error})> deleteMemberByAdmin(
+    String targetUserId, {
+    required String password,
+  }) async {
+    final me = _currentUser;
+    final target = userById(targetUserId);
+    if (me == null || !me.isAdmin || target == null) {
+      return (ok: false, error: 'Tidak memiliki izin.');
+    }
+    if (target.id == me.id || target.isAdmin) {
+      return (ok: false, error: 'Akun admin tidak dapat dihapus.');
+    }
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      try {
+        final res = await api.deleteUserByAdmin(
+          token,
+          targetUserId,
+          password: password,
+          otpProof: _takeOtpProof(),
+        );
+        if (!res.ok) {
+          return (
+            ok: false,
+            error: switch (res.error) {
+              'invalid_credentials' => 'Kata sandi salah.',
+              'otp_required' => 'Verifikasi OTP WhatsApp diperlukan.',
+              _ => 'Gagal menghapus akun.',
+            },
+          );
+        }
+      } on Object {
+        return (
+          ok: false,
+          error: 'Server tidak dapat dihubungi. Coba beberapa saat lagi.',
+        );
+      }
+    } else if (!matchesCurrentPasswordDemo(password)) {
+      return (ok: false, error: 'Kata sandi salah.');
+    }
+    _removeUserLocally(targetUserId);
+    notifyListeners();
+    return (ok: true, error: null);
   }
 
   /// Staff boleh memverifikasi pendaftar; mengubah ke dibatasi/diblokir

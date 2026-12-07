@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/account_settings_page.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -462,6 +463,19 @@ class MemberReviewPage extends StatelessWidget {
             ),
             icon: const Icon(Icons.gpp_bad_outlined, size: 18),
             label: const Text('Blokir akun'),
+          ),
+        if (!user.isAdmin)
+          FilledButton.icon(
+            key: const Key('member-delete'),
+            onPressed: () async {
+              final deleted = await confirmAndDeleteMemberByAdmin(context, user);
+              if (deleted && context.mounted) {
+                Navigator.of(context).pop();
+              }
+            },
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            icon: const Icon(Icons.delete_forever_outlined, size: 18),
+            label: const Text('Hapus akun'),
           ),
       ],
     ];

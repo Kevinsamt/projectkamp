@@ -16,7 +16,7 @@ extension OtpChannelLabel on OtpChannel {
 /// aplikasi lewat `/api/otp/request` sebelum halaman kode tampil. Satu
 /// permintaan hanya memberi satu kode; kode baru lewat
 /// [OtpService.resendCode] ("Kirim ulang kode").
-enum OtpPurpose { login, register, reset, contact }
+enum OtpPurpose { login, register, reset, contact, delete }
 
 enum OtpVerifyResult {
   success,

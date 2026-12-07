@@ -221,6 +221,27 @@ class ProfileTab extends StatelessWidget {
             ),
           ),
         ),
+        if (!user.isAdmin) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: TextButton.icon(
+              key: const Key('profile-delete-account'),
+              onPressed: () => confirmAndDeleteMyAccount(context),
+              icon: const Icon(
+                Icons.delete_forever_outlined,
+                size: 18,
+                color: AppColors.danger,
+              ),
+              label: const Text(
+                'Hapus akun permanen',
+                style: TextStyle(
+                  color: AppColors.danger,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
             ],
           ),
         ),
