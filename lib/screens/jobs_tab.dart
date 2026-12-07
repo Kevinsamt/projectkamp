@@ -145,220 +145,353 @@ class _JobsTabState extends State<JobsTab> {
           matchesSource;
     }).toList();
 
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      padding: EdgeInsets.zero,
       children: [
-        Row(
-          children: [
-            Expanded(child: Text('Lowongan Kerja', style: headingStyle(24))),
-            OutlinedButton.icon(
-              onPressed: () => openCompaniesListPage(
-                context: context,
-                jobs: widget.jobs,
-                savedJobIds: widget.savedJobIds,
-                appliedJobIds: widget.appliedJobIds,
-                onToggleSave: widget.onToggleSave,
-                onApplyJob: widget.onApplyJob,
-              ),
-              icon: const Icon(Icons.apartment_rounded, size: 16),
-              label: const Text('Lihat PT'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.accent,
-                side: const BorderSide(color: AppColors.border),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Lowongan resmi yang diunggah admin PAMAS.',
-          style: bodyMutedStyle(size: 13),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _queryController,
-          focusNode: _searchFocusNode,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            hintText: 'Cari posisi, perusahaan, atau kota...',
-            hintStyle: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 13.5,
-            ),
-            prefixIcon: const Icon(
-              Icons.search_rounded,
-              color: AppColors.textMuted,
-            ),
-            suffixIcon: _queryController.text.isEmpty
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    onPressed: () {
-                      _queryController.clear();
-                      setState(() {});
-                    },
+        PortalPageFrame(
+          maxWidth: isDesktop ? 1040 : 680,
+          padding: EdgeInsets.fromLTRB(
+            isDesktop ? 24 : 16,
+            isDesktop ? 24 : 18,
+            isDesktop ? 24 : 16,
+            28,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Lowongan Kerja', style: headingStyle(24)),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Lowongan resmi yang diunggah admin PAMAS.',
+                          style: bodyMutedStyle(size: 13),
+                        ),
+                      ],
+                    ),
                   ),
-            filled: true,
-            fillColor: AppColors.surface,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.control),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.control),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
+                  const SizedBox(width: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => openCompaniesListPage(
+                      context: context,
+                      jobs: widget.jobs,
+                      savedJobIds: widget.savedJobIds,
+                      appliedJobIds: widget.appliedJobIds,
+                      onToggleSave: widget.onToggleSave,
+                      onApplyJob: widget.onApplyJob,
+                    ),
+                    icon: const Icon(Icons.apartment_rounded, size: 16),
+                    label: const Text('Lihat PT'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.textPrimary,
+                      side: const BorderSide(color: AppColors.border),
+                      backgroundColor: AppColors.surface,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.control),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: EdgeInsets.all(isDesktop ? 16 : 12),
+                decoration: portalCardDecoration(),
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: _queryController,
+                      focusNode: _searchFocusNode,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'Cari posisi, perusahaan, atau kota...',
+                        hintStyle: const TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 13.5,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: AppColors.textMuted,
+                        ),
+                        suffixIcon: _queryController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                onPressed: () {
+                                  _queryController.clear();
+                                  setState(() {});
+                                },
+                              ),
+                        filled: true,
+                        fillColor: AppColors.background,
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppRadius.control,
+                          ),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppRadius.control,
+                          ),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (isDesktop) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _FilterDropdown(
+                              key: const Key('job-filter-position'),
+                              icon: Icons.work_outline_rounded,
+                              value: activePosition,
+                              defaultValue: _allPosition,
+                              items: positions,
+                              onChanged: (v) =>
+                                  setState(() => _selectedPosition = v),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _FilterDropdown(
+                              key: const Key('job-filter-city'),
+                              icon: Icons.location_on_outlined,
+                              value: activeCity,
+                              defaultValue: _allCity,
+                              items: cities,
+                              onChanged: (v) =>
+                                  setState(() => _selectedCity = v),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _FilterDropdown(
+                              key: const Key('job-filter-worktype'),
+                              icon: Icons.schedule_rounded,
+                              value: activeWorkType,
+                              defaultValue: _allWorkType,
+                              items: workTypes,
+                              onChanged: (v) =>
+                                  setState(() => _selectedWorkType = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _FilterDropdown(
+                              key: const Key('job-filter-workmode'),
+                              icon: Icons.laptop_mac_rounded,
+                              value: activeWorkMode,
+                              defaultValue: _allWorkMode,
+                              items: workModes,
+                              onChanged: (v) =>
+                                  setState(() => _selectedWorkMode = v),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _FilterDropdown(
+                              key: const Key('job-filter-source'),
+                              icon: Icons.verified_user_outlined,
+                              value: activeSource,
+                              defaultValue: _allSource,
+                              items: sources,
+                              onChanged: (v) =>
+                                  setState(() => _selectedSource = v),
+                            ),
+                          ),
+                          if (hasActiveFilter) ...[
+                            const SizedBox(width: 10),
+                            TextButton.icon(
+                              onPressed: _resetFilters,
+                              icon: const Icon(Icons.refresh_rounded, size: 17),
+                              label: const Text('Reset'),
+                            ),
+                          ] else
+                            const Expanded(child: SizedBox()),
+                        ],
+                      ),
+                    ] else ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _FilterDropdown(
+                              key: const Key('job-filter-position'),
+                              icon: Icons.work_outline_rounded,
+                              value: activePosition,
+                              defaultValue: _allPosition,
+                              items: positions,
+                              onChanged: (v) =>
+                                  setState(() => _selectedPosition = v),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _FilterDropdown(
+                              key: const Key('job-filter-city'),
+                              icon: Icons.location_on_outlined,
+                              value: activeCity,
+                              defaultValue: _allCity,
+                              items: cities,
+                              onChanged: (v) =>
+                                  setState(() => _selectedCity = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _FilterDropdown(
+                              key: const Key('job-filter-worktype'),
+                              icon: Icons.schedule_rounded,
+                              value: activeWorkType,
+                              defaultValue: _allWorkType,
+                              items: workTypes,
+                              onChanged: (v) =>
+                                  setState(() => _selectedWorkType = v),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _FilterDropdown(
+                              key: const Key('job-filter-workmode'),
+                              icon: Icons.laptop_mac_rounded,
+                              value: activeWorkMode,
+                              defaultValue: _allWorkMode,
+                              items: workModes,
+                              onChanged: (v) =>
+                                  setState(() => _selectedWorkMode = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _FilterDropdown(
+                              key: const Key('job-filter-source'),
+                              icon: Icons.verified_user_outlined,
+                              value: activeSource,
+                              defaultValue: _allSource,
+                              items: sources,
+                              onChanged: (v) =>
+                                  setState(() => _selectedSource = v),
+                            ),
+                          ),
+                          if (hasActiveFilter) ...[
+                            const SizedBox(width: 10),
+                            TextButton.icon(
+                              onPressed: _resetFilters,
+                              icon: const Icon(Icons.refresh_rounded, size: 17),
+                              label: const Text('Reset'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              if (filtered.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(28),
+                  decoration: portalCardDecoration(),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.work_off_outlined,
+                        size: 36,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(height: 10),
+                      Text('Lowongan tidak ditemukan', style: headingStyle(16)),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Coba kata kunci lain atau ubah filter pencarian.',
+                        textAlign: TextAlign.center,
+                        style: bodyMutedStyle(size: 12.5),
+                      ),
+                    ],
+                  ),
+                )
+              else if (isDesktop)
+                for (var i = 0; i < filtered.length; i += 2) ...[
+                  if (i > 0) const SizedBox(height: 14),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _buildJobCard(filtered[i]),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: i + 1 < filtered.length
+                              ? _buildJobCard(filtered[i + 1])
+                              : const SizedBox(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ]
+              else
+                for (final job in filtered) ...[
+                  _buildJobCard(job),
+                  const SizedBox(height: 14),
+                ],
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _FilterDropdown(
-                key: const Key('job-filter-position'),
-                icon: Icons.work_outline_rounded,
-                value: activePosition,
-                defaultValue: _allPosition,
-                items: positions,
-                onChanged: (v) => setState(() => _selectedPosition = v),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _FilterDropdown(
-                key: const Key('job-filter-city'),
-                icon: Icons.location_on_outlined,
-                value: activeCity,
-                defaultValue: _allCity,
-                items: cities,
-                onChanged: (v) => setState(() => _selectedCity = v),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _FilterDropdown(
-                key: const Key('job-filter-worktype'),
-                icon: Icons.schedule_rounded,
-                value: activeWorkType,
-                defaultValue: _allWorkType,
-                items: workTypes,
-                onChanged: (v) => setState(() => _selectedWorkType = v),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _FilterDropdown(
-                key: const Key('job-filter-workmode'),
-                icon: Icons.laptop_mac_rounded,
-                value: activeWorkMode,
-                defaultValue: _allWorkMode,
-                items: workModes,
-                onChanged: (v) => setState(() => _selectedWorkMode = v),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _FilterDropdown(
-                key: const Key('job-filter-source'),
-                icon: Icons.verified_user_outlined,
-                value: activeSource,
-                defaultValue: _allSource,
-                items: sources,
-                onChanged: (v) => setState(() => _selectedSource = v),
-              ),
-            ),
-            if (hasActiveFilter) ...[
-              const SizedBox(width: 10),
-              TextButton.icon(
-                onPressed: _resetFilters,
-                icon: const Icon(Icons.refresh_rounded, size: 17),
-                label: const Text('Reset'),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.accent,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 12,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 16),
-        if (filtered.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.work_off_outlined,
-                  size: 36,
-                  color: AppColors.textMuted,
-                ),
-                const SizedBox(height: 10),
-                Text('Lowongan tidak ditemukan', style: headingStyle(16)),
-                const SizedBox(height: 4),
-                Text(
-                  'Coba kata kunci lain atau ubah filter pencarian.',
-                  textAlign: TextAlign.center,
-                  style: bodyMutedStyle(size: 12.5),
-                ),
-              ],
-            ),
-          )
-        else
-          for (final job in filtered) ...[
-            JobOpportunityCard(
-              job: job,
-              isSaved: widget.savedJobIds.contains(job.id),
-              onToggleSave: () => widget.onToggleSave(job.id),
-              onCompanyTap: () => openCompanyDetailPage(
-                context: context,
-                companyId: job.companyId,
-                allJobs: widget.jobs,
-                savedJobIds: widget.savedJobIds,
-                appliedJobIds: widget.appliedJobIds,
-                onToggleSave: widget.onToggleSave,
-                onApplyJob: widget.onApplyJob,
-              ),
-              onTap: () => openJobDetailPage(
-                context: context,
-                job: job,
-                savedJobIds: widget.savedJobIds,
-                appliedJobIds: widget.appliedJobIds,
-                onToggleSave: widget.onToggleSave,
-                onApplyJob: widget.onApplyJob,
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
       ],
     );
   }
+
+  Widget _buildJobCard(JobItem job) => JobOpportunityCard(
+    job: job,
+    isSaved: widget.savedJobIds.contains(job.id),
+    onToggleSave: () => widget.onToggleSave(job.id),
+    onCompanyTap: () => openCompanyDetailPage(
+      context: context,
+      companyId: job.companyId,
+      allJobs: widget.jobs,
+      savedJobIds: widget.savedJobIds,
+      appliedJobIds: widget.appliedJobIds,
+      onToggleSave: widget.onToggleSave,
+      onApplyJob: widget.onApplyJob,
+    ),
+    onTap: () => openJobDetailPage(
+      context: context,
+      job: job,
+      savedJobIds: widget.savedJobIds,
+      appliedJobIds: widget.appliedJobIds,
+      onToggleSave: widget.onToggleSave,
+      onApplyJob: widget.onApplyJob,
+    ),
+  );
 }
 
 class _FilterDropdown extends StatelessWidget {

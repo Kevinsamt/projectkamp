@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -8,65 +10,259 @@ import 'package:sambung_app/widgets/portal_widgets.dart';
 /// Beranda: feed postingan anggota PAMAS (gaya LinkedIn). Lowongan kerja ada
 /// di tab Lowongan.
 class HomeTab extends StatelessWidget {
-  const HomeTab({required this.onNavigateTab, super.key});
+  const HomeTab({
+    required this.onNavigateTab,
+    this.showTopBar = true,
+    super.key,
+  });
+
+  final ValueChanged<int> onNavigateTab;
+  final bool showTopBar;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = PortalScope.of(context);
+    final posts = store.posts;
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
+
+    final feedColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Composer(onJobsTap: () => onNavigateTab(1)),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Text('Kabar Pasukan', style: headingStyle(16)),
+            const Spacer(),
+            Text(
+              '${posts.length} postingan',
+              style: bodyMutedStyle(size: 12),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (posts.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(28),
+            decoration: portalCardDecoration(),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.forum_outlined,
+                  size: 32,
+                  color: AppColors.textMuted,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Belum ada postingan. Mulai berbagi cerita pertamamu!',
+                  textAlign: TextAlign.center,
+                  style: bodyMutedStyle(size: 13),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final post in posts) ...[
+            FeedPostCard(key: ValueKey(post.id), post: post),
+            const SizedBox(height: 12),
+          ],
+      ],
+    );
+
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        if (showTopBar)
+          PortalTopBar(
+            onNotificationsTap: () => openNotificationsPage(
+              context,
+              onOpenProfile: () => onNavigateTab(4),
+            ),
+          ),
+        PortalPageFrame(
+          maxWidth: isDesktop ? 1040 : 680,
+          padding: EdgeInsets.fromLTRB(
+            isDesktop ? 24 : 16,
+            isDesktop ? 24 : 16,
+            isDesktop ? 24 : 16,
+            28,
+          ),
+          child: isDesktop
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 280,
+                      child: _DesktopProfileSidebar(
+                        onNavigateTab: onNavigateTab,
+                      ),
+                    ),
+                    const SizedBox(width: 24),
+                    Expanded(child: feedColumn),
+                  ],
+                )
+              : feedColumn,
+        ),
+      ],
+    );
+  }
+}
+
+class _DesktopProfileSidebar extends StatelessWidget {
+  const _DesktopProfileSidebar({required this.onNavigateTab});
 
   final ValueChanged<int> onNavigateTab;
 
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
-    final posts = store.posts;
-
-    return ListView(
-      padding: EdgeInsets.zero,
+    final user = store.currentUser;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PortalTopBar(
-          onNotificationsTap: () => openNotificationsPage(
-            context,
-            onOpenProfile: () => onNavigateTab(4),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Composer(onJobsTap: () => onNavigateTab(1)),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Text('Kabar Pasukan', style: headingStyle(16)),
-                  const Spacer(),
-                  Text(
-                    '${posts.length} postingan',
-                    style: bodyMutedStyle(size: 12),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              if (posts.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(28),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Text(
-                    'Belum ada postingan. Mulai berbagi cerita pertamamu!',
-                    textAlign: TextAlign.center,
-                    style: bodyMutedStyle(size: 13),
-                  ),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: portalCardDecoration(elevated: true),
+          child: user == null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Selamat datang di PAMAS', style: headingStyle(16)),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Masuk untuk melamar lowongan resmi dan berbagi kabar dengan alumni.',
+                      style: bodyMutedStyle(size: 12.5),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () => openLoginScreen(context),
+                        child: const Text('Masuk / Daftar'),
+                      ),
+                    ),
+                  ],
                 )
-              else
-                for (final post in posts) ...[
-                  FeedPostCard(key: ValueKey(post.id), post: post),
-                  const SizedBox(height: 12),
-                ],
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        InitialsAvatar(name: user.name, size: 46),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: headingStyle(15),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                user.university.isEmpty
+                                    ? user.role.label
+                                    : user.university,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: bodyMutedStyle(size: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    const Divider(height: 1, color: AppColors.divider),
+                    const SizedBox(height: 12),
+                    _SidebarStatRow(
+                      label: 'Lowongan tersimpan',
+                      value: '${store.savedJobIds.length}',
+                      onTap: () => onNavigateTab(1),
+                    ),
+                    const SizedBox(height: 8),
+                    _SidebarStatRow(
+                      label: 'Lamaran dikirim',
+                      value: '${store.applications.length}',
+                      onTap: () => onNavigateTab(2),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: () => onNavigateTab(4),
+                        child: const Text('Lihat profil'),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: portalCardDecoration(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Ringkasan Portal', style: headingStyle(14)),
+              const SizedBox(height: 10),
+              _SidebarStatRow(
+                label: 'Lowongan aktif',
+                value: '${store.jobs.length}',
+                onTap: () => onNavigateTab(1),
+              ),
+              const SizedBox(height: 8),
+              _SidebarStatRow(
+                label: 'Kabar Pasukan',
+                value: '${store.posts.length}',
+              ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SidebarStatRow extends StatelessWidget {
+  const _SidebarStatRow({
+    required this.label,
+    required this.value,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: bodyMutedStyle(size: 12.5),
+              ),
+            ),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

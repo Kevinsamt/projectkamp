@@ -10,55 +10,106 @@ class TrainingTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      padding: EdgeInsets.zero,
       children: [
-        Text('Pelatihan Kompetensi', style: headingStyle(24)),
-        const SizedBox(height: 6),
-        Text(
-          'Pasukan Alumni Class: kelas gratis dan bersertifikat langsung dari praktisi.',
-          style: bodyMutedStyle(size: 13),
-        ),
-        const SizedBox(height: 18),
-        if (trainings.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.menu_book_outlined,
-                  size: 40,
-                  color: AppColors.textMuted,
-                ),
-                const SizedBox(height: 12),
-                Text('Belum ada kelas pelatihan', style: headingStyle(17)),
-                const SizedBox(height: 6),
-                Text(
-                  'Kelas kompetensi resmi dari PAMAS akan tampil di sini.',
-                  textAlign: TextAlign.center,
-                  style: bodyMutedStyle(size: 13),
-                ),
-              ],
-            ),
-          )
-        else
-          for (final item in trainings) ...[
-            TrainingBannerCard(
-              training: item,
-              showProgress: true,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => TrainingDetailPage(training: item),
-                ),
+        PortalPageFrame(
+          maxWidth: isDesktop ? 960 : 680,
+          padding: EdgeInsets.fromLTRB(
+            isDesktop ? 24 : 16,
+            isDesktop ? 24 : 18,
+            isDesktop ? 24 : 16,
+            28,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Pelatihan Kompetensi', style: headingStyle(24)),
+              const SizedBox(height: 6),
+              Text(
+                'Pasukan Alumni Class: kelas gratis dan bersertifikat langsung dari praktisi.',
+                style: bodyMutedStyle(size: 13),
               ),
-            ),
-            const SizedBox(height: 16),
-          ],
+              const SizedBox(height: 18),
+              if (trainings.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(28),
+                  decoration: portalCardDecoration(),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.menu_book_outlined,
+                        size: 40,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Belum ada kelas pelatihan',
+                        style: headingStyle(17),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Kelas kompetensi resmi dari PAMAS akan tampil di sini.',
+                        textAlign: TextAlign.center,
+                        style: bodyMutedStyle(size: 13),
+                      ),
+                    ],
+                  ),
+                )
+              else if (isDesktop)
+                for (var i = 0; i < trainings.length; i += 2) ...[
+                  if (i > 0) const SizedBox(height: 16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: TrainingBannerCard(
+                          training: trainings[i],
+                          showProgress: true,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  TrainingDetailPage(training: trainings[i]),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: i + 1 < trainings.length
+                            ? TrainingBannerCard(
+                                training: trainings[i + 1],
+                                showProgress: true,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => TrainingDetailPage(
+                                      training: trainings[i + 1],
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : const SizedBox(),
+                      ),
+                    ],
+                  ),
+                ]
+              else
+                for (final item in trainings) ...[
+                  TrainingBannerCard(
+                    training: item,
+                    showProgress: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TrainingDetailPage(training: item),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+            ],
+          ),
+        ),
       ],
     );
   }

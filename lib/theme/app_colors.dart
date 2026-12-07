@@ -4,38 +4,39 @@ import 'package:flutter/material.dart';
 ///
 /// Ganti kode merah merek cukup di [brand]; seluruh layar memakai token ini.
 abstract final class AppColors {
-  static const background = Color(0xFFF4F4F5);
+  static const background = Color(0xFFF7F8FA);
   static const surface = Colors.white;
-  static const border = Color(0xFFE4E4E7);
-  static const divider = Color(0xFFEEEEF0);
+  static const surfaceMuted = Color(0xFFF1F3F6);
+  static const border = Color(0xFFE2E6EC);
+  static const divider = Color(0xFFECEFF3);
 
   /// Merah merek: header, tombol, ikon aktif, tautan.
   static const brand = Color(0xFFC62828);
+  static const brandDark = Color(0xFF991B1B);
 
   /// Alias [brand] untuk ikon/tautan/sorotan.
   static const accent = brand;
 
   /// Latar merah sangat muda (avatar, chip terpilih, pesan info).
-  static const brandSoft = Color(0xFFFDECEC);
-  static const brandBorder = Color(0xFFF5C9C9);
+  static const brandSoft = Color(0xFFFEF2F2);
+  static const brandBorder = Color(0xFFFECACA);
   static const bannerDark = brand;
   static const bannerLight = brandSoft;
 
-  static const textPrimary = Color(0xFF18181B);
-  static const textSecondary = Color(0xFF52525B);
-  // #6B6B73: kontras 5,28:1 di putih dan 4,81:1 di abu latar (WCAG AA).
-  static const textMuted = Color(0xFF6B6B73);
+  static const textPrimary = Color(0xFF0F172A);
+  static const textSecondary = Color(0xFF475569);
+  static const textMuted = Color(0xFF64748B);
 
-  static const tagBg = Color(0xFFF4F4F5);
-  static const tagText = Color(0xFF3F3F46);
+  static const tagBg = Color(0xFFF1F5F9);
+  static const tagText = Color(0xFF334155);
 
   // Warna status (sengaja bukan merah agar tidak tertukar dengan merek).
-  static const blue = Color(0xFF2563EB);
+  static const blue = Color(0xFF1D4ED8);
   static const blueSoft = Color(0xFFEFF6FF);
-  static const emerald = Color(0xFF059669);
+  static const emerald = Color(0xFF047857);
   static const emeraldSoft = Color(0xFFECFDF5);
-  static const purple = Color(0xFF8B5CF6);
-  static const amber = Color(0xFFD97706);
+  static const purple = Color(0xFF7C3AED);
+  static const amber = Color(0xFFB45309);
   static const amberSoft = Color(0xFFFFFBEB);
   static const danger = Color(0xFFDC2626);
   static const dangerSoft = Color(0xFFFEF2F2);
@@ -50,16 +51,44 @@ abstract final class AppRadius {
   static const sheet = 16.0;
 }
 
+/// Breakpoint responsif desktop vs mobile/tablet ringkas.
+const double kDesktopBreakpoint = 900;
+
+BoxDecoration portalCardDecoration({
+  Color color = AppColors.surface,
+  Color borderColor = AppColors.border,
+  double radius = AppRadius.card,
+  bool elevated = false,
+}) => BoxDecoration(
+  color: color,
+  borderRadius: BorderRadius.circular(radius),
+  border: Border.all(color: borderColor),
+  boxShadow: elevated
+      ? const [
+          BoxShadow(
+            color: Color(0x0A0F172A),
+            blurRadius: 16,
+            offset: Offset(0, 4),
+          ),
+          BoxShadow(
+            color: Color(0x050F172A),
+            blurRadius: 4,
+            offset: Offset(0, 1),
+          ),
+        ]
+      : null,
+);
+
 TextStyle headingStyle(double size, {Color color = AppColors.textPrimary}) =>
     TextStyle(
       fontSize: size,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w700,
       color: color,
-      letterSpacing: -0.5,
-      height: 1.18,
+      letterSpacing: size >= 24 ? -0.55 : -0.3,
+      height: 1.22,
     );
 
 TextStyle bodyMutedStyle({
   double size = 13,
   Color color = AppColors.textSecondary,
-}) => TextStyle(fontSize: size, color: color, height: 1.45);
+}) => TextStyle(fontSize: size, color: color, height: 1.5);

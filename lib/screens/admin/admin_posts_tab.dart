@@ -15,46 +15,73 @@ class AdminPostsTab extends StatelessWidget {
     final store = PortalScope.of(context);
     final reported = store.pendingReportsByPost;
     final posts = store.posts;
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+      padding: EdgeInsets.zero,
       children: [
-        Row(
-          children: [
-            Expanded(child: Text('Postingan', style: headingStyle(24))),
-            FilledButton.icon(
-              onPressed: () => openCreateAnnouncement(context),
-              icon: const Icon(Icons.campaign_rounded, size: 18),
-              label: const Text('Pengumuman'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Pantau postingan anggota di Beranda. Hapus lewat menu ⋯ bila '
-          'tidak relevan; penulis akan diberi notifikasi.',
-          style: bodyMutedStyle(size: 13),
-        ),
-        if (reported.isNotEmpty) ...[
-          const SizedBox(height: 18),
-          Text(
-            'Postingan dilaporkan (${reported.length})',
-            style: headingStyle(16),
+        PortalPageFrame(
+          maxWidth: 820,
+          padding: EdgeInsets.fromLTRB(
+            isDesktop ? 28 : 16,
+            isDesktop ? 24 : 18,
+            isDesktop ? 28 : 16,
+            28,
           ),
-          const SizedBox(height: 10),
-          for (final entry in reported.entries)
-            if (store.findPost(entry.key) case final post?) ...[
-              _ReportedPost(post: post, reports: entry.value),
-              const SizedBox(height: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text('Postingan', style: headingStyle(24))),
+                  FilledButton.icon(
+                    onPressed: () => openCreateAnnouncement(context),
+                    icon: const Icon(Icons.campaign_rounded, size: 18),
+                    label: const Text('Pengumuman'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Pantau postingan anggota di Beranda. Hapus lewat menu ⋯ bila '
+                'tidak relevan; penulis akan diberi notifikasi.',
+                style: bodyMutedStyle(size: 13),
+              ),
+              if (reported.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Text(
+                  'Postingan dilaporkan (${reported.length})',
+                  style: headingStyle(16),
+                ),
+                const SizedBox(height: 10),
+                for (final entry in reported.entries)
+                  if (store.findPost(entry.key) case final post?) ...[
+                    _ReportedPost(post: post, reports: entry.value),
+                    const SizedBox(height: 14),
+                  ],
+              ],
+              const SizedBox(height: 18),
+              Text('Semua postingan', style: headingStyle(16)),
+              const SizedBox(height: 10),
+              if (posts.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(28),
+                  decoration: portalCardDecoration(),
+                  child: Center(
+                    child: Text(
+                      'Belum ada postingan dari anggota.',
+                      style: bodyMutedStyle(size: 13),
+                    ),
+                  ),
+                )
+              else
+                for (final post in posts) ...[
+                  FeedPostCard(key: ValueKey(post.id), post: post),
+                  const SizedBox(height: 12),
+                ],
             ],
-        ],
-        const SizedBox(height: 18),
-        Text('Semua postingan', style: headingStyle(16)),
-        const SizedBox(height: 10),
-        for (final post in posts) ...[
-          FeedPostCard(key: ValueKey(post.id), post: post),
-          const SizedBox(height: 12),
-        ],
+          ),
+        ),
       ],
     );
   }

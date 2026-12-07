@@ -7,6 +7,7 @@ import 'package:sambung_app/screens/home_tab.dart';
 import 'package:sambung_app/screens/jobs_tab.dart';
 import 'package:sambung_app/screens/landing_page.dart';
 import 'package:sambung_app/screens/login_screen.dart';
+import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/screens/profile_tab.dart';
 import 'package:sambung_app/screens/training_tab.dart';
 import 'package:sambung_app/state/portal_store.dart';
@@ -100,8 +101,11 @@ ThemeData _buildTheme() {
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.background,
-    fontFamily: 'Roboto',
+    fontFamily: 'Plus Jakarta Sans',
+    fontFamilyFallback: const ['Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
     appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
       foregroundColor: AppColors.textPrimary,
       iconTheme: IconThemeData(color: AppColors.brand),
     ),
@@ -207,6 +211,14 @@ class _PortalShellState extends State<PortalShell> {
     widget.onLogout();
   }
 
+  static const _navTabs = [
+    (Icons.home_outlined, Icons.home_rounded, 'Beranda'),
+    (Icons.work_outline_rounded, Icons.work_rounded, 'Lowongan'),
+    (Icons.description_outlined, Icons.description_rounded, 'Lamaran'),
+    (Icons.menu_book_outlined, Icons.menu_book_rounded, 'Pelatihan'),
+    (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
@@ -214,8 +226,12 @@ class _PortalShellState extends State<PortalShell> {
     final jobs = store.jobs;
     final savedIds = store.savedJobIds;
     final appliedIds = store.appliedJobIds;
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
     final pages = <Widget>[
-      HomeTab(onNavigateTab: (index) => setState(() => _currentIndex = index)),
+      HomeTab(
+        showTopBar: !isDesktop,
+        onNavigateTab: (index) => setState(() => _currentIndex = index),
+      ),
       JobsTab(
         jobs: jobs,
         savedJobIds: savedIds,
@@ -260,16 +276,114 @@ class _PortalShellState extends State<PortalShell> {
             ),
     ];
 
-    final body = SafeArea(
-      child: IndexedStack(index: _currentIndex, children: pages),
+    final content = Column(
+      children: [
+        if (isDesktop)
+          PortalTopBar(
+            onNotificationsTap: () => openNotificationsPage(
+              context,
+              onOpenProfile: () => setState(() => _currentIndex = 4),
+            ),
+            center: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < _navTabs.length; i++)
+                    _DesktopTopNavItem(
+                      icon: _currentIndex == i
+                          ? _navTabs[i].$2
+                          : _navTabs[i].$1,
+                      label: _navTabs[i].$3,
+                      selected: _currentIndex == i,
+                      onTap: () => setState(() => _currentIndex = i),
+                    ),
+                ],
+              ),
+            ),
+            extraActions: [
+              if (user == null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: FilledButton(
+                    onPressed: () => openLoginScreen(context),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    child: const Text('Masuk'),
+                  ),
+                ),
+            ],
+          ),
+        Expanded(
+          child: IndexedStack(index: _currentIndex, children: pages),
+        ),
+      ],
     );
+    final body = SafeArea(child: content);
     return Scaffold(
       body: widget.onShowInfo == null
           ? body
           : PortalInfoLink(onTap: widget.onShowInfo!, child: body),
-      bottomNavigationBar: _PortalBottomNavBar(
-        currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
+      bottomNavigationBar: isDesktop
+          ? null
+          : _PortalBottomNavBar(
+              currentIndex: _currentIndex,
+              onTap: (index) => setState(() => _currentIndex = index),
+            ),
+    );
+  }
+}
+
+class _DesktopTopNavItem extends StatelessWidget {
+  const _DesktopTopNavItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.brand : AppColors.textSecondary;
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.brandSoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.control),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
