@@ -588,6 +588,7 @@ test('reset password: pakai OTP WhatsApp kata kunci PAMAS lalu login dengan sand
   });
 });
 
+<<<<<<< Updated upstream
 test('bot: satu permintaan satu kode; kirim ulang lewat aplikasi; tutup setelah masuk', async () => {
   const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
   let t = 1_000_000;
@@ -656,5 +657,34 @@ test('bot: satu permintaan satu kode; kirim ulang lewat aplikasi; tutup setelah 
     assert.equal(res.status, 400);
   } finally {
     s.close();
+=======
+test('UserStore membersihkan dummy lama (termasuk legacy example.com) tanpa menghapus akun asli', async () => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { UserStore } = await import('./user_store.mjs');
+
+  const dir = mkdtempSync(join(tmpdir(), 'pamas-clean-users-'));
+  try {
+    const file = join(dir, 'pamas-users.json');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        users: [
+          { id: 'u-staff', name: 'Nadia Putri', email: 'nadia.staff@gmail.com', role: 'staff', status: 'active' },
+          { id: 'u-rizky', name: 'Rizky', email: 'rizky@example.com', role: 'anggota', status: 'active' },
+          { id: 'u-maya', name: 'Maya', email: 'maya@example.com', role: 'anggota', status: 'active' },
+          { id: 'u-real-1', name: 'Budi Asli', email: 'budi@kampus.ac.id', role: 'anggota', status: 'active' },
+        ],
+      }),
+    );
+    const cleaned = new UserStore({ dataFile: file });
+    assert.deepEqual(
+      cleaned.users.map((u) => u.id),
+      ['u-real-1'],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+>>>>>>> Stashed changes
   }
 });
