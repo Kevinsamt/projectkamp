@@ -45,15 +45,19 @@ export function shouldEnableAutoUpdate(dir, env = process.env) {
 export function resolveUpdateConfig(env = process.env) {
   const repo = String(env.AUTO_UPDATE_REPO || DEFAULT_REPO).trim();
   const branch = String(env.AUTO_UPDATE_BRANCH || DEFAULT_BRANCH).trim();
+  const token = String(env.AUTO_UPDATE_TOKEN || env.GITHUB_TOKEN || '').trim();
   const versionUrl = String(
     env.AUTO_UPDATE_VERSION_URL ||
-      `https://raw.githubusercontent.com/${repo}/${branch}/version.json`,
+      (token
+        ? `https://api.github.com/repos/${repo}/contents/version.json?ref=${branch}`
+        : `https://raw.githubusercontent.com/${repo}/${branch}/version.json`),
   ).trim();
   const tarballUrl = String(
     env.AUTO_UPDATE_TARBALL_URL ||
-      `https://github.com/${repo}/archive/refs/heads/${branch}.tar.gz`,
+      (token
+        ? `https://api.github.com/repos/${repo}/tarball/${branch}`
+        : `https://github.com/${repo}/archive/refs/heads/${branch}.tar.gz`),
   ).trim();
-  const token = String(env.AUTO_UPDATE_TOKEN || env.GITHUB_TOKEN || '').trim();
   const intervalSeconds = Math.max(15, Number(env.AUTO_UPDATE_INTERVAL_SECONDS || 60) || 60);
   return {
     repo,
@@ -133,11 +137,16 @@ export async function checkAndApplyUpdate(
 ) {
   const config = resolveUpdateConfig(env);
   const authHeaders = config.token
-    ? { authorization: `Bearer ${config.token}` }
+    ? { authorization: `Bearer ${config.token}`, 'user-agent': 'pamas-auto-updater' }
     : {};
   const sep = config.versionUrl.includes('?') ? '&' : '?';
   const versionRes = await fetchImpl(`${config.versionUrl}${sep}_ts=${Date.now()}`, {
-    headers: { 'cache-control': 'no-cache', pragma: 'no-cache', ...authHeaders },
+    headers: {
+      'cache-control': 'no-cache',
+      pragma: 'no-cache',
+      ...(config.token ? { accept: 'application/vnd.github.raw+json' } : {}),
+      ...authHeaders,
+    },
   });
   if (!versionRes.ok) {
     if (versionRes.status === 401 || versionRes.status === 403 || versionRes.status === 404) {
@@ -166,7 +175,10 @@ export async function checkAndApplyUpdate(
   try {
     const tarRes = await fetchImpl(config.tarballUrl, {
       redirect: 'follow',
-      headers: authHeaders,
+      headers: {
+        ...(config.token ? { accept: 'application/vnd.github+json' } : {}),
+        ...authHeaders,
+      },
     });
     if (!tarRes.ok) {
       throw new Error(`gagal unduh arsip (HTTP ${tarRes.status})`);
