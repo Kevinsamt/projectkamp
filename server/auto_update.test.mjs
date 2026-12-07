@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
+  assertAllowedUpdateHost,
   checkAndApplyUpdate,
   shouldEnableAutoUpdate,
 } from './auto_update.mjs';
@@ -100,4 +101,46 @@ test('checkAndApplyUpdate memakai GitHub API + Bearer GITHUB_TOKEN untuk repo Pr
   assert.match(seenUrls[0], /^https:\/\/api\.github\.com\/repos\/Kevinsamt\/projectkamp\/contents\/version\.json\?ref=deploy/);
   assert.deepEqual(seenHeaders, ['Bearer ghp_secret_test']);
   assert.match(logs.join('\n'), /Private/);
+});
+
+test('assertAllowedUpdateHost: hanya GitHub, kecuali override sadar-risiko', () => {
+  // Host GitHub resmi lolos.
+  for (const url of [
+    'https://raw.githubusercontent.com/o/r/deploy/version.json',
+    'https://github.com/o/r/archive/refs/heads/deploy.tar.gz',
+    'https://api.github.com/repos/o/r/tarball/deploy',
+    'https://codeload.github.com/o/r/tar.gz/deploy',
+  ]) {
+    assert.doesNotThrow(() => assertAllowedUpdateHost(url, {}));
+  }
+  // Host penyerang ditolak (mencegah .env menunjuk ke sumber kode jahat).
+  assert.throws(
+    () => assertAllowedUpdateHost('https://evil.example/version.json', {}),
+    /tidak diizinkan/,
+  );
+  assert.throws(() => assertAllowedUpdateHost('bukan-url', {}), /tidak valid/);
+  // Override eksplisit untuk host internal (mis. mirror sendiri).
+  assert.doesNotThrow(() =>
+    assertAllowedUpdateHost('https://mirror.internal/version.json', {
+      AUTO_UPDATE_ALLOW_ANY_HOST: '1',
+    }),
+  );
+});
+
+test('checkAndApplyUpdate menolak URL update non-GitHub', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pamas-upd-host-'));
+  await assert.rejects(
+    () =>
+      checkAndApplyUpdate(dir, {
+        env: {
+          AUTO_UPDATE_VERSION_URL: 'https://evil.example/version.json',
+          AUTO_UPDATE_TARBALL_URL: 'https://evil.example/x.tar.gz',
+        },
+        fetchImpl: async () => {
+          throw new Error('tidak boleh sampai fetch');
+        },
+        log: () => {},
+      }),
+    /tidak diizinkan/,
+  );
 });

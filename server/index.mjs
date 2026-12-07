@@ -165,8 +165,21 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
   function clientIp(req) {
     if (config.trustProxy) {
-      const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-      if (forwarded) return forwarded;
+      // Pakai header yang diisi infrastruktur tepercaya. CF-Connecting-IP
+      // (Cloudflare) dan X-Real-IP (nginx) di-set oleh proxy dan tidak
+      // diteruskan dari klien, jadi tidak bisa dipalsukan.
+      const cf = String(req.headers['cf-connecting-ip'] || '').trim();
+      if (cf) return cf;
+      const real = String(req.headers['x-real-ip'] || '').trim();
+      if (real) return real;
+      // Proxy tepercaya menambahkan IP klien asli di AKHIR daftar; nilai
+      // paling depan dikirim klien sendiri, jadi JANGAN dipercaya (mencegah
+      // bypass batas percobaan dengan memalsukan X-Forwarded-For).
+      const hops = String(req.headers['x-forwarded-for'] || '')
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean);
+      if (hops.length > 0) return hops[hops.length - 1];
     }
     return req.socket.remoteAddress || 'unknown';
   }
@@ -308,14 +321,11 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
           break;
         }
         case 'register':
-          if (phone && users.findByContact('whatsapp', phone)) {
-            return send(res, 409, { error: 'contact_taken' });
-          }
-          break;
         case 'reset':
-          if (phone && !users.findByContact('whatsapp', phone)) {
-            return send(res, 404, { error: 'user_not_found' });
-          }
+          // Sengaja tidak mengecek apakah nomor sudah terdaftar di sini,
+          // agar tidak bisa dipakai menebak nomor anggota (enumeration).
+          // Pendaftaran tetap ditolak di /api/auth/register (butuh OTP) dan
+          // reset tetap gagal di /api/auth/reset-password bila akun tak ada.
           break;
         case 'contact':
           break;

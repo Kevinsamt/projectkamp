@@ -233,6 +233,22 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
   return record;
 }
 
+/**
+ * Tampilan untuk pengunjung yang BELUM login: hanya kartu dasar, agar nama
+ * penulis postingan tetap tampil tanpa membocorkan CV lengkap anggota ke
+ * publik (bisa di-scrape tanpa akun). CV lengkap butuh login.
+ */
+export function anonymousUserView(user) {
+  return {
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    status: user.status,
+    university: user.university || '',
+    showInSearch: user.showInSearch !== false,
+  };
+}
+
 export function publicUserView(user) {
   const view = {
     id: user.id,
@@ -527,14 +543,15 @@ export class UserStore {
     if (actor && (actor.role === 'admin' || actor.role === 'staff')) {
       return this.users.filter((u) => u.role !== 'admin').map(safeUserView);
     }
-    return this.users
-      .filter(
-        (u) =>
-          u.role === 'anggota' &&
-          (u.status === 'active' || u.status === 'restricted') &&
-          u.showInSearch !== false,
-      )
-      .map(publicUserView);
+    const visible = this.users.filter(
+      (u) =>
+        u.role === 'anggota' &&
+        (u.status === 'active' || u.status === 'restricted') &&
+        u.showInSearch !== false,
+    );
+    // Anggota yang sudah login melihat profil publik lengkap; pengunjung
+    // anonim hanya kartu dasar (lihat anonymousUserView).
+    return actor ? visible.map(publicUserView) : visible.map(anonymousUserView);
   }
 
   registerMember(draft) {

@@ -679,11 +679,13 @@ test('bot: satu permintaan satu kode; kirim ulang lewat aplikasi; tutup setelah 
     assert.equal(res.status, 200);
     assert.match(await bot(andi), /Belum ada permintaan kode/);
 
-    // Daftar: nomor yang sudah terdaftar ditolak; lupa password: nomor harus terdaftar.
+    // /api/otp/request TIDAK membocorkan apakah nomor terdaftar (anti
+    // enumeration): register untuk nomor yang sudah ada & reset untuk nomor
+    // yang belum ada sama-sama membalas 200 generik.
     res = await post('/api/otp/request', { phone: andi, purpose: 'register' });
-    assert.equal(res.status, 409);
+    assert.equal(res.status, 200);
     res = await post('/api/otp/request', { phone: '6281399998888', purpose: 'reset' });
-    assert.equal(res.status, 404);
+    assert.equal(res.status, 200);
     res = await post('/api/otp/request', { phone: andi, purpose: 'apa' });
     assert.equal(res.status, 400);
   } finally {
@@ -981,4 +983,66 @@ test('hapus akun: butuh konfirmasi + OTP WA tanpa minta kata sandi untuk hapus s
       s.close();
     }
   });
+});
+
+test('visibleUsersFor: anonim hanya kartu dasar; anggota lihat profil publik lengkap', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const users = new UserStore({ initialUsers: DEMO_USERS });
+  const anon = users.visibleUsersFor(null);
+  assert.ok(anon.length > 0);
+  for (const u of anon) {
+    // Kartu dasar saja: tanpa CV (anti-scrape publik) dan tanpa kontak.
+    assert.deepEqual(
+      Object.keys(u).sort(),
+      ['id', 'name', 'role', 'status', 'university', 'showInSearch'].sort(),
+    );
+    assert.equal(u.email, undefined);
+    assert.equal(u.whatsapp, undefined);
+    assert.equal(u.skills, undefined);
+    assert.equal(u.experience, undefined);
+  }
+  // Anggota yang login melihat CV publik (tetap tanpa email/nomor).
+  const asMember = users.visibleUsersFor({ id: 'x', role: 'anggota', status: 'active' });
+  const withCv = asMember.find((u) => u.skills !== undefined);
+  assert.ok(withCv, 'anggota melihat field skills/pengalaman');
+  assert.equal(withCv.email, undefined);
+  assert.equal(withCv.whatsapp, undefined);
+});
+
+test('clientIp: X-Forwarded-For palsu tidak melewati batas percobaan (pakai X-Real-IP)', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const s = createApp(
+    { ...CONFIG, trustProxy: true },
+    { store: new OtpStore({ secret: SECRET, random: () => 1 }), userStore },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  const attempt = (n) =>
+    fetch(`${url}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-real-ip': '203.0.113.9', // di-set proxy tepercaya; sama tiap kali
+        'x-forwarded-for': `10.0.0.${n}`, // dipalsukan penyerang, berganti-ganti
+      },
+      body: JSON.stringify({ contact: 'andi@example.com', password: 'salah' }),
+    });
+  try {
+    // loginLimiter = 20 / 5 menit per IP. Meski XFF berganti tiap request,
+    // IP efektif tetap X-Real-IP yang sama, jadi percobaan ke-21 diblokir.
+    let sawRateLimited = false;
+    for (let i = 1; i <= 21; i++) {
+      const res = await attempt(i);
+      if (res.status === 429) {
+        sawRateLimited = true;
+        break;
+      }
+      assert.equal(res.status, 401); // kredensial salah, tapi dihitung
+    }
+    assert.ok(sawRateLimited, 'rotasi X-Forwarded-For tidak boleh melewati rate limit');
+  } finally {
+    s.close();
+  }
 });

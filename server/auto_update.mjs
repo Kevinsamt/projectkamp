@@ -20,6 +20,33 @@ import { join } from 'node:path';
 export const DEFAULT_REPO = 'Kevinsamt/projectkamp';
 export const DEFAULT_BRANCH = 'deploy';
 
+// Auto-update hanya boleh mengunduh dari host GitHub resmi. Mencegah .env
+// yang diubah (atau salah isi) mengarahkan server mengunduh & menjalankan
+// kode dari host penyerang. Override sadar-risiko: AUTO_UPDATE_ALLOW_ANY_HOST=1.
+const ALLOWED_UPDATE_HOSTS = new Set([
+  'github.com',
+  'api.github.com',
+  'raw.githubusercontent.com',
+  'codeload.github.com',
+  'objects.githubusercontent.com',
+]);
+
+export function assertAllowedUpdateHost(url, env = process.env) {
+  if (String(env.AUTO_UPDATE_ALLOW_ANY_HOST || '').trim() === '1') return;
+  let host;
+  try {
+    host = new URL(url).host.toLowerCase();
+  } catch {
+    throw new Error(`URL update tidak valid: ${url}`);
+  }
+  if (!ALLOWED_UPDATE_HOSTS.has(host)) {
+    throw new Error(
+      `Host update tidak diizinkan: ${host}. Auto-update hanya dari GitHub; ` +
+        `set AUTO_UPDATE_ALLOW_ANY_HOST=1 di .env bila memang disengaja.`,
+    );
+  }
+}
+
 const RUNTIME_FILES = [
   'run.js',
   'index.mjs',
@@ -136,6 +163,8 @@ export async function checkAndApplyUpdate(
   } = {},
 ) {
   const config = resolveUpdateConfig(env);
+  assertAllowedUpdateHost(config.versionUrl, env);
+  assertAllowedUpdateHost(config.tarballUrl, env);
   const authHeaders = config.token
     ? { authorization: `Bearer ${config.token}`, 'user-agent': 'pamas-auto-updater' }
     : {};
