@@ -40,7 +40,9 @@ dependencies:
   url_launcher: ^6.3.3
   shared_preferences: ^2.5.6
   flutter_secure_storage: ^11.2.0
+  file_picker: ^13.4.1
 
+  material_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

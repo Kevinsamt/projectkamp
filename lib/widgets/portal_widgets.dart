@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -55,48 +55,50 @@ class PamasBrandMark extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            RichText(
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              text: TextSpan(
-                style: TextStyle(
-                  fontSize: compact ? 16 : 17,
-                  letterSpacing: -0.4,
-                  color: primaryFg,
-                  height: 1.1,
-                ),
-                children: [
-                  const TextSpan(
-                    text: 'PAMAS',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  TextSpan(
-                    text: ' · Karier',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      color: secondaryFg,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (!compact)
-              Text(
-                'Pasukan Alumni Sofyan Tan',
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RichText(
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
-                  color: secondaryFg,
-                  height: 1.2,
+                text: TextSpan(
+                  style: TextStyle(
+                    fontSize: compact ? 16 : 17,
+                    letterSpacing: -0.4,
+                    color: primaryFg,
+                    height: 1.1,
+                  ),
+                  children: [
+                    const TextSpan(
+                      text: 'PAMAS',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    TextSpan(
+                      text: ' · Karier',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w500,
+                        color: secondaryFg,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-          ],
+              if (!compact)
+                Text(
+                  'Pasukan Alumni Sofyan Tan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    color: secondaryFg,
+                    height: 1.2,
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
     );
@@ -154,7 +156,6 @@ class PortalTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onInfo = initials == null ? PortalInfoLink.maybeOf(context) : null;
-    final compact = MediaQuery.sizeOf(context).width < 600;
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -170,7 +171,7 @@ class PortalTopBar extends StatelessWidget {
           children: [
             Row(
               children: [
-                PamasBrandMark(compact: compact),
+                Flexible(child: PamasBrandMark(compact: true)),
                 if (center != null) ...[
                   const SizedBox(width: 24),
                   Expanded(child: center!),

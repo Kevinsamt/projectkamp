@@ -332,6 +332,14 @@ export class PortalDataStore {
   snapshotFor(actor) {
     const uid = actor?.id;
     const isAdmin = actor?.role === 'admin';
+    const adminApplications = isAdmin
+      ? Object.entries(this.applicationsByUser).flatMap(([userId, applications]) =>
+          applications.map((application) => ({
+            ...application,
+            userId,
+          })),
+        )
+      : [];
     return {
       jobs: this.jobs,
       posts: this.posts,
@@ -339,6 +347,7 @@ export class PortalDataStore {
       notifications: uid ? this.notifications.filter((n) => n.userId === uid) : [],
       savedJobIds: uid ? (this.savedByUser[uid] ?? []) : [],
       applications: uid ? (this.applicationsByUser[uid] ?? []) : [],
+      adminApplications,
     };
   }
 
@@ -405,10 +414,72 @@ export class PortalDataStore {
       status: 'Terkirim',
       appliedAt: 'Baru saja',
       stepIndex: 0,
+      appliedAtEpoch: Date.now(),
     };
     this.applicationsByUser[actor.id] = [entry, ...apps];
     this._save();
     return { application: entry };
+  }
+
+  withdrawApplication(actor, jobId) {
+    if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
+    const applications = this.applicationsByUser[actor.id] ?? [];
+    const index = applications.findIndex((application) => application.job?.id === jobId);
+    if (index < 0) return { error: 'not_found' };
+    const submittedAt = Number(applications[index].appliedAtEpoch ?? 0);
+    if (submittedAt && Date.now() - submittedAt >= 24 * 60 * 60 * 1000) {
+      return { error: 'withdrawal_window_closed' };
+    }
+    applications.splice(index, 1);
+    this.applicationsByUser[actor.id] = [...applications];
+    this._save();
+    return { ok: true };
+  }
+
+  updateMyApplicationStatus(actor, jobId, status) {
+    if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
+    const applications = this.applicationsByUser[actor.id] ?? [];
+    const index = applications.findIndex((application) => application.job?.id === jobId);
+    if (index < 0) return { error: 'not_found' };
+    const current = applications[index];
+    if (status === 'Wawancara') {
+      if (Number(current.stepIndex ?? 0) < 1) return { error: 'invalid_status' };
+      applications[index] = { ...current, status: 'Wawancara', stepIndex: 2 };
+    } else if (status === 'Diterima' || status === 'Tidak diterima') {
+      if (Number(current.stepIndex ?? 0) < 2) return { error: 'invalid_status' };
+      applications[index] = { ...current, status, stepIndex: 3 };
+    } else {
+      return { error: 'invalid_status' };
+    }
+    this.applicationsByUser[actor.id] = [...applications];
+    this._save();
+    return { application: applications[index] };
+  }
+
+  updateApplicationStatus(actor, userId, jobId, status, stepIndex) {
+    if (!actor || actor.role !== 'admin' || actor.status !== 'active') {
+      return { error: 'forbidden' };
+    }
+    const applications = this.applicationsByUser[userId] ?? [];
+    const index = applications.findIndex((application) => application.job?.id === jobId);
+    if (index < 0) return { error: 'not_found' };
+    const current = applications[index];
+    if (Number(current.stepIndex ?? 0) >= 2) {
+      return { error: 'interview_locked' };
+    }
+    const allowed = new Map([
+      ['Terkirim', 0],
+      ['Review HR', 1],
+    ]);
+    if (!allowed.has(status)) return { error: 'invalid_status' };
+    applications[index] = {
+      ...current,
+      status,
+      stepIndex: allowed.get(status),
+    };
+    this.applicationsByUser[userId] = [...applications];
+    this._save();
+    return { application: applications[index] };
   }
 
   createPost(actor, { content, category, media = [] }) {

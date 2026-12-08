@@ -14,14 +14,10 @@ void main() {
     'PortalStore syncs admin login and role assignment to UserApiService',
     () async {
       final savedRoles = <String, String>{};
+      final remoteUsers = [for (final user in sampleUsers) user.toJson()];
       final mockClient = MockClient((req) async {
         if (req.method == 'GET' && req.url.path == '/api/users') {
-          return http.Response(
-            jsonEncode({
-              'users': [for (final u in sampleUsers) u.toJson()],
-            }),
-            200,
-          );
+          return http.Response(jsonEncode({'users': remoteUsers}), 200);
         }
         if (req.method == 'POST' && req.url.path == '/api/auth/login') {
           return http.Response(
@@ -35,6 +31,7 @@ void main() {
         if (req.method == 'PATCH' && req.url.path == '/api/users/u-andi') {
           final body = jsonDecode(req.body) as Map<String, dynamic>;
           savedRoles['u-andi'] = '${body['role']}';
+          remoteUsers[2] = body;
           expect(req.headers['authorization'], 'Bearer tok-admin');
           return http.Response(jsonEncode({'user': body}), 200);
         }

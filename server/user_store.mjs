@@ -209,6 +209,7 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
     whatsapp: phone,
     role,
     status,
+    isVerified: raw.isVerified === true || status === 'active' || status === 'restricted',
     university: sanitizeString(raw.university, 140),
     city: sanitizeString(raw.city, 100),
     educationLevel: sanitizeString(raw.educationLevel, 30),
@@ -218,6 +219,8 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
     skills: sanitizeString(raw.skills, 250),
     workPreference: sanitizeString(raw.workPreference, 120),
     summary: sanitizeString(raw.summary, 400),
+    nim: sanitizeString(raw.nim, 40),
+    graduationOrigin: sanitizeString(raw.graduationOrigin, 140),
     notifyLikes: raw.notifyLikes !== false,
     notifyComments: raw.notifyComments !== false,
     showInSearch: raw.showInSearch !== false,
@@ -602,6 +605,7 @@ export class UserStore {
       if (!validPassword(patch.password)) return { error: 'weak_password' };
     }
     const nextPasswordHash = wantsNewPassword ? hashPassword(patch.password) : actor.passwordHash;
+    const identityLocked = actor.role === 'anggota' && actor.isVerified;
 
     const merged = sanitizeUserRecord(
       {
@@ -617,6 +621,22 @@ export class UserStore {
         // Peran dan status tidak pernah bisa diubah oleh pemilik akun sendiri.
         role: actor.role,
         status: actor.status,
+        isVerified: actor.isVerified,
+        ...(identityLocked
+          ? {
+              name: actor.name,
+              nim: actor.nim,
+              gender: actor.gender,
+              birthPlace: actor.birthPlace,
+              birthDate: actor.birthDate,
+              city: actor.city,
+              graduationOrigin: actor.graduationOrigin,
+              university: actor.university,
+              educationLevel: actor.educationLevel,
+              major: actor.major,
+              graduationYear: actor.graduationYear,
+            }
+          : {}),
       },
       actor.role,
       actor.status,
@@ -656,7 +676,7 @@ export class UserStore {
       ) {
         return { error: 'forbidden' };
       }
-      const next = { ...target, status: 'active' };
+      const next = { ...target, status: 'active', isVerified: true };
       this.users[idx] = next;
       this._save();
       return { user: safeUserView(next) };
@@ -683,6 +703,8 @@ export class UserStore {
         passwordHash: target.passwordHash,
         role: nextRole,
         status: nextStatus,
+        isVerified:
+          target.isVerified || nextStatus === 'active' || nextStatus === 'restricted',
       },
       target.role,
       target.status,

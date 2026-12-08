@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/company_detail_page.dart';
 import 'package:sambung_app/state/portal_store.dart';

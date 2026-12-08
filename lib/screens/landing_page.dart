@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/state/portal_store.dart';
@@ -387,19 +387,28 @@ class _Hero extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: portalCardDecoration(),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _LiveMetric(label: 'Lowongan aktif', value: '$jobsCount'),
-              Container(
-                width: 1,
-                height: 26,
-                margin: const EdgeInsets.symmetric(horizontal: 20),
-                color: AppColors.divider,
-              ),
-              _LiveMetric(label: 'Kabar Pasukan', value: '$postsCount'),
-            ],
-          ),
+          child: wide
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _LiveMetric(label: 'Lowongan aktif', value: '$jobsCount'),
+                    Container(
+                      width: 1,
+                      height: 26,
+                      margin: const EdgeInsets.symmetric(horizontal: 20),
+                      color: AppColors.divider,
+                    ),
+                    _LiveMetric(label: 'Kabar Pasukan', value: '$postsCount'),
+                  ],
+                )
+              : Wrap(
+                  spacing: 16,
+                  runSpacing: 10,
+                  children: [
+                    _LiveMetric(label: 'Lowongan aktif', value: '$jobsCount'),
+                    _LiveMetric(label: 'Kabar Pasukan', value: '$postsCount'),
+                  ],
+                ),
         ),
       ],
     );
@@ -441,7 +450,9 @@ class _LatestJobs extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(18, 16, 12, 12),
             child: Row(
               children: [
-                Expanded(child: Text('Lowongan terbaru', style: headingStyle(16))),
+                Expanded(
+                  child: Text('Lowongan terbaru', style: headingStyle(16)),
+                ),
                 if (jobs.isNotEmpty)
                   TextButton(
                     key: const Key('landing-all-jobs'),

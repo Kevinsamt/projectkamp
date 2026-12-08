@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/otp_verification_page.dart';
 import 'package:sambung_app/screens/register_page.dart';
@@ -659,12 +659,14 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                         color: AppColors.emerald,
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        'Nomor terverifikasi via OTP WhatsApp',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.emerald,
+                      Expanded(
+                        child: Text(
+                          'Nomor terverifikasi via OTP WhatsApp',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.emerald,
+                          ),
                         ),
                       ),
                     ],

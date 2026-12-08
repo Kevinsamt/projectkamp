@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum JobBadgeType { officialPartner, alumniReferral }
 
@@ -54,6 +54,134 @@ extension GenderLabel on Gender {
 /// Pilihan jenjang pendidikan terakhir.
 const educationLevels = ['SMA/SMK', 'D3', 'D4', 'S1', 'S2', 'S3'];
 
+enum DocumentType { cv, skck, ktp, kk, certificate }
+
+extension DocumentTypeDetails on DocumentType {
+  String get label => switch (this) {
+    DocumentType.cv => 'CV',
+    DocumentType.skck => 'SKCK',
+    DocumentType.ktp => 'KTP',
+    DocumentType.kk => 'Kartu Keluarga',
+    DocumentType.certificate => 'Sertifikat',
+  };
+
+  String get shortLabel => switch (this) {
+    DocumentType.cv => 'CV',
+    DocumentType.skck => 'SKCK',
+    DocumentType.ktp => 'KTP',
+    DocumentType.kk => 'KK',
+    DocumentType.certificate => 'Sertifikat',
+  };
+
+  String get helperText => switch (this) {
+    DocumentType.cv => 'Unggah CV terbaru untuk melamar pekerjaan.',
+    DocumentType.skck => 'Dokumen SKCK untuk keperluan verifikasi.',
+    DocumentType.ktp => 'Foto/scan KTP yang terbaca jelas.',
+    DocumentType.kk => 'Foto/scan Kartu Keluarga yang terbaca jelas.',
+    DocumentType.certificate => 'Sertifikat pendidikan atau pelatihan.',
+  };
+
+  bool get allowMultiple => this == DocumentType.certificate;
+}
+
+class ProfileDocument {
+  const ProfileDocument({
+    required this.id,
+    required this.type,
+    required this.fileName,
+    required this.uploadedAt,
+    this.title = '',
+    this.bytes,
+    this.sizeBytes = 0,
+  });
+
+  final String id;
+  final DocumentType type;
+  final String fileName;
+  final String title;
+  final String uploadedAt;
+  final Uint8List? bytes;
+  final int sizeBytes;
+}
+
+class SocialLinks {
+  const SocialLinks({
+    this.linkedin = '',
+    this.instagram = '',
+    this.github = '',
+    this.website = '',
+  });
+
+  final String linkedin;
+  final String instagram;
+  final String github;
+  final String website;
+}
+
+class WorkExperience {
+  const WorkExperience({
+    required this.id,
+    required this.role,
+    required this.company,
+    required this.period,
+    this.description = '',
+  });
+
+  final String id;
+  final String role;
+  final String company;
+  final String period;
+  final String description;
+}
+
+enum SupportChannel { staff, admin }
+
+extension SupportChannelDetails on SupportChannel {
+  String get title =>
+      this == SupportChannel.staff ? 'Chat Staff' : 'Chat Admin';
+  String get roleTitle => this == SupportChannel.staff ? 'Staff' : 'Admin';
+  String get description => this == SupportChannel.staff
+      ? 'Bantuan dokumen, karier, lowongan, dan pelatihan.'
+      : 'Bantuan akun, OTP, moderasi, dan kendala sistem.';
+  String get responseEstimate =>
+      this == SupportChannel.staff ? 'Tim Staff PAMAS' : 'Tim Admin PAMAS';
+}
+
+class SupportMessage {
+  const SupportMessage({
+    required this.id,
+    required this.userId,
+    required this.channel,
+    required this.senderName,
+    required this.text,
+    required this.isFromTeam,
+    required this.sentAt,
+  });
+
+  final String id;
+  final String userId;
+  final SupportChannel channel;
+  final String senderName;
+  final String text;
+  final bool isFromTeam;
+  final DateTime sentAt;
+
+  String get timestampLabel =>
+      '${sentAt.hour.toString().padLeft(2, '0')}:${sentAt.minute.toString().padLeft(2, '0')}';
+}
+
+class SupportThread {
+  const SupportThread({
+    required this.userId,
+    required this.userName,
+    required this.lastMessage,
+  });
+
+  final String userId;
+  final String userName;
+  final SupportMessage lastMessage;
+}
+
 /// Anggota PAMAS (Pasukan Alumni & Mahasiswa Sofyan Tan).
 class PortalUser {
   const PortalUser({
@@ -64,6 +192,7 @@ class PortalUser {
     required this.role,
     this.university = '',
     this.status = AccountStatus.active,
+    bool? isVerified,
     this.gender,
     this.birthPlace = '',
     this.birthDate,
@@ -75,10 +204,20 @@ class PortalUser {
     this.skills = '',
     this.workPreference = '',
     this.summary = '',
+    this.nim = '',
+    this.graduationOrigin = '',
+    this.bio = '',
+    this.avatarBytes,
+    this.socialLinks = const SocialLinks(),
+    this.workExperiences = const [],
+    this.documents = const [],
     this.notifyLikes = true,
     this.notifyComments = true,
     this.showInSearch = true,
-  });
+  }) : isVerified =
+           isVerified ??
+           (status == AccountStatus.active ||
+               status == AccountStatus.restricted);
 
   final String id;
   final String name;
@@ -89,6 +228,7 @@ class PortalUser {
   /// Universitas asal, tampil di bawah nama pada postingan & profil.
   final String university;
   final AccountStatus status;
+  final bool isVerified;
 
   // Data diri — tanggal lahir & jenis kelamin hanya terlihat oleh pemilik
   // akun dan staff/admin, tidak di profil publik.
@@ -121,6 +261,13 @@ class PortalUser {
 
   /// Ringkasan kualifikasi singkat.
   final String summary;
+  final String nim;
+  final String graduationOrigin;
+  final String bio;
+  final Uint8List? avatarBytes;
+  final SocialLinks socialLinks;
+  final List<WorkExperience> workExperiences;
+  final List<ProfileDocument> documents;
 
   // Pengaturan akun (diatur anggota sendiri).
   final bool notifyLikes;
@@ -150,6 +297,7 @@ class PortalUser {
     UserRole? role,
     String? university,
     AccountStatus? status,
+    bool? isVerified,
     Gender? gender,
     String? birthPlace,
     DateTime? birthDate,
@@ -161,6 +309,14 @@ class PortalUser {
     String? skills,
     String? workPreference,
     String? summary,
+    String? nim,
+    String? graduationOrigin,
+    String? bio,
+    Uint8List? avatarBytes,
+    bool clearAvatarBytes = false,
+    SocialLinks? socialLinks,
+    List<WorkExperience>? workExperiences,
+    List<ProfileDocument>? documents,
     bool? notifyLikes,
     bool? notifyComments,
     bool? showInSearch,
@@ -173,6 +329,7 @@ class PortalUser {
       role: role ?? this.role,
       university: university ?? this.university,
       status: status ?? this.status,
+      isVerified: isVerified ?? this.isVerified,
       gender: gender ?? this.gender,
       birthPlace: birthPlace ?? this.birthPlace,
       birthDate: birthDate ?? this.birthDate,
@@ -184,6 +341,13 @@ class PortalUser {
       skills: skills ?? this.skills,
       workPreference: workPreference ?? this.workPreference,
       summary: summary ?? this.summary,
+      nim: nim ?? this.nim,
+      graduationOrigin: graduationOrigin ?? this.graduationOrigin,
+      bio: bio ?? this.bio,
+      avatarBytes: clearAvatarBytes ? null : avatarBytes ?? this.avatarBytes,
+      socialLinks: socialLinks ?? this.socialLinks,
+      workExperiences: workExperiences ?? this.workExperiences,
+      documents: documents ?? this.documents,
       notifyLikes: notifyLikes ?? this.notifyLikes,
       notifyComments: notifyComments ?? this.notifyComments,
       showInSearch: showInSearch ?? this.showInSearch,
@@ -197,6 +361,7 @@ class PortalUser {
     'whatsapp': whatsapp,
     'role': role.name,
     'status': status.name,
+    'isVerified': isVerified,
     'university': university,
     if (gender != null) 'gender': gender!.name,
     'birthPlace': birthPlace,
@@ -209,6 +374,8 @@ class PortalUser {
     'skills': skills,
     'workPreference': workPreference,
     'summary': summary,
+    'nim': nim,
+    'graduationOrigin': graduationOrigin,
     'notifyLikes': notifyLikes,
     'notifyComments': notifyComments,
     'showInSearch': showInSearch,
@@ -232,6 +399,9 @@ class PortalUser {
         (s) => s.name == statusName,
         orElse: () => AccountStatus.active,
       ),
+      isVerified: json['isVerified'] is bool
+          ? json['isVerified'] as bool
+          : null,
       university: '${json['university'] ?? ''}',
       gender: genderName == 'lakiLaki'
           ? Gender.lakiLaki
@@ -250,6 +420,8 @@ class PortalUser {
       skills: '${json['skills'] ?? ''}',
       workPreference: '${json['workPreference'] ?? ''}',
       summary: '${json['summary'] ?? ''}',
+      nim: '${json['nim'] ?? ''}',
+      graduationOrigin: '${json['graduationOrigin'] ?? ''}',
       notifyLikes: json['notifyLikes'] != false,
       notifyComments: json['notifyComments'] != false,
       showInSearch: json['showInSearch'] != false,
@@ -801,12 +973,18 @@ class ApplicationItem {
     required this.status,
     required this.appliedAt,
     required this.stepIndex,
+    this.userId = '',
+    this.userName = '',
+    this.appliedAtEpoch,
   });
 
   final JobItem job;
   final String status;
   final String appliedAt;
   final int stepIndex;
+  final String userId;
+  final String userName;
+  final int? appliedAtEpoch;
 
   factory ApplicationItem.fromJson(Map<String, dynamic> json) =>
       ApplicationItem(
@@ -814,6 +992,9 @@ class ApplicationItem {
         status: '${json['status'] ?? 'Terkirim'}',
         appliedAt: '${json['appliedAt'] ?? 'Baru saja'}',
         stepIndex: (json['stepIndex'] as num?)?.toInt() ?? 0,
+        userId: '${json['userId'] ?? ''}',
+        userName: '${json['userName'] ?? ''}',
+        appliedAtEpoch: (json['appliedAtEpoch'] as num?)?.toInt(),
       );
 }
 

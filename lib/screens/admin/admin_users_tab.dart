@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
@@ -193,9 +193,13 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                   ),
                 )
               else
-                Container(
+                Material(
+                  color: AppColors.surface,
                   clipBehavior: Clip.antiAlias,
-                  decoration: portalCardDecoration(),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    side: const BorderSide(color: AppColors.border),
+                  ),
                   child: Column(
                     children: [
                       for (var i = 0; i < users.length; i++) ...[

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sambung_app/main.dart';
 import 'package:sambung_app/models/portal_data.dart';
@@ -1362,7 +1362,10 @@ void main() {
     await tester.pumpAndSettle();
     // Langkah 1: hanya input nomor WA, password baru belum tampil sebelum OTP lolos.
     expect(find.byKey(const Key('reset-password')), findsNothing);
-    await tester.enterText(find.byKey(const Key('reset-phone')), '081234567890');
+    await tester.enterText(
+      find.byKey(const Key('reset-phone')),
+      '081234567890',
+    );
     await tester.tap(find.byKey(const Key('reset-verify-otp')));
     await tester.pumpAndSettle();
 
@@ -1372,6 +1375,7 @@ void main() {
       _demoCode(tester),
     );
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'after OTP verification');
 
     // Langkah 2: setelah OTP lolos, baru isi kata sandi baru.
     expect(find.byKey(const Key('reset-password')), findsOneWidget);

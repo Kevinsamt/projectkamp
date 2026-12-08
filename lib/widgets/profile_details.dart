@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
@@ -23,6 +23,7 @@ class ProfileDetailsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final skills = user.skills
         .split(',')
         .map((s) => s.trim())
@@ -40,6 +41,9 @@ class ProfileDetailsCard extends StatelessWidget {
       if (user.city.isNotEmpty) (Icons.home_outlined, 'Domisili', user.city),
       if (showUniversity && user.university.isNotEmpty)
         (Icons.account_balance_outlined, 'Universitas', user.university),
+      if (user.nim.isNotEmpty) (Icons.badge_outlined, 'NIM', user.nim),
+      if (user.graduationOrigin.isNotEmpty)
+        (Icons.school_outlined, 'Tamatan', user.graduationOrigin),
       if (user.education.isNotEmpty)
         (
           Icons.school_outlined,
@@ -57,7 +61,18 @@ class ProfileDetailsCard extends StatelessWidget {
           user.workPreference,
         ),
     ];
-    if (rows.isEmpty && skills.isEmpty && user.summary.isEmpty) {
+    final about = user.bio.isNotEmpty ? user.bio : user.summary;
+    final socialLinks = [
+      user.socialLinks.linkedin,
+      user.socialLinks.instagram,
+      user.socialLinks.github,
+      user.socialLinks.website,
+    ].where((link) => link.isNotEmpty).toList();
+    if (rows.isEmpty &&
+        skills.isEmpty &&
+        about.isEmpty &&
+        user.workExperiences.isEmpty &&
+        socialLinks.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -65,20 +80,20 @@ class ProfileDetailsCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: palette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (user.summary.isNotEmpty) ...[
+          if (about.isNotEmpty) ...[
             Text(
-              user.summary,
-              style: const TextStyle(
+              about,
+              style: TextStyle(
                 fontSize: 13.5,
                 height: 1.45,
-                color: AppColors.textPrimary,
+                color: palette.textPrimary,
               ),
             ),
             const SizedBox(height: 12),
@@ -89,18 +104,18 @@ class ProfileDetailsCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icon, size: 18, color: AppColors.textSecondary),
+                  Icon(icon, size: 18, color: palette.textSecondary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(label, style: bodyMutedStyle(size: 11.5)),
+                        Text(label, style: palette.bodyMutedStyle(size: 11.5)),
                         Text(
                           value,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
-                            color: AppColors.textPrimary,
+                            color: palette.textPrimary,
                           ),
                         ),
                       ],
@@ -110,13 +125,37 @@ class ProfileDetailsCard extends StatelessWidget {
               ),
             ),
           if (skills.isNotEmpty) ...[
-            Text('Keahlian & pengalaman', style: bodyMutedStyle(size: 11.5)),
+            Text(
+              'Keahlian & pengalaman',
+              style: palette.bodyMutedStyle(size: 11.5),
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
               runSpacing: 6,
               children: [for (final s in skills) PortalTagChip(label: s)],
             ),
+          ],
+          if (user.workExperiences.isNotEmpty) ...[
+            if (rows.isNotEmpty || skills.isNotEmpty || about.isNotEmpty)
+              const SizedBox(height: 12),
+            Text('Pengalaman kerja', style: palette.bodyMutedStyle(size: 11.5)),
+            const SizedBox(height: 6),
+            for (final experience in user.workExperiences)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  '${experience.role} · ${experience.company} (${experience.period})',
+                  style: TextStyle(fontSize: 13, color: palette.textPrimary),
+                ),
+              ),
+          ],
+          if (socialLinks.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Media sosial', style: palette.bodyMutedStyle(size: 11.5)),
+            const SizedBox(height: 4),
+            for (final link in socialLinks)
+              Text(link, style: TextStyle(fontSize: 13, color: palette.accent)),
           ],
         ],
       ),

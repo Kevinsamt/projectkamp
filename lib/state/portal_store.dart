@@ -1,6 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/media_service.dart';
 import 'package:sambung_app/services/otp_service.dart';
@@ -71,15 +72,33 @@ class PortalStore extends ChangeNotifier {
   PortalUser? _currentUser;
   String? _authToken;
   int _idCounter = 0;
+  int _usersRevision = 0;
+  ThemeMode _themeMode = ThemeMode.light;
+  final List<SupportMessage> _supportMessages = [];
 
   PortalUser? get currentUser => _currentUser;
   List<PortalUser> get users => List.unmodifiable(_users);
+  ThemeMode get themeMode => _themeMode;
+  bool get isDarkMode => _themeMode == ThemeMode.dark;
+
+  List<JobItem> get savedJobs =>
+      List.unmodifiable(_jobs.where((job) => savedJobIds.contains(job.id)));
+  List<JobItem> get approvedJobs => jobs;
 
   /// Semua lowongan (diunggah admin, sudah resmi).
   List<JobItem> get jobs => List.unmodifiable(_jobs);
 
   String _nextId(String prefix) =>
       '$prefix-${DateTime.now().microsecondsSinceEpoch}-${_idCounter++}';
+
+  void setThemeMode(ThemeMode mode) {
+    if (_themeMode == mode) return;
+    _themeMode = mode;
+    notifyListeners();
+  }
+
+  void toggleDarkMode(bool enabled) =>
+      setThemeMode(enabled ? ThemeMode.dark : ThemeMode.light);
 
   // ---------------------------------------------------------------- Sesi
 
@@ -216,7 +235,10 @@ class PortalStore extends ChangeNotifier {
     final api = userApi;
     if (api == null) return;
     try {
+      final revision = _usersRevision;
       final remote = await api.fetchUsers(token: _authToken);
+      if (revision != _usersRevision) return;
+      if (remote.isEmpty) return;
       if (_currentUser?.canModerate ?? false) {
         _users
           ..clear()
@@ -281,6 +303,7 @@ class PortalStore extends ChangeNotifier {
           } else {
             _users.add(result.user!);
           }
+          _usersRevision++;
           signIn(result.user!);
           unawaited(refreshUsersFromServer());
           unawaited(refreshPortalFromServer());
@@ -389,6 +412,9 @@ class PortalStore extends ChangeNotifier {
       _posts
         ..clear()
         ..addAll(snap.posts);
+      adminApplications
+        ..clear()
+        ..addAll(snap.adminApplications);
       if (_currentUser?.isAdmin ?? false) {
         _reports
           ..clear()
@@ -432,6 +458,7 @@ class PortalStore extends ChangeNotifier {
       if (result == null) return null;
       _startSession(result.token, result.user, result.expiresAt);
       _users.add(result.user);
+      _usersRevision++;
       if (password != null && password.isNotEmpty) {
         _passwords[result.user.id] = password;
       }
@@ -449,6 +476,7 @@ class PortalStore extends ChangeNotifier {
   final Set<String> savedJobIds = {};
   final Set<String> appliedJobIds = {};
   final List<ApplicationItem> applications = [];
+  final List<ApplicationItem> adminApplications = [];
 
   /// Demo: akun Andi punya satu lamaran & satu loker tersimpan (hanya mode demo).
   void _resetPersonalData(PortalUser? user) {
@@ -490,6 +518,7 @@ class PortalStore extends ChangeNotifier {
         status: 'Terkirim',
         appliedAt: 'Baru saja',
         stepIndex: 0,
+        appliedAtEpoch: DateTime.now().millisecondsSinceEpoch,
       ),
     );
     notifyListeners();
@@ -499,6 +528,76 @@ class PortalStore extends ChangeNotifier {
       unawaited(api.applyJob(token, job.id).catchError((_) {}));
     }
     return true;
+  }
+
+  Future<bool> withdrawApplication(String jobId) async {
+    ApplicationItem? application;
+    for (final item in applications) {
+      if (item.job.id == jobId) {
+        application = item;
+        break;
+      }
+    }
+    if (application == null) return false;
+    final submittedAt = application.appliedAtEpoch;
+    if (submittedAt != null &&
+        DateTime.now().millisecondsSinceEpoch - submittedAt >=
+            const Duration(hours: 24).inMilliseconds) {
+      return false;
+    }
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) {
+      applications.removeWhere((item) => item.job.id == jobId);
+      appliedJobIds.remove(jobId);
+      notifyListeners();
+      return true;
+    }
+    final result = await api.withdrawApplication(token, jobId);
+    if (result.ok) await refreshPortalFromServer();
+    return result.ok;
+  }
+
+  Future<bool> updateMyApplicationStatus(String jobId, String status) async {
+    if (!{'Wawancara', 'Diterima', 'Tidak diterima'}.contains(status)) {
+      return false;
+    }
+    ApplicationItem? application;
+    for (final item in applications) {
+      if (item.job.id == jobId) {
+        application = item;
+        break;
+      }
+    }
+    if (application == null) return false;
+    if (status == 'Wawancara' && application.stepIndex < 1) return false;
+    if (status != 'Wawancara' && application.stepIndex < 2) return false;
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) {
+      final stepIndex = switch (status) {
+        'Wawancara' => 2,
+        'Diterima' => 3,
+        'Tidak diterima' => 3,
+        _ => application.stepIndex,
+      };
+      final index = applications.indexWhere((item) => item.job.id == jobId);
+      if (index >= 0) {
+        applications[index] = ApplicationItem(
+          job: application.job,
+          status: status,
+          appliedAt: application.appliedAt,
+          stepIndex: stepIndex,
+          appliedAtEpoch: application.appliedAtEpoch,
+        );
+        notifyListeners();
+        return true;
+      }
+      return false;
+    }
+    final result = await api.updateMyApplicationStatus(token, jobId, status);
+    if (result.ok) await refreshPortalFromServer();
+    return result.ok;
   }
 
   // ------------------------------------------------------------ Lowongan
@@ -537,6 +636,32 @@ class PortalStore extends ChangeNotifier {
     if (api != null && token != null) {
       unawaited(api.deleteJob(token, jobId).catchError((_) {}));
     }
+  }
+
+  Future<bool> updateApplicationStatus({
+    required String userId,
+    required String jobId,
+    required String status,
+  }) async {
+    ApplicationItem? application;
+    for (final item in adminApplications) {
+      if (item.userId == userId && item.job.id == jobId) {
+        application = item;
+        break;
+      }
+    }
+    if (application == null || application.stepIndex >= 2) return false;
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) return false;
+    final ok = await api.updateApplicationStatus(
+      token: token,
+      userId: userId,
+      jobId: jobId,
+      status: status,
+    );
+    if (ok) await refreshPortalFromServer();
+    return ok;
   }
 
   void _updateJob(String jobId, JobItem Function(JobItem) change) {
@@ -942,6 +1067,7 @@ class PortalStore extends ChangeNotifier {
     final index = _users.indexWhere((u) => u.id == updated.id);
     if (index < 0) return;
     _users[index] = updated;
+    _usersRevision++;
     if (_currentUser?.id == updated.id) _currentUser = updated;
     notifyListeners();
   }
@@ -975,6 +1101,7 @@ class PortalStore extends ChangeNotifier {
       summary: draft.summary.trim(),
     );
     _users.add(user);
+    _usersRevision++;
     if (password != null && password.isNotEmpty) {
       _passwords[user.id] = password;
     }
@@ -987,13 +1114,185 @@ class PortalStore extends ChangeNotifier {
     final me = _currentUser;
     if (me == null || me.id != updated.id) return;
     // Peran & status tidak bisa diubah sendiri.
-    final next = updated.copyWith(role: me.role, status: me.status);
+    final locked = me.role == UserRole.anggota && me.isVerified;
+    final next = updated.copyWith(
+      role: me.role,
+      status: me.status,
+      isVerified: me.isVerified,
+      name: locked ? me.name : updated.name,
+      nim: locked ? me.nim : updated.nim,
+      gender: locked ? me.gender : updated.gender,
+      birthPlace: locked ? me.birthPlace : updated.birthPlace,
+      birthDate: locked ? me.birthDate : updated.birthDate,
+      city: locked ? me.city : updated.city,
+      graduationOrigin: locked ? me.graduationOrigin : updated.graduationOrigin,
+      university: locked ? me.university : updated.university,
+      educationLevel: locked ? me.educationLevel : updated.educationLevel,
+      major: locked ? me.major : updated.major,
+      graduationYear: locked ? me.graduationYear : updated.graduationYear,
+    );
     _replaceUser(next);
     final api = userApi;
     final token = _authToken;
     if (api != null && token != null) {
       unawaited(api.updateSelf(token, next));
     }
+  }
+
+  /// Anggota mengubah foto dan profil tambahan; data identitas/pendidikan
+  /// telah dikunci di [updateMyProfile] setelah staff memverifikasi akun.
+  void updateCurrentUserAvatar(Uint8List? bytes) {
+    final me = _currentUser;
+    if (me == null || me.canModerate) return;
+    updateMyProfile(
+      me.copyWith(avatarBytes: bytes, clearAvatarBytes: bytes == null),
+    );
+  }
+
+  void updateCurrentUserProfile({
+    required String name,
+    required String nim,
+    required String graduationOrigin,
+    required String bio,
+    required List<String> skills,
+    required List<WorkExperience> workExperiences,
+    required SocialLinks socialLinks,
+  }) {
+    final me = _currentUser;
+    if (me == null || me.canModerate) return;
+    updateMyProfile(
+      me.copyWith(
+        name: name,
+        nim: nim,
+        graduationOrigin: graduationOrigin,
+        bio: bio,
+        skills: skills.join(', '),
+        workExperiences: workExperiences,
+        socialLinks: socialLinks,
+      ),
+    );
+  }
+
+  void upsertProfileDocument({
+    required DocumentType type,
+    required String fileName,
+    required String title,
+    required Uint8List? bytes,
+    required int sizeBytes,
+  }) {
+    final me = _currentUser;
+    if (me == null || me.canModerate) return;
+    final documents = [...me.documents];
+    if (!type.allowMultiple) {
+      documents.removeWhere((document) => document.type == type);
+    }
+    documents.add(
+      ProfileDocument(
+        id: _nextId('doc'),
+        type: type,
+        fileName: fileName,
+        title: title,
+        bytes: bytes,
+        sizeBytes: sizeBytes,
+        uploadedAt: 'Baru saja',
+      ),
+    );
+    updateMyProfile(me.copyWith(documents: documents));
+  }
+
+  void removeProfileDocument(String documentId) {
+    final me = _currentUser;
+    if (me == null || me.canModerate) return;
+    updateMyProfile(
+      me.copyWith(
+        documents: me.documents
+            .where((document) => document.id != documentId)
+            .toList(),
+      ),
+    );
+  }
+
+  List<SupportMessage> supportMessagesFor(
+    SupportChannel channel, {
+    String? userId,
+  }) {
+    final ownerId = userId ?? _currentUser?.id;
+    if (ownerId == null) return const [];
+    return List.unmodifiable(
+      _supportMessages.where(
+        (message) => message.channel == channel && message.userId == ownerId,
+      ),
+    );
+  }
+
+  List<SupportThread> supportThreadsFor(SupportChannel channel) {
+    final lastByMember = <String, SupportMessage>{};
+    for (final message in _supportMessages) {
+      if (message.channel == channel) lastByMember[message.userId] = message;
+    }
+    final threads = <SupportThread>[];
+    for (final entry in lastByMember.entries) {
+      final member = _users.where((user) => user.id == entry.key).firstOrNull;
+      if (member == null) continue;
+      threads.add(
+        SupportThread(
+          userId: member.id,
+          userName: member.name,
+          lastMessage: entry.value,
+        ),
+      );
+    }
+    threads.sort(
+      (a, b) => b.lastMessage.sentAt.compareTo(a.lastMessage.sentAt),
+    );
+    return List.unmodifiable(threads);
+  }
+
+  void sendSupportMessage({
+    required SupportChannel channel,
+    required String text,
+  }) {
+    final sender = _currentUser;
+    final body = text.trim();
+    if (sender == null || sender.canModerate || body.isEmpty) return;
+    _supportMessages.add(
+      SupportMessage(
+        id: _nextId('support'),
+        userId: sender.id,
+        channel: channel,
+        senderName: sender.name,
+        text: body,
+        isFromTeam: false,
+        sentAt: DateTime.now(),
+      ),
+    );
+    notifyListeners();
+  }
+
+  void replySupportMessage({
+    required SupportChannel channel,
+    required String targetUserId,
+    required String text,
+  }) {
+    final sender = _currentUser;
+    final body = text.trim();
+    final canReply =
+        sender != null &&
+        ((channel == SupportChannel.staff && sender.isStaff) ||
+            (channel == SupportChannel.admin && sender.isAdmin));
+    if (!canReply || body.isEmpty) return;
+    _supportMessages.add(
+      SupportMessage(
+        id: _nextId('support'),
+        userId: targetUserId,
+        channel: channel,
+        senderName: sender.name,
+        text: body,
+        isFromTeam: true,
+        sentAt: DateTime.now(),
+      ),
+    );
+    notifyListeners();
   }
 
   // -------------------------------------------------- Pengaturan akun
@@ -1067,6 +1366,7 @@ class PortalStore extends ChangeNotifier {
     final me = _currentUser;
     if (me == null || me.isAdmin) return;
     _users.removeWhere((u) => u.id == me.id);
+    _usersRevision++;
     _posts.removeWhere((p) => p.authorId == me.id);
     for (var i = 0; i < _posts.length; i++) {
       final p = _posts[i];
@@ -1103,7 +1403,10 @@ class PortalStore extends ChangeNotifier {
   void setAccountStatus(String userId, AccountStatus status) {
     final target = userById(userId);
     if (target == null || !canSetStatus(target, status)) return;
-    final updated = target.copyWith(status: status);
+    final updated = target.copyWith(
+      status: status,
+      isVerified: status == AccountStatus.active ? true : target.isVerified,
+    );
     _replaceUser(updated);
     final api = userApi;
     final token = _authToken;
@@ -1168,6 +1471,7 @@ class PortalStore extends ChangeNotifier {
         );
         if (res.user != null) {
           _users.add(res.user!);
+          _usersRevision++;
           _passwords[res.user!.id] = password;
           notifyListeners();
           return (user: res.user, error: null);
@@ -1187,6 +1491,7 @@ class PortalStore extends ChangeNotifier {
     }
 
     _users.add(draft);
+    _usersRevision++;
     _passwords[draft.id] = password;
     notifyListeners();
     return (user: draft, error: null);
@@ -1214,6 +1519,7 @@ class PortalStore extends ChangeNotifier {
         university: user.university,
       );
       _users.add(created);
+      _usersRevision++;
       imported.add(created);
       added++;
     }

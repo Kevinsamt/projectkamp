@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/video_platform_web.dart'
@@ -34,6 +36,18 @@ abstract final class MediaLimits {
       photoCount(media) <= maxPhotos && videoCount(media) <= maxVideos;
 }
 
+class PickedImageFile {
+  const PickedImageFile({
+    required this.fileName,
+    required this.bytes,
+    required this.sizeBytes,
+  });
+
+  final String fileName;
+  final Uint8List bytes;
+  final int sizeBytes;
+}
+
 class MediaPickResult {
   const MediaPickResult(this.media, {this.messages = const []});
 
@@ -48,6 +62,26 @@ class MediaService {
   MediaService({ImagePicker? picker}) : _picker = picker ?? ImagePicker();
 
   final ImagePicker _picker;
+
+  Future<PickedImageFile?> pickSingleImage({
+    ImageSource source = ImageSource.gallery,
+    double maxDimension = 1600,
+    int quality = 88,
+  }) async {
+    final file = await _picker.pickImage(
+      source: source,
+      maxWidth: maxDimension,
+      maxHeight: maxDimension,
+      imageQuality: quality,
+    );
+    if (file == null) return null;
+    final bytes = await file.readAsBytes();
+    return PickedImageFile(
+      fileName: file.name,
+      bytes: bytes,
+      sizeBytes: bytes.length,
+    );
+  }
 
   Future<MediaPickResult> pickPhotos({required int remaining}) async {
     if (remaining <= 0) {

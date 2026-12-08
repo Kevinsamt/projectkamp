@@ -13,6 +13,7 @@ class PortalSnapshot {
     required this.notifications,
     required this.savedJobIds,
     required this.applications,
+    required this.adminApplications,
   });
 
   final List<JobItem> jobs;
@@ -21,6 +22,7 @@ class PortalSnapshot {
   final List<AppNotification> notifications;
   final Set<String> savedJobIds;
   final List<ApplicationItem> applications;
+  final List<ApplicationItem> adminApplications;
 
   factory PortalSnapshot.fromJson(Map<String, dynamic> json) => PortalSnapshot(
     jobs: [
@@ -45,6 +47,10 @@ class PortalSnapshot {
     },
     applications: [
       for (final a in (json['applications'] as List<dynamic>?) ?? const [])
+        if (a is Map<String, dynamic>) ApplicationItem.fromJson(a),
+    ],
+    adminApplications: [
+      for (final a in (json['adminApplications'] as List<dynamic>?) ?? const [])
         if (a is Map<String, dynamic>) ApplicationItem.fromJson(a),
     ],
   );
@@ -97,6 +103,27 @@ class UserApiService {
     return PortalSnapshot.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
+  }
+
+  Future<bool> updateApplicationStatus({
+    required String token,
+    required String userId,
+    required String jobId,
+    required String status,
+  }) async {
+    final res = await _client
+        .patch(
+          Uri.parse(
+            '$_baseUrl/admin/applications/${Uri.encodeComponent(userId)}/${Uri.encodeComponent(jobId)}',
+          ),
+          headers: _headers(token),
+          body: jsonEncode({
+            'status': status,
+            'stepIndex': status == 'Review HR' ? 1 : 0,
+          }),
+        )
+        .timeout(_timeout);
+    return res.statusCode == 200;
   }
 
   /// Satu pintu masuk: kata sandi dulu, lalu bukti OTP WhatsApp.
@@ -366,6 +393,44 @@ class UserApiService {
         headers: _headers(token),
       )
       .timeout(_timeout);
+
+  Future<({bool ok, String? error})> withdrawApplication(
+    String token,
+    String jobId,
+  ) async {
+    final res = await _client
+        .delete(
+          Uri.parse('$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/apply'),
+          headers: _headers(token),
+        )
+        .timeout(_timeout);
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return (
+      ok: res.statusCode == 200,
+      error: res.statusCode == 200 ? null : '${data['error'] ?? 'failed'}',
+    );
+  }
+
+  Future<({bool ok, String? error})> updateMyApplicationStatus(
+    String token,
+    String jobId,
+    String status,
+  ) async {
+    final res = await _client
+        .patch(
+          Uri.parse(
+            '$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/application-status',
+          ),
+          headers: _headers(token),
+          body: jsonEncode({'status': status}),
+        )
+        .timeout(_timeout);
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return (
+      ok: res.statusCode == 200,
+      error: res.statusCode == 200 ? null : '${data['error'] ?? 'failed'}',
+    );
+  }
 
   Future<void> createPost(String token, FeedPost post) => _client
       .post(

@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/admin/admin_shell.dart';
 import 'package:sambung_app/screens/applications_tab.dart';
@@ -61,6 +61,8 @@ class _SambungAppState extends State<SambungApp> {
       title: 'Pasukan Alumni · Career Connect',
       debugShowCheckedModeBanner: false,
       theme: _buildTheme(),
+      darkTheme: _buildTheme(dark: true),
+      themeMode: _store.themeMode,
       // Tanpa login langsung ke Beranda (mode tamu). Login hanya diminta
       // saat melamar / aksi pribadi lain, lihat [ensureSignedIn].
       home: user?.canModerate ?? false
@@ -88,31 +90,33 @@ const _controlShape = RoundedRectangleBorder(
 
 /// Tema merah PAMAS: komponen bawaan (tombol, chip, input, progress, switch)
 /// otomatis memakai warna merek tanpa perlu diatur satu per satu.
-ThemeData _buildTheme() {
+ThemeData _buildTheme({bool dark = false}) {
+  final palette = dark ? AppPalette.dark : AppPalette.light;
   final scheme = ColorScheme.fromSeed(
-    seedColor: AppColors.brand,
-    primary: AppColors.brand,
+    brightness: dark ? Brightness.dark : Brightness.light,
+    seedColor: palette.primaryAction,
+    primary: palette.primaryAction,
     onPrimary: Colors.white,
-    secondary: AppColors.accent,
+    secondary: palette.accent,
     error: AppColors.danger,
-    surface: AppColors.surface,
+    surface: palette.surface,
   );
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: AppColors.background,
-    fontFamily: 'Plus Jakarta Sans',
-    fontFamilyFallback: const ['Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
-    appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.surface,
+    brightness: dark ? Brightness.dark : Brightness.light,
+    scaffoldBackgroundColor: palette.background,
+    fontFamily: 'Roboto',
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.surface,
       surfaceTintColor: Colors.transparent,
-      foregroundColor: AppColors.textPrimary,
-      iconTheme: IconThemeData(color: AppColors.brand),
+      foregroundColor: palette.textPrimary,
+      iconTheme: IconThemeData(color: palette.accent),
     ),
     // Tombol memakai sudut kontrol (8), bukan kapsul bawaan Material 3.
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.brand,
+        backgroundColor: palette.primaryAction,
         foregroundColor: Colors.white,
         shape: _controlShape,
       ),
@@ -122,43 +126,41 @@ ThemeData _buildTheme() {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: AppColors.accent,
+        foregroundColor: palette.accent,
         shape: _controlShape,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.brand,
-        side: const BorderSide(color: AppColors.brandBorder),
+        foregroundColor: palette.accent,
+        side: BorderSide(color: palette.border),
         shape: _controlShape,
       ),
     ),
     chipTheme: ChipThemeData(
       shape: _controlShape,
-      selectedColor: AppColors.brand,
-      backgroundColor: AppColors.surface,
-      side: const BorderSide(color: AppColors.border),
+      selectedColor: palette.primaryAction,
+      backgroundColor: palette.surface,
+      side: BorderSide(color: palette.border),
       secondaryLabelStyle: const TextStyle(color: Colors.white),
       checkmarkColor: Colors.white,
     ),
-    inputDecorationTheme: const InputDecorationTheme(
+    inputDecorationTheme: InputDecorationTheme(
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(AppRadius.control)),
-        borderSide: BorderSide(color: AppColors.accent, width: 1.6),
+        borderSide: BorderSide(color: palette.accent, width: 1.6),
       ),
     ),
-    textSelectionTheme: const TextSelectionThemeData(
-      cursorColor: AppColors.accent,
-      selectionColor: AppColors.brandBorder,
-      selectionHandleColor: AppColors.accent,
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: palette.accent,
+      selectionColor: palette.sageBorder,
+      selectionHandleColor: palette.accent,
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(
-      color: AppColors.accent,
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: palette.accent),
+    navigationBarTheme: NavigationBarThemeData(
+      indicatorColor: palette.sageSoft,
     ),
-    navigationBarTheme: const NavigationBarThemeData(
-      indicatorColor: AppColors.brandSoft,
-    ),
-    badgeTheme: const BadgeThemeData(backgroundColor: AppColors.accent),
+    badgeTheme: BadgeThemeData(backgroundColor: palette.accent),
   );
 }
 
@@ -405,10 +407,11 @@ class _PortalBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        border: Border(top: BorderSide(color: palette.border)),
       ),
       child: SafeArea(
         top: false,
@@ -427,8 +430,8 @@ class _PortalBottomNavBar extends StatelessWidget {
                           currentIndex == i ? _items[i].$2 : _items[i].$1,
                           size: 24,
                           color: currentIndex == i
-                              ? AppColors.brand
-                              : AppColors.textSecondary,
+                              ? palette.primaryAction
+                              : palette.textSecondary,
                         ),
                         const SizedBox(height: 3),
                         Text(
@@ -441,8 +444,8 @@ class _PortalBottomNavBar extends StatelessWidget {
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                             color: currentIndex == i
-                                ? AppColors.accent
-                                : AppColors.textSecondary,
+                                ? palette.accent
+                                : palette.textSecondary,
                           ),
                         ),
                       ],

@@ -1,15 +1,17 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/account_settings_page.dart';
+import 'package:sambung_app/screens/admin/admin_applications_tab.dart';
 import 'package:sambung_app/screens/admin/admin_jobs_tab.dart';
 import 'package:sambung_app/screens/admin/admin_posts_tab.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
 import 'package:sambung_app/screens/admin/admin_users_tab.dart';
+import 'package:sambung_app/screens/admin/support_inbox_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
-enum _Page { dashboard, jobs, posts, members }
+enum _Page { dashboard, jobs, applications, posts, members, support }
 
 /// Panel pengelola PAMAS (masuk lewat OTP): pantau semua akun, kelola
 /// postingan anggota, dan (khusus admin) unggah lowongan resmi.
@@ -53,8 +55,10 @@ class _AdminShellState extends State<AdminShell> {
     final pages = [
       _Page.dashboard,
       if (isAdmin) _Page.jobs,
+      if (isAdmin) _Page.applications,
       _Page.posts,
       _Page.members,
+      _Page.support,
     ];
     final index = pages.indexOf(_page).clamp(0, pages.length - 1);
 
@@ -63,8 +67,12 @@ class _AdminShellState extends State<AdminShell> {
         onNavigate: (p) => setState(() => _page = p),
       ),
       _Page.jobs => const AdminJobsTab(),
+      _Page.applications => const AdminApplicationsTab(),
       _Page.posts => const AdminPostsTab(),
       _Page.members => const AdminUsersTab(),
+      _Page.support => SupportInboxPage(
+        channel: isAdmin ? SupportChannel.admin : SupportChannel.staff,
+      ),
     };
 
     final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
@@ -84,6 +92,12 @@ class _AdminShellState extends State<AdminShell> {
         label: 'Lowongan',
         count: 0,
       ),
+      _Page.applications => (
+        icon: Icons.description_outlined,
+        selected: Icons.description_rounded,
+        label: 'Lamaran',
+        count: 0,
+      ),
       _Page.posts => (
         icon: Icons.forum_outlined,
         selected: Icons.forum_rounded,
@@ -95,6 +109,12 @@ class _AdminShellState extends State<AdminShell> {
         selected: Icons.group_rounded,
         label: 'Anggota',
         count: pendingMembers,
+      ),
+      _Page.support => (
+        icon: Icons.support_agent_outlined,
+        selected: Icons.support_agent_rounded,
+        label: 'Chat Admin',
+        count: 0,
       ),
     };
 
@@ -411,7 +431,8 @@ class _Dashboard extends StatelessWidget {
                     _QuickAction(
                       icon: Icons.manage_accounts_rounded,
                       title: 'Pantau akun',
-                      subtitle: 'Verifikasi pendaftar, lihat profil, batasi akun',
+                      subtitle:
+                          'Verifikasi pendaftar, lihat profil, batasi akun',
                       onTap: () => onNavigate(_Page.members),
                     ),
                     const Divider(height: 1, color: AppColors.divider),
@@ -579,25 +600,32 @@ class _QuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      onTap: onTap,
-      leading: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: AppColors.brandSoft,
-          borderRadius: BorderRadius.circular(AppRadius.control),
+    return Material(
+      color: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.control),
+      ),
+      child: ListTile(
+        onTap: onTap,
+        leading: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: AppColors.brandSoft,
+            borderRadius: BorderRadius.circular(AppRadius.control),
+          ),
+          child: Icon(icon, color: AppColors.brand, size: 19),
         ),
-        child: Icon(icon, color: AppColors.brand, size: 19),
-      ),
-      title: Text(
-        title,
-        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-      ),
-      subtitle: Text(subtitle, style: bodyMutedStyle(size: 12)),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        color: AppColors.textMuted,
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+        subtitle: Text(subtitle, style: bodyMutedStyle(size: 12)),
+        trailing: const Icon(
+          Icons.chevron_right_rounded,
+          color: AppColors.textMuted,
+        ),
       ),
     );
   }

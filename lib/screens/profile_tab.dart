@@ -1,8 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/account_settings_page.dart';
-import 'package:sambung_app/screens/edit_profile_page.dart';
+import 'package:sambung_app/screens/profile_documents_page.dart';
+import 'package:sambung_app/screens/profile_edit_page.dart';
+import 'package:sambung_app/screens/saved_jobs_page.dart';
+import 'package:sambung_app/screens/settings_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/feed_widgets.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:sambung_app/widgets/profile_details.dart';
 
@@ -23,6 +27,7 @@ class ProfileTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
+    final palette = AppColors.of(context);
     return ListView(
       padding: EdgeInsets.zero,
       children: [
@@ -37,30 +42,17 @@ class ProfileTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Profil Alumni', style: headingStyle(24)),
+              Text('Profil Alumni', style: palette.headingStyle(24)),
               const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: portalCardDecoration(elevated: true),
-          child: Row(
+                child: Row(
             children: [
-              Container(
-                width: 62,
-                height: 62,
-                decoration: BoxDecoration(
-                  color: AppColors.brandSoft,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.brandBorder),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  user.initials,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.accent,
-                  ),
-                ),
+              InitialsAvatar(
+                name: user.name,
+                avatarBytes: user.avatarBytes,
+                size: 62,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -72,7 +64,7 @@ class ProfileTab extends StatelessWidget {
                         Flexible(
                           child: Text(
                             user.name,
-                            style: headingStyle(18),
+                            style: palette.headingStyle(18),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -93,7 +85,7 @@ class ProfileTab extends StatelessWidget {
                           : user.university.isEmpty
                           ? 'Anggota PAMAS'
                           : user.university,
-                      style: bodyMutedStyle(size: 12.5),
+                      style: palette.bodyMutedStyle(size: 12.5),
                     ),
                     const SizedBox(height: 6),
                     Container(
@@ -103,9 +95,9 @@ class ProfileTab extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: switch (user.status) {
-                          AccountStatus.active => AppColors.emeraldSoft,
-                          AccountStatus.pending => AppColors.amberSoft,
-                          _ => AppColors.tagBg,
+                          AccountStatus.active => palette.emeraldSoft,
+                          AccountStatus.pending => palette.amberSoft,
+                          _ => palette.tagBg,
                         },
                         borderRadius: BorderRadius.circular(AppRadius.control),
                       ),
@@ -122,7 +114,7 @@ class ProfileTab extends StatelessWidget {
                           color: switch (user.status) {
                             AccountStatus.active => AppColors.emerald,
                             AccountStatus.pending => AppColors.amber,
-                            _ => AppColors.textSecondary,
+                            _ => palette.textSecondary,
                           },
                         ),
                       ),
@@ -163,10 +155,39 @@ class ProfileTab extends StatelessWidget {
         _ProfileMenuTile(
           icon: Icons.manage_accounts_outlined,
           title: 'Edit profil',
-          subtitle: 'Universitas, pendidikan, keahlian, preferensi kerja',
+          subtitle: 'Foto, identitas, pendidikan, pengalaman, keahlian',
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const EditProfilePage()),
+            MaterialPageRoute<void>(builder: (_) => const ProfileEditPage()),
           ),
+        ),
+        const SizedBox(height: 10),
+        _ProfileMenuTile(
+          icon: Icons.folder_open_outlined,
+          title: 'Dokumen profil',
+          subtitle: 'CV, SKCK, KTP, KK, dan sertifikat',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const ProfileDocumentsPage(),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _ProfileMenuTile(
+          icon: Icons.bookmark_outline_rounded,
+          title: 'Lowongan tersimpan',
+          subtitle: '$savedCount lowongan disimpan',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SavedJobsPage()),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _ProfileMenuTile(
+          icon: Icons.tune_rounded,
+          title: 'Pengaturan',
+          subtitle: 'Tema, pusat bantuan, informasi & legal',
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage())),
         ),
         const SizedBox(height: 10),
         _ProfileMenuTile(
@@ -183,20 +204,23 @@ class ProfileTab extends StatelessWidget {
         _ProfileMenuTile(
           icon: Icons.description_outlined,
           title: 'CV & Portofolio',
-          subtitle: 'Kelola dokumen CV ${user.name}',
-          onTap: () => showPortalSnackBar(
-            context,
-            'Belum ada dokumen CV yang diunggah.',
+          subtitle: '${user.documents.length} dokumen tersimpan',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const ProfileDocumentsPage(),
+            ),
           ),
         ),
         const SizedBox(height: 10),
         _ProfileMenuTile(
           icon: Icons.workspace_premium_outlined,
           title: 'Sertifikat Pelatihan',
-          subtitle: 'Belum ada sertifikat pelatihan',
-          onTap: () => showPortalSnackBar(
-            context,
-            'Belum ada sertifikat pelatihan yang diterbitkan.',
+          subtitle:
+              '${user.documents.where((d) => d.type == DocumentType.certificate).length} sertifikat diunggah',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const ProfileDocumentsPage(),
+            ),
           ),
         ),
         const SizedBox(height: 18),
@@ -209,7 +233,7 @@ class ProfileTab extends StatelessWidget {
             label: const Text('Keluar'),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.danger,
-              backgroundColor: AppColors.surface,
+              backgroundColor: palette.surface,
               side: const BorderSide(color: Color(0xFFFECACA)),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadius.control),
@@ -242,12 +266,13 @@ class _ProfileMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: palette.border),
       ),
       child: Row(
         children: [
@@ -255,25 +280,22 @@ class _ProfileMetricCard extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: AppColors.brandSoft,
+              color: palette.sageSoft,
               borderRadius: BorderRadius.circular(AppRadius.control),
             ),
-            child: Icon(icon, size: 18, color: AppColors.accent),
+            child: Icon(icon, size: 18, color: palette.accent),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(value, style: headingStyle(18)),
+                Text(value, style: palette.headingStyle(18)),
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                  ),
+                  style: TextStyle(fontSize: 11, color: palette.textSecondary),
                 ),
               ],
             ),
@@ -299,19 +321,20 @@ class _ProfileMenuTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: Container(
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: palette.surface,
           borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: palette.border),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: AppColors.brand),
+            Icon(icon, size: 22, color: palette.accent),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -319,18 +342,18 @@ class _ProfileMenuTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: palette.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: bodyMutedStyle(size: 12)),
+                  Text(subtitle, style: palette.bodyMutedStyle(size: 12)),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+            Icon(Icons.chevron_right_rounded, color: palette.textMuted),
           ],
         ),
       ),
