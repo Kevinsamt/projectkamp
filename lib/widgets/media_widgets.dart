@@ -44,7 +44,7 @@ class MediaThumb extends StatelessWidget {
         media.bytes!,
         fit: fit,
         gaplessPlayback: true,
-        cacheWidth: 960,
+        cacheWidth: 720,
         filterQuality: FilterQuality.medium,
       );
     }
@@ -52,7 +52,7 @@ class MediaThumb extends StatelessWidget {
       return Image.asset(
         media.assetPath!,
         fit: fit,
-        cacheWidth: 960,
+        cacheWidth: 720,
         filterQuality: FilterQuality.medium,
       );
     }

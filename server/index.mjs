@@ -236,6 +236,30 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
     }
   }
 
+  const sseClients = new Set();
+  const heartbeat = setInterval(() => {
+    for (const client of sseClients) {
+      try {
+        client.write(': ping\n\n');
+      } catch {
+        sseClients.delete(client);
+      }
+    }
+  }, 25_000);
+  if (typeof heartbeat.unref === 'function') heartbeat.unref();
+
+  function broadcastEvent(scope) {
+    if (sseClients.size === 0) return;
+    const frame = `data: ${JSON.stringify({ scope, ts: now() })}\n\n`;
+    for (const client of sseClients) {
+      try {
+        client.write(frame);
+      } catch {
+        sseClients.delete(client);
+      }
+    }
+  }
+
   async function route(req, res) {
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname.replace(/\/+$/, '') || '/';
@@ -248,6 +272,26 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
     if (req.method === 'GET' && path === '/api/health') {
       return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'GET' && path === '/api/events') {
+      if (sseClients.size >= 500) {
+        return send(res, 503, { error: 'too_many_connections' });
+      }
+      res.writeHead(200, {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-cache, no-transform',
+        connection: 'keep-alive',
+        'x-accel-buffering': 'no',
+        'x-content-type-options': 'nosniff',
+        'x-frame-options': 'DENY',
+      });
+      res.write(': connected\n\n');
+      sseClients.add(res);
+      const drop = () => sseClients.delete(res);
+      req.on('close', drop);
+      res.on('error', drop);
+      return;
     }
 
     if (req.method === 'GET' && path === '/api/otp/config') {
@@ -383,6 +427,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error === 'contact_taken') return send(res, 409, { error: 'contact_taken' });
       if (result.error) return send(res, 400, { error: result.error });
+      broadcastEvent('users');
       return send(res, 201, { user: safeUserView(result.user) });
     }
 
@@ -438,6 +483,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       const { token, expiresAt } = users.issueSession(result.user.id, {
         client: body.client,
       });
+      broadcastEvent('users');
       return send(res, 201, { token, expiresAt, user: safeUserView(result.user) });
     }
 
@@ -486,6 +532,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         return send(res, 403, { error: 'invalid_credentials' });
       }
       if (result.error) return send(res, 400, { error: result.error });
+      broadcastEvent('users');
       return send(res, 200, { user: result.user });
     }
 
@@ -508,6 +555,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       const result = users.deleteSelf(actor);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       portal.removeUserData(actor.id);
+      broadcastEvent('all');
       return send(res, 200, { ok: true });
     }
 
@@ -517,6 +565,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       const result = users.importMembers(actor, body.users);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error) return send(res, 400, { error: result.error });
+      broadcastEvent('users');
       return send(res, 200, { added: result.added });
     }
 
@@ -541,12 +590,14 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
         portal.removeUserData(targetId);
+        broadcastEvent('all');
         return send(res, 200, { ok: true });
       }
       const body = await readJson(req);
       const result = users.updateByAdminOrStaff(actor, targetId, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+      broadcastEvent('users');
       return send(res, 200, { user: result.user });
     }
 
@@ -559,6 +610,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       const body = await readJson(req, 64 * 1024);
       const result = portal.addJob(actor, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      broadcastEvent('portal');
       return send(res, 201, { job: result.job });
     }
 
@@ -572,17 +624,20 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         const result = portal.updateJob(actor, jobId, body);
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        broadcastEvent('portal');
         return send(res, 200, { job: result.job });
       }
       if (parts.length === 1 && req.method === 'DELETE') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });
         const result = portal.deleteJob(actor, jobId);
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        broadcastEvent('portal');
         return send(res, 200, { ok: true });
       }
       if (parts.length === 2 && parts[1] === 'save' && req.method === 'POST') {
         const result = portal.toggleSave(actor, jobId);
         if (result.error === 'unauthorized') return send(res, 401, { error: 'unauthorized' });
+        broadcastEvent('portal');
         return send(res, 200, result);
       }
       if (parts.length === 2 && parts[1] === 'apply' && req.method === 'POST') {
@@ -591,6 +646,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
         if (result.error === 'already_applied') return send(res, 409, { error: 'already_applied' });
+        broadcastEvent('portal');
         return send(res, 201, result);
       }
     }
@@ -602,6 +658,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error === 'rate_limited') return send(res, 429, { error: 'rate_limited' });
       if (result.error) return send(res, 400, { error: result.error });
+      broadcastEvent('portal');
       return send(res, 201, { post: result.post });
     }
 
@@ -614,12 +671,14 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         const result = portal.deletePost(actor, postId);
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        broadcastEvent('portal');
         return send(res, 200, { ok: true });
       }
       if (parts.length === 2 && parts[1] === 'like' && req.method === 'POST') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });
         const result = portal.toggleLike(actor, postId);
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        broadcastEvent('portal');
         return send(res, 200, { post: result.post });
       }
       if (parts.length === 2 && parts[1] === 'comments' && req.method === 'POST') {
@@ -630,6 +689,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
         if (result.error === 'rate_limited') return send(res, 429, { error: 'rate_limited' });
         if (result.error) return send(res, 400, { error: result.error });
+        broadcastEvent('portal');
         return send(res, 201, { post: result.post });
       }
       if (parts.length === 3 && parts[1] === 'comments' && req.method === 'DELETE') {
@@ -638,6 +698,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         const result = portal.deleteComment(actor, postId, commentId);
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        broadcastEvent('portal');
         return send(res, 200, { post: result.post });
       }
       if (parts.length === 2 && parts[1] === 'report' && req.method === 'POST') {
@@ -646,12 +707,14 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         const result = portal.reportPost(actor, postId, body);
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         if (result.error === 'already_reported') return send(res, 409, { error: 'already_reported' });
+        broadcastEvent('portal');
         return send(res, 201, { report: result.report });
       }
       if (parts.length === 2 && parts[1] === 'dismiss-reports' && req.method === 'POST') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });
         const result = portal.dismissReports(actor, postId);
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        broadcastEvent('portal');
         return send(res, 200, { ok: true });
       }
     }
@@ -659,6 +722,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
     if (req.method === 'POST' && path === '/api/notifications/read') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
       portal.markNotificationsRead(actor);
+      broadcastEvent('portal');
       return send(res, 200, { ok: true });
     }
 
@@ -669,13 +733,23 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
     return send(res, 404, { error: 'not_found' });
   }
 
-  return createServer((req, res) => {
+  const server = createServer((req, res) => {
     route(req, res).catch((error) => {
       if (error instanceof HttpError) return send(res, error.status, { error: error.code });
       console.error('[otp] error tak terduga:', error);
       return send(res, 500, { error: 'internal_error' });
     });
   });
+  server.on('close', () => {
+    clearInterval(heartbeat);
+    for (const client of sseClients) {
+      try {
+        client.end();
+      } catch {}
+    }
+    sseClients.clear();
+  });
+  return server;
 }
 
 const CONTENT_TYPES = {

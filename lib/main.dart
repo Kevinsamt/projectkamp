@@ -16,6 +16,11 @@ import 'package:sambung_app/widgets/portal_navigation.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Batasi cache dekode gambar agar tab browser/HP tidak boros RAM.
+  PaintingBinding.instance.imageCache
+    ..maximumSize = 100
+    ..maximumSizeBytes = 32 * 1024 * 1024;
   runApp(const SambungApp());
 }
 

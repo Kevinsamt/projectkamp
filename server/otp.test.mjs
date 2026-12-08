@@ -1460,3 +1460,58 @@ test('web statis: gzip untuk aset teks/js bila klien menerima; mentah bila tidak
     server.close();
   }
 });
+
+test('realtime SSE /api/events mengirim sinyal pembaruan saat ada postingan baru', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const portalStore = new PortalDataStore({ seedDemo: true, now: () => clock });
+  const s = createApp(
+    CONFIG,
+    {
+      store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }),
+      userStore,
+      portalStore,
+      now: () => clock,
+    },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  const ac = new AbortController();
+  try {
+    const loginAndi = await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233');
+    assert.equal(loginAndi.status, 200);
+    const andiToken = (await loginAndi.json()).token;
+
+    const sseRes = await fetch(`${url}/api/events`, { signal: ac.signal });
+    assert.equal(sseRes.status, 200);
+    assert.match(sseRes.headers.get('content-type') || '', /text\/event-stream/);
+    assert.match(sseRes.headers.get('cache-control') || '', /no-cache/);
+
+    const reader = sseRes.body.getReader();
+    const decoder = new TextDecoder();
+    // Baca salam awal `: connected`.
+    const first = await reader.read();
+    assert.match(decoder.decode(first.value), /: connected/);
+
+    // Buat postingan baru → stream harus langsung menerima event `scope: "portal"`.
+    const postRes = await fetch(`${url}/api/posts`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({ content: 'Tes siaran realtime', category: 'berbagi' }),
+    });
+    assert.equal(postRes.status, 201);
+
+    const next = await reader.read();
+    assert.match(decoder.decode(next.value), /"scope":"portal"/);
+  } finally {
+    ac.abort();
+    s.close();
+  }
+});

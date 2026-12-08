@@ -58,6 +58,8 @@ class UserApiService {
 
   final String _baseUrl;
   final http.Client _client;
+  String get baseUrl => _baseUrl;
+  http.Client get client => _client;
   static const _timeout = Duration(seconds: 12);
 
   /// Jenis klien untuk server: sesi web berlaku 24 jam, sesi aplikasi HP

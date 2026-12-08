@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/media_service.dart';
 import 'package:sambung_app/services/otp_service.dart';
+import 'package:sambung_app/services/realtime_events.dart';
 import 'package:sambung_app/services/session_storage.dart';
 import 'package:sambung_app/services/user_api_service.dart';
 import 'package:sambung_app/services/whatsapp_bot_otp_service.dart';
@@ -37,8 +38,10 @@ class PortalStore extends ChangeNotifier {
     }
     sessionRestored = this.userApi != null
         ? _restoreSession().whenComplete(() {
+            if (_disposed) return;
             unawaited(refreshUsersFromServer());
             unawaited(refreshPortalFromServer());
+            _startRealtime();
           })
         : Future<void>.value();
   }
@@ -61,6 +64,10 @@ class PortalStore extends ChangeNotifier {
   final SessionStorage _sessionStorage;
   final DateTime Function() _clock;
   Timer? _sessionTimer;
+  RealtimeSubscription? _realtimeSub;
+  Timer? _realtimePortalTimer;
+  Timer? _realtimeUsersTimer;
+  bool _disposed = false;
 
   /// `true` setelah sesi web habis (24 jam) dan pengguna dikeluarkan.
   bool sessionExpired = false;
@@ -202,9 +209,42 @@ class PortalStore extends ChangeNotifier {
     signIn(user);
   }
 
+  void _startRealtime() {
+    final api = userApi;
+    if (_disposed || api == null || _realtimeSub != null) return;
+    _realtimeSub = subscribeRealtime(
+      baseUrl: api.baseUrl,
+      client: api.client,
+      onScope: _onRealtimeScope,
+    );
+  }
+
+  void _onRealtimeScope(String scope) {
+    if (_disposed) return;
+    if (scope == 'portal' || scope == 'all') {
+      _realtimePortalTimer?.cancel();
+      _realtimePortalTimer = Timer(
+        const Duration(milliseconds: 250),
+        () => unawaited(refreshPortalFromServer()),
+      );
+    }
+    if (scope == 'users' || scope == 'all') {
+      _realtimeUsersTimer?.cancel();
+      _realtimeUsersTimer = Timer(
+        const Duration(milliseconds: 250),
+        () => unawaited(refreshUsersFromServer()),
+      );
+    }
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _sessionTimer?.cancel();
+    _realtimePortalTimer?.cancel();
+    _realtimeUsersTimer?.cancel();
+    _realtimeSub?.close();
+    _realtimeSub = null;
     super.dispose();
   }
 

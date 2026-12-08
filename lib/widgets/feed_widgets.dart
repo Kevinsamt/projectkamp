@@ -107,7 +107,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
   Future<void> _addPhotos() async {
     setState(() {
       _processing = true;
-      _processingLabel = 'Menyiapkan foto HD...';
+      _processingLabel = 'Mengompres foto...';
     });
     try {
       final result = await _mediaService.pickPhotos(
@@ -159,18 +159,190 @@ class _CreatePostPageState extends State<CreatePostPage> {
   @override
   Widget build(BuildContext context) {
     final user = PortalScope.of(context).currentUser;
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
     final canPost =
         !_processing &&
         (_controller.text.trim().isNotEmpty || _media.isNotEmpty);
 
+    final composerContent = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  InitialsAvatar(name: user?.name ?? '?', size: 38),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user?.name ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                        Text(
+                          widget.isAnnouncement
+                              ? 'Pengumuman resmi · tampil untuk semua'
+                              : 'Tampil untuk semua pengunjung PAMAS',
+                          style: bodyMutedStyle(size: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (!widget.isAnnouncement) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final c in PostCategory.values.where(
+                      (c) => c != PostCategory.pengumuman,
+                    ))
+                      ChoiceChip(
+                        label: Text(c.label),
+                        selected: _category == c,
+                        showCheckmark: false,
+                        onSelected: (_) => setState(() => _category = c),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('post-content'),
+                controller: _controller,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 12,
+                maxLength: _maxLength,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: widget.isAnnouncement
+                      ? 'Tulis pengumuman untuk anggota PAMAS...'
+                      : 'Bagikan cerita, pencapaian, atau pertanyaan karier...',
+                  hintStyle: const TextStyle(color: AppColors.textMuted),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                ),
+                style: const TextStyle(fontSize: 14.5, height: 1.45),
+              ),
+              if (_media.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 92,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _media.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, i) => _MediaPreviewTile(
+                      media: _media[i],
+                      onRemove: () => setState(() => _media.removeAt(i)),
+                    ),
+                  ),
+                ),
+              ],
+              if (_processing) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _processingLabel ?? 'Memproses...',
+                        style: bodyMutedStyle(size: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const Divider(height: 1, color: AppColors.divider),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 6, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  TextButton.icon(
+                    key: const Key('post-add-photo'),
+                    onPressed:
+                        _processing || _photoCount >= MediaLimits.maxPhotos
+                        ? null
+                        : _addPhotos,
+                    icon: const Icon(
+                      Icons.photo_library_outlined,
+                      size: 19,
+                      color: AppColors.emerald,
+                    ),
+                    label: Text('Foto $_photoCount/${MediaLimits.maxPhotos}'),
+                  ),
+                  TextButton.icon(
+                    key: const Key('post-add-video'),
+                    onPressed:
+                        _processing || _videoCount >= MediaLimits.maxVideos
+                        ? null
+                        : _addVideos,
+                    icon: const Icon(
+                      Icons.videocam_outlined,
+                      size: 19,
+                      color: AppColors.blue,
+                    ),
+                    label: Text('Video $_videoCount/${MediaLimits.maxVideos}'),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  'Foto otomatis dikompres · video di atas '
+                  '${formatBytes(MediaLimits.videoCompressThresholdBytes)} '
+                  'dikompres ke 720p',
+                  style: bodyMutedStyle(
+                    size: 11,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: isDesktop ? AppColors.background : AppColors.surface,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
+        titleSpacing: 0,
         title: Text(
           widget.isAnnouncement ? 'Buat Pengumuman' : 'Buat Postingan',
-          style: headingStyle(18),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: headingStyle(16),
         ),
         actions: [
           Padding(
@@ -182,172 +354,42 @@ class _CreatePostPageState extends State<CreatePostPage> {
                       context,
                     ).pop((_controller.text, _category, List.of(_media)))
                   : null,
-              style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brand,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                minimumSize: const Size(0, 36),
+              ),
               child: const Text('Posting'),
             ),
           ),
         ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.divider),
+        ),
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              children: [
-                Row(
-                  children: [
-                    InitialsAvatar(name: user?.name ?? '?'),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user?.name ?? '',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14.5,
-                            ),
-                          ),
-                          Text(
-                            widget.isAnnouncement
-                                ? 'Pengumuman resmi · tampil untuk semua'
-                                : 'Tampil untuk semua pengunjung PAMAS',
-                            style: bodyMutedStyle(size: 12),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                if (!widget.isAnnouncement) ...[
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final c in PostCategory.values.where(
-                        (c) => c != PostCategory.pengumuman,
-                      ))
-                        ChoiceChip(
-                          label: Text(c.label),
-                          selected: _category == c,
-                          showCheckmark: false,
-                          onSelected: (_) => setState(() => _category = c),
-                        ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('post-content'),
-                  controller: _controller,
-                  autofocus: true,
-                  minLines: 4,
-                  maxLines: null,
-                  maxLength: _maxLength,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: widget.isAnnouncement
-                        ? 'Tulis pengumuman untuk anggota PAMAS...'
-                        : 'Bagikan cerita, pencapaian, atau pertanyaan karier...',
-                    hintStyle: const TextStyle(color: AppColors.textMuted),
-                    border: InputBorder.none,
-                  ),
-                  style: const TextStyle(fontSize: 15, height: 1.45),
-                ),
-                if (_media.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    height: 96,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _media.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (context, i) => _MediaPreviewTile(
-                        media: _media[i],
-                        onRemove: () => setState(() => _media.removeAt(i)),
-                      ),
-                    ),
-                  ),
-                ],
-                if (_processing) ...[
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        _processingLabel ?? 'Memproses...',
-                        style: bodyMutedStyle(size: 12.5),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            isDesktop ? 24 : 0,
+            isDesktop ? 24 : 0,
+            isDesktop ? 24 : 0,
+            24,
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: isDesktop
+                  ? DecoratedBox(
+                      decoration: portalCardDecoration(),
+                      child: composerContent,
+                    )
+                  : composerContent,
             ),
           ),
-          const Divider(height: 1, color: AppColors.divider),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      TextButton.icon(
-                        key: const Key('post-add-photo'),
-                        onPressed:
-                            _processing || _photoCount >= MediaLimits.maxPhotos
-                            ? null
-                            : _addPhotos,
-                        icon: const Icon(
-                          Icons.photo_library_outlined,
-                          color: AppColors.emerald,
-                        ),
-                        label: Text(
-                          'Foto $_photoCount/${MediaLimits.maxPhotos}',
-                        ),
-                      ),
-                      TextButton.icon(
-                        key: const Key('post-add-video'),
-                        onPressed:
-                            _processing || _videoCount >= MediaLimits.maxVideos
-                            ? null
-                            : _addVideos,
-                        icon: const Icon(
-                          Icons.videocam_outlined,
-                          color: AppColors.blue,
-                        ),
-                        label: Text(
-                          'Video $_videoCount/${MediaLimits.maxVideos}',
-                        ),
-                      ),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      'Foto tetap kualitas HD · video di atas '
-                      '${formatBytes(MediaLimits.videoCompressThresholdBytes)} '
-                      'otomatis dikompres ke 720p',
-                      style: bodyMutedStyle(
-                        size: 11,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
