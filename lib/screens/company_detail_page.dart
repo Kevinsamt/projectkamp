@@ -501,12 +501,15 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                   label: 'Alamat Kantor',
                   value: company.address,
                 ),
-                const Divider(height: 20, color: AppColors.divider),
-                _InfoRow(
-                  icon: Icons.groups_outlined,
-                  label: 'Skala Perusahaan',
-                  value: company.employeeCount,
-                ),
+                if (company.employeeCount.trim().isNotEmpty &&
+                    company.employeeCount.trim() != '-') ...[
+                  const Divider(height: 20, color: AppColors.divider),
+                  _InfoRow(
+                    icon: Icons.groups_outlined,
+                    label: 'Skala Perusahaan',
+                    value: company.employeeCount,
+                  ),
+                ],
                 const Divider(height: 20, color: AppColors.divider),
                 _InfoRow(
                   icon: Icons.calendar_today_outlined,

@@ -367,7 +367,6 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
   late final TextEditingController _mouNumber;
   late final TextEditingController _badgeLabel;
   late final TextEditingController _foundedYear;
-  late final TextEditingController _employeeCount;
   late final TextEditingController _alumniCount;
   late final TextEditingController _about;
   late bool _isOfficialPartner;
@@ -390,7 +389,6 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
       text: c?.badgeLabel ?? 'Mitra Resmi MoU',
     );
     _foundedYear = TextEditingController(text: c?.foundedYear ?? '');
-    _employeeCount = TextEditingController(text: c?.employeeCount ?? '');
     _alumniCount = TextEditingController(
       text: c != null && c.alumniCount > 0 ? '${c.alumniCount}' : '',
     );
@@ -434,7 +432,6 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
       _mouNumber,
       _badgeLabel,
       _foundedYear,
-      _employeeCount,
       _alumniCount,
       _about,
     ]) {
@@ -478,9 +475,7 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
             : _industry.text.trim(),
         location: location,
         address: _address.text.trim().isEmpty ? location : _address.text.trim(),
-        employeeCount: _employeeCount.text.trim().isEmpty
-            ? '-'
-            : _employeeCount.text.trim(),
+        employeeCount: existing?.employeeCount ?? '-',
         foundedYear: _foundedYear.text.trim().isEmpty
             ? '-'
             : _foundedYear.text.trim(),
@@ -728,23 +723,15 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: TextFormField(
-                            controller: _employeeCount,
+                            controller: _alumniCount,
+                            keyboardType: TextInputType.number,
                             decoration: const InputDecoration(
-                              labelText: 'Jumlah karyawan',
-                              hintText: '50-200',
+                              labelText: 'Alumni PAMAS',
+                              hintText: '10',
                             ),
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _alumniCount,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Jumlah Alumni PAMAS',
-                        hintText: '10',
-                      ),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
