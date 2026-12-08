@@ -114,8 +114,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
         remaining: MediaLimits.maxPhotos - _photoCount,
       );
       _applyResult(result);
-    } catch (_) {
-      _showInfo('Gagal mengambil foto. Coba lagi.');
+    } catch (e) {
+      _showInfo('Gagal mengambil foto: $e');
     } finally {
       if (mounted) setState(() => _processing = false);
     }
@@ -139,8 +139,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
         },
       );
       _applyResult(result);
-    } catch (_) {
-      _showInfo('Gagal memproses video. Coba lagi.');
+    } catch (e) {
+      _showInfo('Gagal memproses video: $e');
     } finally {
       if (mounted) setState(() => _processing = false);
     }

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/photo_compress_web.dart'
@@ -61,12 +62,17 @@ class MediaService {
         messages: ['Maksimal ${MediaLimits.maxPhotos} foto per postingan.'],
       );
     }
-    final files = await _picker.pickMultiImage(
-      maxWidth: MediaLimits.photoMaxDimension,
-      maxHeight: MediaLimits.photoMaxDimension,
-      imageQuality: MediaLimits.photoQuality,
-      limit: remaining,
-    );
+    // Di web, image_picker_for_web ImageResizer memakai double-canvas + revokeObjectURL;
+    // biarkan pickMultiImage mengambil file mentah lalu dikompres satu kali oleh
+    // photo.compressPhoto agar lebih stabil di semua browser.
+    final files = kIsWeb
+        ? await _picker.pickMultiImage(limit: remaining)
+        : await _picker.pickMultiImage(
+            maxWidth: MediaLimits.photoMaxDimension,
+            maxHeight: MediaLimits.photoMaxDimension,
+            imageQuality: MediaLimits.photoQuality,
+            limit: remaining,
+          );
     final messages = <String>[];
     var selected = files;
     if (files.length > remaining) {
