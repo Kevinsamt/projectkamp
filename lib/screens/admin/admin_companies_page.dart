@@ -122,7 +122,7 @@ class _AdminCompaniesPageState extends State<AdminCompaniesPage> {
                   controller: _search,
                   onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
-                    hintText: 'Cari nama perusahaan, nomor MoU, atau kota...',
+                    hintText: 'Cari nama perusahaan, bidang, atau kota...',
                     prefixIcon: Icon(Icons.search_rounded),
                   ),
                 ),
@@ -364,10 +364,8 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
   late final TextEditingController _location;
   late final TextEditingController _address;
   late final TextEditingController _website;
-  late final TextEditingController _mouNumber;
   late final TextEditingController _badgeLabel;
   late final TextEditingController _foundedYear;
-  late final TextEditingController _alumniCount;
   late final TextEditingController _about;
   late bool _isOfficialPartner;
   late String _logoImage;
@@ -384,14 +382,10 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
     _location = TextEditingController(text: c?.location ?? 'Medan, Sumatera Utara');
     _address = TextEditingController(text: c?.address ?? '');
     _website = TextEditingController(text: c?.website ?? '');
-    _mouNumber = TextEditingController(text: c?.mouNumber ?? '');
     _badgeLabel = TextEditingController(
       text: c?.badgeLabel ?? 'Mitra Resmi MoU',
     );
     _foundedYear = TextEditingController(text: c?.foundedYear ?? '');
-    _alumniCount = TextEditingController(
-      text: c != null && c.alumniCount > 0 ? '${c.alumniCount}' : '',
-    );
     _about = TextEditingController(text: c?.about ?? '');
     _isOfficialPartner = c?.isOfficialPartner ?? true;
     _logoImage = c?.logoImage ?? '';
@@ -429,10 +423,8 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
       _location,
       _address,
       _website,
-      _mouNumber,
       _badgeLabel,
       _foundedYear,
-      _alumniCount,
       _about,
     ]) {
       ctrl.dispose();
@@ -481,12 +473,12 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
             : _foundedYear.text.trim(),
         website: _website.text.trim().isEmpty ? '-' : _website.text.trim(),
         about: _about.text.trim(),
-        alumniCount: int.tryParse(_alumniCount.text.trim()) ?? 0,
+        alumniCount: existing?.alumniCount ?? 0,
         isOfficialPartner: _isOfficialPartner,
         badgeLabel: _badgeLabel.text.trim().isEmpty
             ? (_isOfficialPartner ? 'Mitra Resmi MoU' : 'Alumni Referral')
             : _badgeLabel.text.trim(),
-        mouNumber: _mouNumber.text.trim(),
+        mouNumber: existing?.mouNumber ?? '',
         logoText: logoText,
         logoSubtext: logoSubtext,
         logoColor: existing?.logoColor ?? AppColors.brand,
@@ -634,28 +626,12 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _location,
-                            decoration: const InputDecoration(
-                              labelText: 'Kota / Wilayah',
-                              hintText: 'Medan, Sumatera Utara',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _mouNumber,
-                            decoration: const InputDecoration(
-                              labelText: 'Nomor / Status MoU',
-                              hintText: 'MoU 01/PAMAS/2026',
-                            ),
-                          ),
-                        ),
-                      ],
+                    TextFormField(
+                      controller: _location,
+                      decoration: const InputDecoration(
+                        labelText: 'Kota / Wilayah',
+                        hintText: 'Medan, Sumatera Utara',
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -709,29 +685,12 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
                       }),
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _foundedYear,
-                            decoration: const InputDecoration(
-                              labelText: 'Tahun berdiri',
-                              hintText: '2015',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _alumniCount,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Alumni PAMAS',
-                              hintText: '10',
-                            ),
-                          ),
-                        ),
-                      ],
+                    TextFormField(
+                      controller: _foundedYear,
+                      decoration: const InputDecoration(
+                        labelText: 'Tahun berdiri',
+                        hintText: '2015',
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
