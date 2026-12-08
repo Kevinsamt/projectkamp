@@ -578,6 +578,7 @@ class TrainingBannerCard extends StatelessWidget {
     required this.onTap,
     this.width,
     this.showProgress = false,
+    this.progressOverride,
     super.key,
   });
 
@@ -585,6 +586,7 @@ class TrainingBannerCard extends StatelessWidget {
   final VoidCallback onTap;
   final double? width;
   final bool showProgress;
+  final double? progressOverride;
 
   @override
   Widget build(BuildContext context) {
@@ -783,23 +785,39 @@ class TrainingBannerCard extends StatelessWidget {
                   ),
                   if (showProgress) ...[
                     const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.control),
-                      child: LinearProgressIndicator(
-                        value: training.progress,
-                        minHeight: 6,
-                        backgroundColor: AppColors.tagBg,
-                        color: AppColors.accent,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${(training.progress * 100).round()}% selesai',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.accent,
-                      ),
+                    Builder(
+                      builder: (context) {
+                        final progress =
+                            (progressOverride ?? training.progress).clamp(
+                              0.0,
+                              1.0,
+                            );
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.control,
+                              ),
+                              child: LinearProgressIndicator(
+                                value: progress,
+                                minHeight: 6,
+                                backgroundColor: AppColors.tagBg,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${(progress * 100).round()}% selesai',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ],

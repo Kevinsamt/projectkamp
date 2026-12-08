@@ -1791,3 +1791,132 @@ test('CRUD kelas pelatihan oleh admin & staff dan sinkronisasi ke /api/portal', 
     s.close();
   }
 });
+
+test('modul pelatihan, submission tugas anggota, dan penilaian oleh admin/staff', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const s = createApp(
+    CONFIG,
+    { store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }), userStore, now: () => clock },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const andiToken = (await (await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233')).json()).token;
+    clock += 35_000;
+    const staffToken = (await (await loginTwoStep(url, 'nadia.staff@gmail.com', 'pamas123', '112233')).json()).token;
+
+    // 1. Staff membuat kelas dengan modul materi & modul tugas submission.
+    let res = await fetch(`${url}/api/trainings`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        title: 'Bootcamp Coding PAMAS',
+        modules: [
+          {
+            id: 'm1',
+            title: 'Modul 1: Variabel & Fungsi',
+            description: 'Dasar logika',
+            materialContent: 'Pelajari sintaks dasar.',
+            hasTask: false,
+          },
+          {
+            id: 'm2',
+            title: 'Modul 2: Proyek Mini',
+            hasTask: true,
+            taskPrompt: 'Buat program kecil lalu unggah link/PDF.',
+          },
+        ],
+      }),
+    });
+    assert.equal(res.status, 201);
+    const tr = (await res.json()).training;
+    assert.equal(tr.modules.length, 2);
+
+    // 2. Anggota menandai Modul 1 selesai & mengirim submission Modul 2.
+    res = await fetch(`${url}/api/trainings/${tr.id}/modules/m1/complete`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({ completed: true }),
+    });
+    assert.equal(res.status, 200);
+    assert.deepEqual((await res.json()).completedModuleIds, ['m1']);
+
+    res = await fetch(`${url}/api/trainings/${tr.id}/modules/m2/submissions`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({
+        note: 'Sudah saya kerjakan semua.',
+        linkUrl: 'https://github.com/andi/tugas',
+        fileName: 'laporan.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 4,
+        fileData: 'JVBERi0=',
+      }),
+    });
+    assert.equal(res.status, 201);
+    const sub = (await res.json()).submission;
+    assert.equal(sub.hasFile, true);
+    assert.equal(sub.fileData, undefined);
+    assert.equal(sub.status, 'submitted');
+
+    // 3. Anggota tidak boleh menilai tugas; staff dapat mengambil file & menilai.
+    res = await fetch(`${url}/api/trainings/${tr.id}/submissions/${sub.id}/grade`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({ status: 'passed', score: 100 }),
+    });
+    assert.equal(res.status, 403);
+
+    res = await fetch(`${url}/api/trainings/${tr.id}/submissions/${sub.id}/file`, {
+      headers: { authorization: `Bearer ${staffToken}` },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).submission.fileData, 'JVBERi0=');
+
+    res = await fetch(`${url}/api/trainings/${tr.id}/submissions/${sub.id}/grade`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        status: 'passed',
+        score: 94,
+        feedback: 'Kode rapi dan berfungsi baik.',
+      }),
+    });
+    assert.equal(res.status, 200);
+    const graded = (await res.json()).submission;
+    assert.equal(graded.status, 'passed');
+    assert.equal(graded.score, 94);
+
+    // 4. Progres Andi otomatis 2 modul selesai + notifikasi penilaian terkirim.
+    res = await fetch(`${url}/api/portal`, {
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 200);
+    const portalAndi = await res.json();
+    assert.deepEqual(portalAndi.trainingProgress[tr.id].sort(), ['m1', 'm2']);
+    assert.equal(
+      portalAndi.notifications.some((n) => n.type === 'training' && n.message.includes('94')),
+      true,
+    );
+  } finally {
+    s.close();
+  }
+});

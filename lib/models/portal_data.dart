@@ -933,6 +933,139 @@ class AppNotification {
   }
 }
 
+class TrainingModule {
+  const TrainingModule({
+    required this.id,
+    required this.title,
+    this.description = '',
+    this.materialUrl = '',
+    this.materialContent = '',
+    this.hasTask = false,
+    this.taskPrompt = '',
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final String materialUrl;
+  final String materialContent;
+  final bool hasTask;
+  final String taskPrompt;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'description': description,
+    'materialUrl': materialUrl,
+    'materialContent': materialContent,
+    'hasTask': hasTask,
+    'taskPrompt': taskPrompt,
+  };
+
+  factory TrainingModule.fromJson(Map<String, dynamic> json) => TrainingModule(
+    id: (json['id'] as String?) ?? '',
+    title: (json['title'] as String?) ?? '',
+    description: (json['description'] as String?) ?? '',
+    materialUrl: (json['materialUrl'] as String?) ?? '',
+    materialContent: (json['materialContent'] as String?) ?? '',
+    hasTask: (json['hasTask'] as bool?) ?? false,
+    taskPrompt: (json['taskPrompt'] as String?) ?? '',
+  );
+}
+
+enum TrainingSubmissionStatus {
+  submitted,
+  revision,
+  passed;
+
+  String get label => switch (this) {
+    TrainingSubmissionStatus.submitted => 'Menunggu dinilai',
+    TrainingSubmissionStatus.revision => 'Perlu revisi',
+    TrainingSubmissionStatus.passed => 'Lulus',
+  };
+
+  String get apiName => name;
+
+  static TrainingSubmissionStatus fromApi(String? raw) => switch (raw) {
+    'revision' => TrainingSubmissionStatus.revision,
+    'passed' => TrainingSubmissionStatus.passed,
+    _ => TrainingSubmissionStatus.submitted,
+  };
+}
+
+class TrainingSubmission {
+  const TrainingSubmission({
+    required this.id,
+    required this.trainingId,
+    required this.moduleId,
+    required this.userId,
+    required this.userName,
+    this.userEmail = '',
+    this.note = '',
+    this.linkUrl = '',
+    this.fileName = '',
+    this.mimeType = '',
+    this.sizeBytes = 0,
+    this.fileData = '',
+    this.hasFile = false,
+    this.status = TrainingSubmissionStatus.submitted,
+    this.score,
+    this.feedback = '',
+    this.submittedAt = '',
+    this.gradedAt = '',
+    this.gradedBy = '',
+  });
+
+  final String id;
+  final String trainingId;
+  final String moduleId;
+  final String userId;
+  final String userName;
+  final String userEmail;
+  final String note;
+  final String linkUrl;
+  final String fileName;
+  final String mimeType;
+  final int sizeBytes;
+  final String fileData;
+  final bool hasFile;
+  final TrainingSubmissionStatus status;
+  final int? score;
+  final String feedback;
+  final String submittedAt;
+  final String gradedAt;
+  final String gradedBy;
+
+  bool get hasAttachment => hasFile || fileData.isNotEmpty;
+
+  factory TrainingSubmission.fromJson(Map<String, dynamic> json) {
+    final scoreRaw = json['score'];
+    final sizeRaw = json['sizeBytes'];
+    final dataStr = (json['fileData'] as String?) ?? '';
+    return TrainingSubmission(
+      id: (json['id'] as String?) ?? '',
+      trainingId: (json['trainingId'] as String?) ?? '',
+      moduleId: (json['moduleId'] as String?) ?? '',
+      userId: (json['userId'] as String?) ?? '',
+      userName: (json['userName'] as String?) ?? 'Anggota',
+      userEmail: (json['userEmail'] as String?) ?? '',
+      note: (json['note'] as String?) ?? '',
+      linkUrl: (json['linkUrl'] as String?) ?? '',
+      fileName: (json['fileName'] as String?) ?? '',
+      mimeType: (json['mimeType'] as String?) ?? '',
+      sizeBytes: sizeRaw is num ? sizeRaw.toInt() : 0,
+      fileData: dataStr,
+      hasFile: (json['hasFile'] as bool?) ?? dataStr.isNotEmpty,
+      status: TrainingSubmissionStatus.fromApi(json['status'] as String?),
+      score: scoreRaw is num ? scoreRaw.toInt() : null,
+      feedback: (json['feedback'] as String?) ?? '',
+      submittedAt: (json['submittedAt'] as String?) ?? '',
+      gradedAt: (json['gradedAt'] as String?) ?? '',
+      gradedBy: (json['gradedBy'] as String?) ?? '',
+    );
+  }
+}
+
 class TrainingItem {
   const TrainingItem({
     required this.id,
@@ -947,6 +1080,7 @@ class TrainingItem {
     required this.lessonsCount,
     required this.summary,
     required this.syllabus,
+    this.modules = const [],
   });
 
   final String id;
@@ -961,6 +1095,15 @@ class TrainingItem {
   final int lessonsCount;
   final String summary;
   final List<String> syllabus;
+  final List<TrainingModule> modules;
+
+  List<TrainingModule> get effectiveModules {
+    if (modules.isNotEmpty) return modules;
+    return [
+      for (var i = 0; i < syllabus.length; i++)
+        TrainingModule(id: 'mod-${i + 1}', title: syllabus[i]),
+    ];
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -974,7 +1117,10 @@ class TrainingItem {
     'progress': progress,
     'lessonsCount': lessonsCount,
     'summary': summary,
-    'syllabus': syllabus,
+    'syllabus': modules.isNotEmpty
+        ? [for (final m in modules) m.title]
+        : syllabus,
+    'modules': [for (final m in modules) m.toJson()],
   };
 
   factory TrainingItem.fromJson(Map<String, dynamic> json) {
@@ -982,9 +1128,16 @@ class TrainingItem {
       for (final s in (json['syllabus'] as List<dynamic>?) ?? const [])
         if ('$s'.trim().isNotEmpty) '$s',
     ];
+    final parsedModules = [
+      for (final m in (json['modules'] as List<dynamic>?) ?? const [])
+        if (m is Map<String, dynamic>) TrainingModule.fromJson(m),
+    ];
     final countRaw = json['lessonsCount'];
     final parsedCount = countRaw is num ? countRaw.toInt() : 0;
     final progressRaw = json['progress'];
+    final effectiveCount = parsedModules.isNotEmpty
+        ? parsedModules.length
+        : (parsedCount > 0 ? parsedCount : syllabus.length);
     return TrainingItem(
       id: (json['id'] as String?) ?? '',
       category: (json['category'] as String?) ?? 'Umum',
@@ -995,9 +1148,12 @@ class TrainingItem {
       badgeLabel: (json['badgeLabel'] as String?) ?? 'Gratis',
       darkBanner: (json['darkBanner'] as bool?) ?? true,
       progress: progressRaw is num ? progressRaw.toDouble().clamp(0.0, 1.0) : 0,
-      lessonsCount: parsedCount > 0 ? parsedCount : syllabus.length,
+      lessonsCount: effectiveCount,
       summary: (json['summary'] as String?) ?? '',
-      syllabus: syllabus,
+      syllabus: parsedModules.isNotEmpty
+          ? [for (final m in parsedModules) m.title]
+          : syllabus,
+      modules: parsedModules,
     );
   }
 }

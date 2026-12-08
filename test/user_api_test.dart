@@ -573,6 +573,81 @@ void main() {
       expect(requests, contains('DELETE /api/trainings/${created.id}'));
     },
   );
+
+  test(
+    'PortalStore handles training modules, task submission, and grading',
+    () async {
+      final store = PortalStore();
+      addTearDown(store.dispose);
+
+      // Admin/Staff membuat kelas dengan 2 modul (1 materi, 1 tugas).
+      store.signIn(sampleUsers.first);
+      final tr = store.postTraining(
+        const TrainingItem(
+          id: '',
+          category: 'Coding',
+          title: 'Belajar Coding',
+          bannerHeadline: 'BELAJAR CODING',
+          instructor: 'Kevin',
+          duration: '2 Modul',
+          badgeLabel: 'Gratis',
+          darkBanner: true,
+          progress: 0,
+          lessonsCount: 2,
+          summary: 'Kelas dasar coding.',
+          syllabus: ['1. Dasar', '2. Proyek'],
+          modules: [
+            TrainingModule(
+              id: 'm1',
+              title: '1. Dasar',
+              materialContent: 'Penjelasan dasar',
+            ),
+            TrainingModule(
+              id: 'm2',
+              title: '2. Proyek',
+              hasTask: true,
+              taskPrompt: 'Unggah proyek mini.',
+            ),
+          ],
+        ),
+      );
+      expect(tr, isNotNull);
+
+      // Anggota menyelesaikan modul 1 & mengirim submission modul 2.
+      final andi = sampleUsers.firstWhere((u) => u.id == 'u-andi');
+      store.signIn(andi);
+      await store.toggleModuleCompleted(tr!.id, 'm1', completed: true);
+      expect(store.progressForTraining(tr), 0.5);
+
+      final subErr = await store.submitTrainingTask(
+        trainingId: tr.id,
+        moduleId: 'm2',
+        note: 'Proyek sudah selesai',
+        linkUrl: 'https://github.com/andi/proyek',
+      );
+      expect(subErr, isNull);
+      final mySub = store.mySubmissionFor(tr.id, 'm2');
+      expect(mySub, isNotNull);
+      expect(mySub!.status, TrainingSubmissionStatus.submitted);
+
+      // Staff menilai tugas menjadi Lulus (90).
+      final staff = sampleUsers.firstWhere((u) => u.role == UserRole.staff);
+      store.signIn(staff);
+      final graded = await store.gradeTrainingSubmission(
+        trainingId: tr.id,
+        submissionId: mySub.id,
+        status: TrainingSubmissionStatus.passed,
+        score: 90,
+        feedback: 'Mantap!',
+      );
+      expect(graded, isTrue);
+      expect(store.submissionsForTraining(tr.id).single.score, 90);
+      expect(
+        store.submissionsForTraining(tr.id).single.status,
+        TrainingSubmissionStatus.passed,
+      );
+    },
+  );
 }
 
 /// Server palsu untuk sesi: login selalu berhasil (bukti OTP dianggap sah),
