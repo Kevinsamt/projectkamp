@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/about_pamas_page.dart';
 import 'package:sambung_app/screens/admin/admin_shell.dart';
 import 'package:sambung_app/screens/applications_tab.dart';
 import 'package:sambung_app/screens/home_tab.dart';
@@ -129,9 +130,9 @@ class _RootViewState extends State<_RootView> {
       key: const ValueKey('portal'),
       initialIndex: _entry == PortalEntry.lowongan ? 1 : 0,
       onLogout: widget.store.signOut,
-      onShowInfo: widget.showLanding
-          ? () => setState(() => _entry = null)
-          : null,
+      onShowInfo: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const AboutPamasPage()),
+      ),
     );
   }
 }

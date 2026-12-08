@@ -375,6 +375,7 @@ export class PortalDataStore {
       type,
       message,
       createdAgo: 'Baru saja',
+      createdAtMs: this.now(),
       isRead: false,
       ...extra,
     });
@@ -388,6 +389,7 @@ export class PortalDataStore {
       ...job,
       id: job.id || `job-${Date.now()}-${randomBytes(2).toString('hex')}`,
       postedAgo: 'Baru saja',
+      postedAtMs: this.now(),
     };
     this.jobs.unshift(created);
     this._save();
@@ -436,6 +438,7 @@ export class PortalDataStore {
       job,
       status: 'Terkirim',
       appliedAt: 'Baru saja',
+      appliedAtMs: this.now(),
       stepIndex: 0,
     };
     this.applicationsByUser[actor.id] = [entry, ...apps];
@@ -455,6 +458,7 @@ export class PortalDataStore {
           company: a.job?.company ?? '',
           status: a.status ?? 'Terkirim',
           appliedAt: a.appliedAt ?? '',
+          appliedAtMs: a.appliedAtMs ?? 0,
         });
       }
     }
@@ -521,6 +525,7 @@ export class PortalDataStore {
       authorName: actor.name,
       category: actor.role === 'admin' || actor.role === 'staff' ? 'pengumuman' : (category || 'berbagi'),
       createdAgo: 'Baru saja',
+      createdAtMs: this.now(),
       content: text,
       likedBy: [],
       comments: [],
@@ -591,6 +596,7 @@ export class PortalDataStore {
       authorName: actor.name,
       text: body,
       createdAgo: 'Baru saja',
+      createdAtMs: this.now(),
     };
     const comments = [...(this.posts[idx].comments ?? []), comment];
     this.posts[idx] = { ...this.posts[idx], comments };

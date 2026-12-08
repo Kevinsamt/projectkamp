@@ -3,6 +3,30 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+const _monthsId = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+];
+
+/// Ubah waktu epoch (ms) menjadi label relatif Bahasa Indonesia yang dihitung
+/// ulang setiap kali data dibaca — jadi "Baru saja" ikut menua jadi "5 jam
+/// lalu", "Kemarin", dst. [raw] dipakai sebagai cadangan bila [ms] kosong
+/// (mis. data lama sebelum timestamp disimpan).
+String relativeLabelFromMs(int ms, {String raw = ''}) {
+  if (ms <= 0) return raw.isEmpty ? 'Baru saja' : raw;
+  final then = DateTime.fromMillisecondsSinceEpoch(ms);
+  final diff = DateTime.now().difference(then);
+  if (diff.isNegative || diff.inSeconds < 60) return 'Baru saja';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
+  if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+  if (diff.inDays == 1) return 'Kemarin';
+  if (diff.inDays < 7) return '${diff.inDays} hari lalu';
+  final y = DateTime.now().year == then.year ? '' : ' ${then.year}';
+  return '${then.day} ${_monthsId[then.month - 1]}$y';
+}
+
+int _msOf(Object? v) => (v is num) ? v.toInt() : 0;
+
 enum JobBadgeType { officialPartner, alumniReferral }
 
 /// PAMAS bersifat publik: semua pengguna adalah anggota, tanpa pembedaan
@@ -447,7 +471,10 @@ class JobItem {
       location: '${json['location'] ?? ''}',
       workType: '${json['workType'] ?? 'Full-time'}',
       workMode: '${json['workMode'] ?? 'On-site'}',
-      postedAgo: '${json['postedAgo'] ?? 'Baru saja'}',
+      postedAgo: relativeLabelFromMs(
+        _msOf(json['postedAtMs']),
+        raw: '${json['postedAgo'] ?? 'Baru saja'}',
+      ),
       badgeType: JobBadgeType.values.firstWhere(
         (b) => b.name == badgeName,
         orElse: () => JobBadgeType.officialPartner,
@@ -509,7 +536,10 @@ class FeedComment {
     authorId: '${json['authorId'] ?? ''}',
     authorName: '${json['authorName'] ?? ''}',
     text: '${json['text'] ?? ''}',
-    createdAgo: '${json['createdAgo'] ?? ''}',
+    createdAgo: relativeLabelFromMs(
+      _msOf(json['createdAtMs']),
+      raw: '${json['createdAgo'] ?? ''}',
+    ),
   );
 }
 
@@ -655,7 +685,10 @@ class FeedPost {
       authorId: '${json['authorId'] ?? ''}',
       authorName: '${json['authorName'] ?? ''}',
       content: '${json['content'] ?? ''}',
-      createdAgo: '${json['createdAgo'] ?? ''}',
+      createdAgo: relativeLabelFromMs(
+        _msOf(json['createdAtMs']),
+        raw: '${json['createdAgo'] ?? ''}',
+      ),
       category: PostCategory.values.firstWhere(
         (c) => c.name == catName,
         orElse: () => PostCategory.berbagi,
@@ -812,7 +845,10 @@ class AppNotification {
         orElse: () => NotificationType.like,
       ),
       message: '${json['message'] ?? ''}',
-      createdAgo: '${json['createdAgo'] ?? ''}',
+      createdAgo: relativeLabelFromMs(
+        _msOf(json['createdAtMs']),
+        raw: '${json['createdAgo'] ?? ''}',
+      ),
       postId: json['postId'] as String?,
       jobId: json['jobId'] as String?,
       isRead: json['isRead'] == true,
@@ -880,7 +916,10 @@ class JobApplicant {
     jobTitle: '${json['jobTitle'] ?? ''}',
     company: '${json['company'] ?? ''}',
     status: '${json['status'] ?? 'Terkirim'}',
-    appliedAt: '${json['appliedAt'] ?? ''}',
+    appliedAt: relativeLabelFromMs(
+      _msOf(json['appliedAtMs']),
+      raw: '${json['appliedAt'] ?? ''}',
+    ),
     applicantName: '${json['applicantName'] ?? 'Anggota'}',
     applicantUniversity: '${json['applicantUniversity'] ?? ''}',
     applicantWhatsapp: '${json['applicantWhatsapp'] ?? ''}',
@@ -904,7 +943,10 @@ class ApplicationItem {
       ApplicationItem(
         job: JobItem.fromJson(json['job'] as Map<String, dynamic>),
         status: '${json['status'] ?? 'Terkirim'}',
-        appliedAt: '${json['appliedAt'] ?? 'Baru saja'}',
+        appliedAt: relativeLabelFromMs(
+          _msOf(json['appliedAtMs']),
+          raw: '${json['appliedAt'] ?? 'Baru saja'}',
+        ),
         stepIndex: (json['stepIndex'] as num?)?.toInt() ?? 0,
       );
 }

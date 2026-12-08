@@ -38,17 +38,35 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
 
   Future<void> _setStatus(JobApplicant a, String status) async {
     final store = PortalScope.read(context);
-    final ok = await store.updateApplicationStatus(
+    var ok = await store.updateApplicationStatus(
       userId: a.userId,
       jobId: a.jobId,
       status: status,
     );
+    // Server lambat kadang membuat permintaan time-out walau perubahan sudah
+    // tersimpan. Cek ulang ke server sebelum menyatakan gagal, supaya tidak
+    // keliru menampilkan "Gagal" padahal status sudah berubah.
+    List<JobApplicant>? fresh;
+    if (!ok) {
+      fresh = await store.fetchApplicants();
+      final match = fresh
+          .where((x) => x.userId == a.userId && x.jobId == a.jobId)
+          .cast<JobApplicant?>()
+          .firstWhere((_) => true, orElse: () => null);
+      if (match != null && match.status == status) ok = true;
+    }
     if (!mounted) return;
     showPortalSnackBar(
       context,
       ok ? 'Status lamaran diperbarui.' : 'Gagal memperbarui status.',
     );
-    if (ok) _reload();
+    if (ok) {
+      if (fresh != null) {
+        setState(() => _future = Future.value(fresh));
+      } else {
+        _reload();
+      }
+    }
   }
 
   @override

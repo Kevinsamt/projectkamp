@@ -258,7 +258,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       scope,
       portalVersion,
       usersVersion,
-      ts: now(),
+      ts: currentTime(),
     })}\n\n`;
     for (const client of sseClients) {
       try {
@@ -766,6 +766,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error) return send(res, 400, { error: result.error });
+      broadcastEvent('portal');
       return send(res, 200, { ok: true });
     }
 

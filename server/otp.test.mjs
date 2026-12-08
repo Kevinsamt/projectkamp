@@ -1606,3 +1606,57 @@ test('#4 endpoint /api/applications & status butuh admin/staff (tanpa token -> 4
     assert.equal(res.status, 403);
   });
 });
+
+test('broadcast tidak error saat ada klien SSE & status disiarkan (now default)', async () => {
+  // Meniru produksi: createApp tanpa `now`. Dulu broadcastEvent memanggil
+  // now() yang undefined -> mutasi tersimpan tapi route balas 500 ("Gagal"
+  // padahal tersimpan). Pastikan mutasi balas 200 dan event 'portal' terkirim.
+  const { UserStore, DEMO_USERS } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+  const users = new UserStore({ initialUsers: DEMO_USERS.map((u) => ({ ...u })) });
+  const portal = new PortalDataStore({});
+  portal.jobs = [{ id: 'job-1', title: 'Dev', company: 'X' }];
+  portal.applyJob({ id: 'u-andi', status: 'active', role: 'anggota' }, 'job-1');
+  const adminToken = users.issueSession('u-admin').token;
+
+  const server = createApp(CONFIG, { userStore: users, portalStore: portal });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const ctrl = new AbortController();
+    const ev = await fetch(`${base}/api/events`, {
+      headers: { accept: 'text/event-stream' },
+      signal: ctrl.signal,
+    });
+    const reader = ev.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    const waitPortal = (async () => {
+      while (!buf.includes('"scope":"portal"')) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+      }
+    })();
+    await new Promise((r) => setTimeout(r, 50));
+
+    const res = await fetch(`${base}/api/applications/status`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ userId: 'u-andi', jobId: 'job-1', status: 'Ditinjau' }),
+    });
+    assert.equal(res.status, 200); // bukan 500
+    await Promise.race([
+      waitPortal,
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout SSE')), 1500)),
+    ]);
+    assert.match(buf, /"scope":"portal"/);
+    ctrl.abort();
+  } finally {
+    server.close();
+  }
+});
