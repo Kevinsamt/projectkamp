@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/job_detail_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Full-page directory listing partner PTs and alumni network companies.
 class CompaniesListPage extends StatefulWidget {
@@ -359,6 +361,30 @@ class CompanyDetailPage extends StatefulWidget {
 }
 
 class _CompanyDetailPageState extends State<CompanyDetailPage> {
+  bool _hasWebsite(String raw) {
+    final t = raw.trim();
+    return t.isNotEmpty && t != '-';
+  }
+
+  Uri? _websiteUri(String raw) {
+    final t = raw.trim();
+    if (!_hasWebsite(t)) return null;
+    final withScheme =
+        (t.startsWith('http://') || t.startsWith('https://')) ? t : 'https://$t';
+    return Uri.tryParse(withScheme);
+  }
+
+  Future<void> _openWebsite(String raw) async {
+    final uri = _websiteUri(raw);
+    if (uri == null ||
+        !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      await Clipboard.setData(ClipboardData(text: raw.trim()));
+      if (mounted) {
+        showPortalSnackBar(context, 'Alamat situs disalin ke clipboard.');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Berlangganan store: tampilan ikut berubah setelah login / melamar.
@@ -489,6 +515,9 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                   icon: Icons.language_rounded,
                   label: 'Situs Resmi',
                   value: company.website,
+                  onTap: _hasWebsite(company.website)
+                      ? () => _openWebsite(company.website)
+                      : null,
                 ),
               ],
             ),
@@ -605,15 +634,17 @@ class _InfoRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final content = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 18, color: AppColors.accent),
@@ -630,18 +661,47 @@ class _InfoRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      value,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: onTap != null
+                            ? AppColors.blue
+                            : AppColors.textPrimary,
+                        decoration: onTap != null
+                            ? TextDecoration.underline
+                            : TextDecoration.none,
+                        decorationColor: AppColors.blue,
+                      ),
+                    ),
+                  ),
+                  if (onTap != null) ...[
+                    const SizedBox(width: 5),
+                    const Icon(
+                      Icons.open_in_new_rounded,
+                      size: 14,
+                      color: AppColors.blue,
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
         ),
       ],
+    );
+    if (onTap == null) return content;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: content,
+      ),
     );
   }
 }

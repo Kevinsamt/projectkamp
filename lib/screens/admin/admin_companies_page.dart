@@ -351,16 +351,6 @@ class CompanyFormPage extends StatefulWidget {
 }
 
 class _CompanyFormPageState extends State<CompanyFormPage> {
-  static const _palette = <Color>[
-    AppColors.brand,
-    AppColors.blue,
-    AppColors.emerald,
-    Color(0xFF0F766E),
-    Color(0xFF0D253F),
-    AppColors.purple,
-    AppColors.amber,
-  ];
-
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
   late final TextEditingController _industry;
@@ -373,10 +363,7 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
   late final TextEditingController _employeeCount;
   late final TextEditingController _alumniCount;
   late final TextEditingController _about;
-  late final TextEditingController _logoText;
-  late final TextEditingController _logoSubtext;
   late bool _isOfficialPartner;
-  late Color _logoColor;
 
   bool get _isEdit => widget.initial != null;
 
@@ -399,10 +386,7 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
       text: c != null && c.alumniCount > 0 ? '${c.alumniCount}' : '',
     );
     _about = TextEditingController(text: c?.about ?? '');
-    _logoText = TextEditingController(text: c?.logoText ?? '');
-    _logoSubtext = TextEditingController(text: c?.logoSubtext ?? '');
     _isOfficialPartner = c?.isOfficialPartner ?? true;
-    _logoColor = c?.logoColor ?? _palette.first;
   }
 
   @override
@@ -419,8 +403,6 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
       _employeeCount,
       _alumniCount,
       _about,
-      _logoText,
-      _logoSubtext,
     ]) {
       ctrl.dispose();
     }
@@ -441,20 +423,21 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final name = _name.text.trim();
     final location = _location.text.trim();
-    final logoText = _logoText.text.trim().isNotEmpty
-        ? _logoText.text.trim()
-        : _autoInitials(name);
+    final existing = widget.initial;
     final words = name
         .split(RegExp(r'\s+'))
         .where((w) => w.isNotEmpty && w.toUpperCase() != 'PT' && w.toUpperCase() != 'CV')
         .toList();
-    final logoSubtext = _logoSubtext.text.trim().isNotEmpty
-        ? _logoSubtext.text.trim()
+    final logoText = existing != null && existing.logoText.isNotEmpty
+        ? existing.logoText
+        : _autoInitials(name);
+    final logoSubtext = existing != null && existing.logoSubtext.isNotEmpty
+        ? existing.logoSubtext
         : (words.isNotEmpty ? words.first.toUpperCase() : 'MITRA');
 
     Navigator.of(context).pop(
       CompanyInfo(
-        id: widget.initial?.id ?? '',
+        id: existing?.id ?? '',
         name: name,
         industry: _industry.text.trim().isEmpty
             ? 'Umum'
@@ -477,16 +460,18 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
         mouNumber: _mouNumber.text.trim(),
         logoText: logoText,
         logoSubtext: logoSubtext,
-        logoColor: _logoColor,
+        logoColor: existing?.logoColor ?? AppColors.brand,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final previewInitials = _logoText.text.trim().isNotEmpty
-        ? _logoText.text.trim()
-        : _autoInitials(_name.text);
+    final existing = widget.initial;
+    final previewInitials = _name.text.trim().isNotEmpty
+        ? _autoInitials(_name.text)
+        : (existing?.logoText.isNotEmpty == true ? existing!.logoText : 'PT');
+    final previewColor = existing?.logoColor ?? AppColors.brand;
 
     return Scaffold(
       appBar: AppBar(
@@ -519,8 +504,8 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
                         children: [
                           CompanyLogoBox(
                             logoText: previewInitials,
-                            logoSubtext: _logoSubtext.text.trim(),
-                            logoColor: _logoColor,
+                            logoSubtext: existing?.logoSubtext ?? '',
+                            logoColor: previewColor,
                             size: 52,
                           ),
                           const SizedBox(width: 14),
@@ -667,18 +652,16 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _alumniCount,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Alumni PAMAS',
-                              hintText: '10',
-                            ),
-                          ),
-                        ),
                       ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _alumniCount,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Jumlah Alumni PAMAS',
+                        hintText: '10',
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -689,70 +672,6 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
                         hintText: 'Profil singkat perusahaan & kerja sama PAMAS',
                         alignLabelWithHint: true,
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _logoText,
-                            onChanged: (_) => setState(() {}),
-                            decoration: const InputDecoration(
-                              labelText: 'Inisial logo (opsional)',
-                              hintText: 'Contoh: NK',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _logoSubtext,
-                            onChanged: (_) => setState(() {}),
-                            decoration: const InputDecoration(
-                              labelText: 'Label kecil logo (opsional)',
-                              hintText: 'Contoh: NUSANTARA',
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Warna kotak logo',
-                      style: bodyMutedStyle(size: 12.5),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 8,
-                      children: [
-                        for (final c in _palette)
-                          InkWell(
-                            onTap: () => setState(() => _logoColor = c),
-                            borderRadius: BorderRadius.circular(999),
-                            child: Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: c,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: _logoColor == c
-                                      ? AppColors.textPrimary
-                                      : Colors.transparent,
-                                  width: 2.5,
-                                ),
-                              ),
-                              child: _logoColor == c
-                                  ? const Icon(
-                                      Icons.check_rounded,
-                                      size: 16,
-                                      color: Colors.white,
-                                    )
-                                  : null,
-                            ),
-                          ),
-                      ],
                     ),
                     const SizedBox(height: 22),
                     FilledButton(
