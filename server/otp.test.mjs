@@ -1701,3 +1701,93 @@ test('upload CV, portofolio & sertifikat lewat /api/me dan unduh lewat /api/user
     s.close();
   }
 });
+
+test('CRUD kelas pelatihan oleh admin & staff dan sinkronisasi ke /api/portal', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const s = createApp(
+    CONFIG,
+    { store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }), userStore, now: () => clock },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const loginAndi = await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233');
+    const andiToken = (await loginAndi.json()).token;
+
+    clock += 35_000;
+    const loginStaff = await loginTwoStep(url, 'nadia.staff@gmail.com', 'pamas123', '112233');
+    assert.equal(loginStaff.status, 200);
+    const staffToken = (await loginStaff.json()).token;
+
+    clock += 35_000;
+    const loginAdmin = await loginTwoStep(url, 'admin.pamas@gmail.com', 'pamas123', '112233');
+    assert.equal(loginAdmin.status, 200);
+    const adminToken = (await loginAdmin.json()).token;
+
+    // 1. Anggota biasa ditolak membuat pelatihan.
+    let res = await fetch(`${url}/api/trainings`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({ title: 'Kelas Ilegal' }),
+    });
+    assert.equal(res.status, 403);
+
+    // 2. Staff bisa membuat pelatihan dan muncul di /api/portal.
+    res = await fetch(`${url}/api/trainings`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        title: 'Kelas Flutter Lanjutan',
+        category: 'Teknologi',
+        instructor: 'Nadia Putri',
+        duration: '4 Modul · 3j',
+        badgeLabel: 'Gratis',
+        darkBanner: true,
+        summary: 'Belajar state management & API.',
+        syllabus: ['1. Arsitektur', '2. HTTP Client'],
+      }),
+    });
+    assert.equal(res.status, 201);
+    const created = (await res.json()).training;
+    assert.equal(created.title, 'Kelas Flutter Lanjutan');
+    assert.equal(created.lessonsCount, 2);
+
+    res = await fetch(`${url}/api/portal`);
+    assert.equal(res.status, 200);
+    const portalAfterCreate = await res.json();
+    assert.equal(portalAfterCreate.trainings.some((t) => t.id === created.id), true);
+
+    // 3. Admin bisa mengubah dan menghapus pelatihan.
+    res = await fetch(`${url}/api/trainings/${created.id}`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ title: 'Kelas Flutter Pro', badgeLabel: 'Bersertifikat' }),
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).training.title, 'Kelas Flutter Pro');
+
+    res = await fetch(`${url}/api/trainings/${created.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(res.status, 200);
+
+    res = await fetch(`${url}/api/portal`);
+    const portalAfterDelete = await res.json();
+    assert.equal(portalAfterDelete.trainings.some((t) => t.id === created.id), false);
+  } finally {
+    s.close();
+  }
+});

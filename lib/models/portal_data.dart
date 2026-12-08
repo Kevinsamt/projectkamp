@@ -961,6 +961,45 @@ class TrainingItem {
   final int lessonsCount;
   final String summary;
   final List<String> syllabus;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'category': category,
+    'title': title,
+    'bannerHeadline': bannerHeadline,
+    'instructor': instructor,
+    'duration': duration,
+    'badgeLabel': badgeLabel,
+    'darkBanner': darkBanner,
+    'progress': progress,
+    'lessonsCount': lessonsCount,
+    'summary': summary,
+    'syllabus': syllabus,
+  };
+
+  factory TrainingItem.fromJson(Map<String, dynamic> json) {
+    final syllabus = [
+      for (final s in (json['syllabus'] as List<dynamic>?) ?? const [])
+        if ('$s'.trim().isNotEmpty) '$s',
+    ];
+    final countRaw = json['lessonsCount'];
+    final parsedCount = countRaw is num ? countRaw.toInt() : 0;
+    final progressRaw = json['progress'];
+    return TrainingItem(
+      id: (json['id'] as String?) ?? '',
+      category: (json['category'] as String?) ?? 'Umum',
+      title: (json['title'] as String?) ?? '',
+      bannerHeadline: (json['bannerHeadline'] as String?) ?? '',
+      instructor: (json['instructor'] as String?) ?? '',
+      duration: (json['duration'] as String?) ?? '',
+      badgeLabel: (json['badgeLabel'] as String?) ?? 'Gratis',
+      darkBanner: (json['darkBanner'] as bool?) ?? true,
+      progress: progressRaw is num ? progressRaw.toDouble().clamp(0.0, 1.0) : 0,
+      lessonsCount: parsedCount > 0 ? parsedCount : syllabus.length,
+      summary: (json['summary'] as String?) ?? '',
+      syllabus: syllabus,
+    );
+  }
 }
 
 /// Satu pelamar untuk sebuah lowongan, dilihat admin/staff.

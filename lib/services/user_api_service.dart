@@ -13,6 +13,7 @@ class PortalSnapshot {
     required this.notifications,
     required this.savedJobIds,
     required this.applications,
+    this.trainings = const [],
   });
 
   final List<JobItem> jobs;
@@ -21,11 +22,16 @@ class PortalSnapshot {
   final List<AppNotification> notifications;
   final Set<String> savedJobIds;
   final List<ApplicationItem> applications;
+  final List<TrainingItem> trainings;
 
   factory PortalSnapshot.fromJson(Map<String, dynamic> json) => PortalSnapshot(
     jobs: [
       for (final j in (json['jobs'] as List<dynamic>?) ?? const [])
         if (j is Map<String, dynamic>) JobItem.fromJson(j),
+    ],
+    trainings: [
+      for (final t in (json['trainings'] as List<dynamic>?) ?? const [])
+        if (t is Map<String, dynamic>) TrainingItem.fromJson(t),
     ],
     posts: [
       for (final p in (json['posts'] as List<dynamic>?) ?? const [])
@@ -462,6 +468,44 @@ class UserApiService {
         headers: _headers(token),
       )
       .timeout(_timeout);
+
+  Future<TrainingItem?> createTraining(String token, TrainingItem item) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/trainings'),
+          headers: _headers(token),
+          body: jsonEncode(item.toJson()),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 201) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['training'];
+    return raw is Map<String, dynamic> ? TrainingItem.fromJson(raw) : null;
+  }
+
+  Future<TrainingItem?> updateTraining(String token, TrainingItem item) async {
+    final res = await _client
+        .patch(
+          Uri.parse('$_baseUrl/trainings/${Uri.encodeComponent(item.id)}'),
+          headers: _headers(token),
+          body: jsonEncode(item.toJson()),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['training'];
+    return raw is Map<String, dynamic> ? TrainingItem.fromJson(raw) : null;
+  }
+
+  Future<bool> deleteTraining(String token, String trainingId) async {
+    final res = await _client
+        .delete(
+          Uri.parse('$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}'),
+          headers: _headers(token),
+        )
+        .timeout(_timeout);
+    return res.statusCode == 200;
+  }
 
   Future<void> toggleSaveJob(String token, String jobId) => _client
       .post(

@@ -29,6 +29,7 @@ class PortalStore extends ChangeNotifier {
     if (this.seedDemo) {
       _users.addAll(sampleUsers);
       _jobs.addAll(sampleJobs);
+      _trainings.addAll(sampleTrainings);
       for (final u in sampleUsers) {
         _passwords[u.id] = 'pamas123';
       }
@@ -516,6 +517,9 @@ class PortalStore extends ChangeNotifier {
       _jobs
         ..clear()
         ..addAll(snap.jobs);
+      _trainings
+        ..clear()
+        ..addAll(snap.trainings);
       _posts
         ..clear()
         ..addAll(
@@ -693,6 +697,67 @@ class PortalStore extends ChangeNotifier {
     if (index < 0) return;
     _jobs[index] = change(_jobs[index]);
     notifyListeners();
+  }
+
+  // --------------------------------------------------- Kelas Pelatihan
+
+  final List<TrainingItem> _trainings = [];
+
+  List<TrainingItem> get trainings => List.unmodifiable(_trainings);
+
+  /// Tambah kelas pelatihan (khusus admin & staff).
+  TrainingItem? postTraining(TrainingItem item) {
+    if (!(_currentUser?.canModerate ?? false)) return null;
+    final created = TrainingItem(
+      id: item.id.isNotEmpty ? item.id : _nextId('tr'),
+      category: item.category,
+      title: item.title,
+      bannerHeadline: item.bannerHeadline.isNotEmpty
+          ? item.bannerHeadline
+          : item.title,
+      instructor: item.instructor,
+      duration: item.duration,
+      badgeLabel: item.badgeLabel,
+      darkBanner: item.darkBanner,
+      progress: item.progress,
+      lessonsCount: item.lessonsCount > 0
+          ? item.lessonsCount
+          : item.syllabus.length,
+      summary: item.summary,
+      syllabus: item.syllabus,
+    );
+    _trainings.insert(0, created);
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.createTraining(token, created).catchError((_) => null));
+    }
+    return created;
+  }
+
+  void updateTraining(TrainingItem updated) {
+    if (!(_currentUser?.canModerate ?? false)) return;
+    final index = _trainings.indexWhere((t) => t.id == updated.id);
+    if (index < 0) return;
+    _trainings[index] = updated;
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.updateTraining(token, updated).catchError((_) => null));
+    }
+  }
+
+  void deleteTraining(String trainingId) {
+    if (!(_currentUser?.canModerate ?? false)) return;
+    _trainings.removeWhere((t) => t.id == trainingId);
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.deleteTraining(token, trainingId).catchError((_) => false));
+    }
   }
 
   // ------------------------------------------------------- Feed Beranda

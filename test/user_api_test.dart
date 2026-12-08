@@ -461,6 +461,118 @@ void main() {
     );
     expect(loaded?.data, 'JVBERi0=');
   });
+
+  test(
+    'PortalStore syncs trainings from /api/portal and admin CRUD requests',
+    () async {
+      final requests = <String>[];
+      final adminJson = sampleUsers.first.toJson();
+      final mockClient = MockClient((req) async {
+        requests.add('${req.method} ${req.url.path}');
+        if (req.method == 'GET' && req.url.path == '/api/users') {
+          return http.Response(jsonEncode({'users': [adminJson]}), 200);
+        }
+        if (req.method == 'POST' && req.url.path == '/api/auth/login') {
+          return http.Response(
+            jsonEncode({'token': 'tok-admin', 'user': adminJson}),
+            200,
+          );
+        }
+        if (req.method == 'GET' && req.url.path == '/api/portal') {
+          return http.Response(
+            jsonEncode({
+              'jobs': const [],
+              'trainings': [sampleTrainings.first.toJson()],
+              'posts': const [],
+              'reports': const [],
+              'notifications': const [],
+              'savedJobIds': const [],
+              'applications': const [],
+            }),
+            200,
+          );
+        }
+        if (req.method == 'POST' && req.url.path == '/api/trainings') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(jsonEncode({'training': body}), 201);
+        }
+        if (req.method == 'PATCH' && req.url.path.startsWith('/api/trainings/')) {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(jsonEncode({'training': body}), 200);
+        }
+        if (req.method == 'DELETE' &&
+            req.url.path.startsWith('/api/trainings/')) {
+          return http.Response('{"ok":true}', 200);
+        }
+        return http.Response('{"error":"not_found"}', 404);
+      });
+
+      final api = UserApiService(
+        baseUrl: 'https://pamas.example/api',
+        client: mockClient,
+      );
+      final store = PortalStore(otpService: MockOtpService(), userApi: api);
+      addTearDown(store.dispose);
+
+      await store.signInWithPassword(
+        identifier: 'admin.pamas@gmail.com',
+        password: 'pamas123',
+        otpVerified: true,
+      );
+      await _settle();
+
+      expect(store.trainings.length, 1);
+      expect(store.trainings.first.id, sampleTrainings.first.id);
+
+      final created = store.postTraining(
+        const TrainingItem(
+          id: '',
+          category: 'Teknologi',
+          title: 'Kelas UI/UX',
+          bannerHeadline: 'Design well.',
+          instructor: 'Dian',
+          duration: '3 Modul',
+          badgeLabel: 'Gratis',
+          darkBanner: true,
+          progress: 0,
+          lessonsCount: 1,
+          summary: 'Ringkasan',
+          syllabus: ['1. Dasar'],
+        ),
+      );
+      expect(created, isNotNull);
+      await _settle();
+      expect(requests, contains('POST /api/trainings'));
+
+      store.updateTraining(
+        TrainingItem(
+          id: created!.id,
+          category: created.category,
+          title: 'Kelas UI/UX Pro',
+          bannerHeadline: created.bannerHeadline,
+          instructor: created.instructor,
+          duration: created.duration,
+          badgeLabel: 'Bersertifikat',
+          darkBanner: created.darkBanner,
+          progress: 0,
+          lessonsCount: 1,
+          summary: created.summary,
+          syllabus: created.syllabus,
+        ),
+      );
+      await _settle();
+      expect(
+        store.trainings.any((t) => t.title == 'Kelas UI/UX Pro'),
+        isTrue,
+      );
+      expect(requests, contains('PATCH /api/trainings/${created.id}'));
+
+      store.deleteTraining(created.id);
+      await _settle();
+      expect(store.trainings.any((t) => t.id == created.id), isFalse);
+      expect(requests, contains('DELETE /api/trainings/${created.id}'));
+    },
+  );
 }
 
 /// Server palsu untuk sesi: login selalu berhasil (bukti OTP dianggap sah),

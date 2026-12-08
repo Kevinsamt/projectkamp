@@ -3,6 +3,7 @@ import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/account_settings_page.dart';
 import 'package:sambung_app/screens/admin/admin_jobs_tab.dart';
 import 'package:sambung_app/screens/admin/admin_posts_tab.dart';
+import 'package:sambung_app/screens/admin/admin_trainings_tab.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
 import 'package:sambung_app/screens/admin/applicants_page.dart';
 import 'package:sambung_app/screens/admin/admin_users_tab.dart';
@@ -10,7 +11,7 @@ import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
-enum _Page { dashboard, jobs, posts, members }
+enum _Page { dashboard, jobs, trainings, posts, members }
 
 /// Panel pengelola PAMAS (masuk lewat OTP): pantau semua akun, kelola
 /// postingan anggota, dan unggah lowongan resmi.
@@ -50,7 +51,13 @@ class _AdminShellState extends State<AdminShell> {
         )
         .length;
     final reportedPosts = store.pendingReportsByPost.length;
-    final pages = [_Page.dashboard, _Page.jobs, _Page.posts, _Page.members];
+    final pages = [
+      _Page.dashboard,
+      _Page.jobs,
+      _Page.trainings,
+      _Page.posts,
+      _Page.members,
+    ];
     final index = pages.indexOf(_page).clamp(0, pages.length - 1);
 
     Widget body(_Page page) => switch (page) {
@@ -58,6 +65,7 @@ class _AdminShellState extends State<AdminShell> {
         onNavigate: (p) => setState(() => _page = p),
       ),
       _Page.jobs => const AdminJobsTab(),
+      _Page.trainings => const AdminTrainingsTab(),
       _Page.posts => const AdminPostsTab(),
       _Page.members => const AdminUsersTab(),
     };
@@ -77,6 +85,12 @@ class _AdminShellState extends State<AdminShell> {
         icon: Icons.work_outline_rounded,
         selected: Icons.work_rounded,
         label: 'Lowongan',
+        count: 0,
+      ),
+      _Page.trainings => (
+        icon: Icons.menu_book_outlined,
+        selected: Icons.menu_book_rounded,
+        label: 'Pelatihan',
         count: 0,
       ),
       _Page.posts => (
@@ -412,6 +426,14 @@ class _Dashboard extends StatelessWidget {
                       title: 'Unggah lowongan',
                       subtitle: 'Langsung tayang sebagai lowongan resmi',
                       onTap: () => openAdminPostJob(context),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _QuickAction(
+                      icon: Icons.menu_book_rounded,
+                      title: 'Kelola kelas pelatihan',
+                      subtitle:
+                          'Tambah, ubah, atau hapus kelas kompetensi PAMAS (${store.trainings.length} aktif)',
+                      onTap: () => onNavigate(_Page.trainings),
                     ),
                     const Divider(height: 1, color: AppColors.divider),
                     _QuickAction(

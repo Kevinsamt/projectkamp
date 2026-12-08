@@ -646,6 +646,41 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       return send(res, 201, { job: result.job });
     }
 
+    if (req.method === 'POST' && path === '/api/trainings') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      const body = await readJson(req, 64 * 1024);
+      const result = portal.addTraining(actor, body);
+      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      if (result.error) return send(res, 400, { error: result.error });
+      broadcastEvent('portal');
+      return send(res, 201, { training: result.training });
+    }
+
+    if (path.startsWith('/api/trainings/')) {
+      const trainingId = decodeURIComponent(path.slice('/api/trainings/'.length));
+      if (!trainingId || trainingId.includes('/')) {
+        return send(res, 404, { error: 'not_found' });
+      }
+      if (req.method === 'PATCH') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const body = await readJson(req, 64 * 1024);
+        const result = portal.updateTraining(actor, trainingId, body);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error) return send(res, 400, { error: result.error });
+        broadcastEvent('portal');
+        return send(res, 200, { training: result.training });
+      }
+      if (req.method === 'DELETE') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const result = portal.deleteTraining(actor, trainingId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        broadcastEvent('portal');
+        return send(res, 200, { ok: true });
+      }
+    }
+
     if (path.startsWith('/api/jobs/')) {
       const rest = path.slice('/api/jobs/'.length);
       const parts = rest.split('/');

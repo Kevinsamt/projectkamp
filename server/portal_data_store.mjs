@@ -200,6 +200,74 @@ export const DEMO_NOTIFICATIONS = [
   },
 ];
 
+export const DEMO_TRAININGS = [
+  {
+    id: 'tr-1',
+    category: 'Pemasaran Digital',
+    title: 'Digital Marketing: Dari Dasar hingga Siap Kerja',
+    bannerHeadline: 'Think digital.\nGrow your future.',
+    instructor: 'Nadia Siregar · Growth Lead',
+    duration: '6 Modul · 4j 20m',
+    badgeLabel: 'Gratis',
+    darkBanner: true,
+    progress: 0.45,
+    lessonsCount: 6,
+    summary:
+      'Pelajari fondasi pemasaran digital mulai dari riset audiens, penyusunan funnel, hingga membaca laporan performa kampanye untuk kebutuhan industri.',
+    syllabus: [
+      '1. Pengenalan Digital Funnel & Customer Journey',
+      '2. Copywriting yang Menggerakkan Aksi',
+      '3. Struktur Kampanye Meta & Google Ads',
+      '4. Membaca Metrik CTR, CPC, dan Konversi',
+      '5. Studi Kasus Brand Lokal Sumatera Utara',
+      '6. Proyek Akhir & Evaluasi Portofolio',
+    ],
+  },
+  {
+    id: 'tr-2',
+    category: 'Produktivitas',
+    title: 'Upgrade Skill Excel & Analisis Data Kantor',
+    bannerHeadline: 'Upgrade skill\nExcel atau Data.',
+    instructor: 'Bagus Pratama · Senior Ops',
+    duration: '8 Modul · 5j 10m',
+    badgeLabel: 'Gratis',
+    darkBanner: false,
+    progress: 0.2,
+    lessonsCount: 8,
+    summary:
+      'Kuasai rumus wajib dunia kerja, pembersihan data cepat, Pivot Table dinamis, dan penyajian dashboard laporan siap presentasi.',
+    syllabus: [
+      '1. Pembersihan Data & Format Tabel Rapi',
+      '2. Rumus Logika: IF, IFS, COUNTIFS, SUMIFS',
+      '3. XLOOKUP & VLOOKUP untuk Rekonsiliasi Data',
+      '4. Pivot Table & Slicer Interaktif',
+      '5. Visualisasi Grafik Laporan Eksekutif',
+      '6. Simulasi Tes Kerja Staff Admin & Analyst',
+    ],
+  },
+  {
+    id: 'tr-3',
+    category: 'Persiapan Karier',
+    title: 'Strategi CV ATS & Simulasi Wawancara HRD',
+    bannerHeadline: 'Stand out.\nAce interviews.',
+    instructor: 'Maya Nasution · HRBP',
+    duration: '5 Modul · 2j 45m',
+    badgeLabel: 'Bersertifikat',
+    darkBanner: true,
+    progress: 1.0,
+    lessonsCount: 5,
+    summary:
+      'Susun CV yang lolos screening ATS dan latih jawaban wawancara berbasis metode STAR langsung dari praktisi HRD.',
+    syllabus: [
+      '1. Cara Kerja Sistem ATS di Perusahaan Besar',
+      '2. Menulis Pencapaian dengan Angka & Dampak',
+      '3. Teknik Menjawab Pertanyaan HRD dengan STAR',
+      '4. Negosiasi Gaji untuk Fresh Graduate',
+      '5. Ujian Akhir & Penerbitan Sertifikat',
+    ],
+  },
+];
+
 export const DEFAULT_JOBS = [];
 export const DEFAULT_POSTS = [];
 export const DEFAULT_REPORTS = [];
@@ -209,6 +277,7 @@ const DUMMY_JOB_IDS = new Map(DEMO_JOBS.map((j) => [j.id, j.title]));
 const DUMMY_POST_IDS = new Map(DEMO_POSTS.map((p) => [p.id, p.authorId]));
 const DUMMY_REPORT_IDS = new Set(DEMO_REPORTS.map((r) => r.id));
 const DUMMY_NOTIF_IDS = new Set(DEMO_NOTIFICATIONS.map((n) => n.id));
+const DUMMY_TRAINING_IDS = new Map(DEMO_TRAININGS.map((t) => [t.id, t.title]));
 
 export const MAX_POST_LENGTH = 1500;
 export const MAX_COMMENT_LENGTH = 500;
@@ -225,6 +294,7 @@ export class PortalDataStore {
     this.seedDemo = seedDemo;
     this.now = now;
     this.jobs = [];
+    this.trainings = [];
     this.posts = [];
     this.reports = [];
     this.notifications = [];
@@ -256,6 +326,13 @@ export class PortalDataStore {
           let changed = false;
           this.jobs = parsed.jobs.filter((j) => {
             if (!this.seedDemo && DUMMY_JOB_IDS.get(j?.id) === j?.title) {
+              changed = true;
+              return false;
+            }
+            return true;
+          });
+          this.trainings = (Array.isArray(parsed.trainings) ? parsed.trainings : []).filter((t) => {
+            if (!this.seedDemo && DUMMY_TRAINING_IDS.get(t?.id) === t?.title) {
               changed = true;
               return false;
             }
@@ -305,6 +382,7 @@ export class PortalDataStore {
     }
     if (this.seedDemo) {
       this.jobs = structuredClone(DEMO_JOBS);
+      this.trainings = structuredClone(DEMO_TRAININGS);
       this.posts = structuredClone(DEMO_POSTS);
       this.reports = structuredClone(DEMO_REPORTS);
       this.notifications = structuredClone(DEMO_NOTIFICATIONS);
@@ -321,6 +399,7 @@ export class PortalDataStore {
       };
     } else {
       this.jobs = [];
+      this.trainings = [];
       this.posts = [];
       this.reports = [];
       this.notifications = [];
@@ -340,6 +419,7 @@ export class PortalDataStore {
       JSON.stringify(
         {
           jobs: this.jobs,
+          trainings: this.trainings,
           posts: this.posts,
           reports: this.reports,
           notifications: this.notifications,
@@ -359,6 +439,7 @@ export class PortalDataStore {
     const isMod = actor?.role === 'admin' || actor?.role === 'staff';
     return {
       jobs: this.jobs,
+      trainings: this.trainings,
       posts: this.posts,
       reports: isMod ? this.reports : [],
       notifications: uid ? this.notifications.filter((n) => n.userId === uid) : [],
@@ -410,6 +491,92 @@ export class PortalDataStore {
       return { error: 'forbidden' };
     }
     this.jobs = this.jobs.filter((j) => j.id !== jobId);
+    this._save();
+    return { ok: true };
+  }
+
+  _sanitizeTraining(raw = {}, fallback = {}) {
+    const title = String(raw.title ?? fallback.title ?? '').trim().slice(0, 140);
+    const category =
+      String(raw.category ?? fallback.category ?? 'Umum').trim().slice(0, 60) || 'Umum';
+    const bannerHeadline =
+      String(raw.bannerHeadline ?? fallback.bannerHeadline ?? title).trim().slice(0, 140) || title;
+    const instructor = String(raw.instructor ?? fallback.instructor ?? '').trim().slice(0, 100);
+    const duration = String(raw.duration ?? fallback.duration ?? '').trim().slice(0, 60);
+    const badgeLabel =
+      String(raw.badgeLabel ?? fallback.badgeLabel ?? 'Gratis').trim().slice(0, 40) || 'Gratis';
+    const summary = String(raw.summary ?? fallback.summary ?? '').trim().slice(0, 2000);
+    const syllabusRaw = Array.isArray(raw.syllabus)
+      ? raw.syllabus
+      : Array.isArray(fallback.syllabus)
+        ? fallback.syllabus
+        : [];
+    const syllabus = syllabusRaw
+      .map((s) => String(s ?? '').trim())
+      .filter(Boolean)
+      .slice(0, 30);
+    const darkBanner =
+      typeof raw.darkBanner === 'boolean' ? raw.darkBanner : Boolean(fallback.darkBanner ?? true);
+    const parsedCount = Number(raw.lessonsCount ?? fallback.lessonsCount);
+    const lessonsCount =
+      Number.isFinite(parsedCount) && parsedCount > 0
+        ? Math.min(100, Math.round(parsedCount))
+        : Math.max(1, syllabus.length);
+    const progressRaw = Number(raw.progress ?? fallback.progress ?? 0);
+    const progress = Number.isFinite(progressRaw) ? Math.min(1, Math.max(0, progressRaw)) : 0;
+    return {
+      title,
+      category,
+      bannerHeadline,
+      instructor,
+      duration,
+      badgeLabel,
+      darkBanner,
+      progress,
+      lessonsCount,
+      summary,
+      syllabus,
+    };
+  }
+
+  addTraining(actor, training) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const clean = this._sanitizeTraining(training);
+    if (!clean.title) return { error: 'invalid_training' };
+    const created = {
+      ...clean,
+      id:
+        typeof training?.id === 'string' && training.id.trim()
+          ? training.id.trim()
+          : `tr-${Date.now()}-${randomBytes(2).toString('hex')}`,
+    };
+    this.trainings.unshift(created);
+    this._save();
+    return { training: created };
+  }
+
+  updateTraining(actor, trainingId, patch) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const idx = this.trainings.findIndex((t) => t.id === trainingId);
+    if (idx < 0) return { error: 'not_found' };
+    const clean = this._sanitizeTraining(patch, this.trainings[idx]);
+    if (!clean.title) return { error: 'invalid_training' };
+    this.trainings[idx] = { ...this.trainings[idx], ...clean, id: trainingId };
+    this._save();
+    return { training: this.trainings[idx] };
+  }
+
+  deleteTraining(actor, trainingId) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const before = this.trainings.length;
+    this.trainings = this.trainings.filter((t) => t.id !== trainingId);
+    if (this.trainings.length === before) return { error: 'not_found' };
     this._save();
     return { ok: true };
   }
