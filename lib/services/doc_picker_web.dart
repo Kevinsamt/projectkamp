@@ -122,7 +122,7 @@ Future<PickedDocumentFile?> pickDocumentFile() async {
   }).toJS;
   input.click();
 
-  final file = await completer.future.whenComplete(input.remove);
+  final file = await completer.future.whenComplete(() => input.remove());
   if (file == null) return null;
 
   var bytes = await _readFileBytes(file);
