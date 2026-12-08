@@ -1975,7 +1975,6 @@ test('modul pelatihan, submission tugas anggota, dan penilaian oleh admin/staff'
   }
 });
 
-<<<<<<< HEAD
 test('lowongan/pelatihan baru -> notifikasi prioritas ke anggota + flyer tersimpan', async () => {
   const { UserStore, DEMO_USERS } = await import('./user_store.mjs');
   const users = new UserStore({ initialUsers: DEMO_USERS.map((u) => ({ ...u })) });
@@ -2019,7 +2018,9 @@ test('lowongan/pelatihan baru -> notifikasi prioritas ke anggota + flyer tersimp
     );
   } finally {
     server.close();
-=======
+  }
+});
+
 test('CRUD perusahaan mitra (MoU) oleh admin/staff & sinkronisasi ke /api/portal serta lowongan', async () => {
   const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
   let clock = 1_700_000_000_000;
@@ -2133,6 +2134,5 @@ test('CRUD perusahaan mitra (MoU) oleh admin/staff & sinkronisasi ke /api/portal
     assert.equal(snapAfter.companies.some((c) => c.id === created.id), false);
   } finally {
     s.close();
->>>>>>> 112ae3ec2d1c04204c480b1468d2c480815c640f
   }
 });
