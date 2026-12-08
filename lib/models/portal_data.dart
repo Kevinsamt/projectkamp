@@ -640,7 +640,9 @@ class FeedPost {
       ],
       media: [
         for (final m in (json['media'] as List<dynamic>?) ?? const [])
-          if (m is Map<String, dynamic> && m['assetPath'] != null)
+          if (m is Map<String, dynamic> &&
+              (m['assetPath'] != null ||
+                  (m['data'] is String && (m['data'] as String).isNotEmpty)))
             PostMedia.fromJson(m),
       ],
     );

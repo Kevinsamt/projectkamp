@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -352,6 +353,22 @@ void main() {
       expect(deletedCalls, ['/api/posts/srv-post-1/comments/srv-c-1']);
     },
   );
+
+  test('FeedPost JSON round-trips compressed inline photo bytes', () {
+    final raw = Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]);
+    final original = FeedPost(
+      id: 'p-photo',
+      authorId: 'u-andi',
+      authorName: 'Andi Pratama',
+      content: '',
+      createdAgo: 'Baru saja',
+      category: PostCategory.berbagi,
+      media: [PostMedia(type: PostMediaType.image, bytes: raw)],
+    );
+    final decoded = FeedPost.fromJson(original.toJson());
+    expect(decoded.media, hasLength(1));
+    expect(decoded.media.single.bytes, raw);
+  });
 }
 
 /// Server palsu untuk sesi: login selalu berhasil (bukti OTP dianggap sah),
