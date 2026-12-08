@@ -90,9 +90,20 @@ class _ApplicationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lowerStatus = application.status.toLowerCase();
+    final isRejected = lowerStatus == 'ditolak';
+    final isAccepted = lowerStatus == 'diterima';
     final isInterview = application.stepIndex >= 2;
-    final pillBg = isInterview ? AppColors.emeraldSoft : AppColors.amberSoft;
-    final pillFg = isInterview ? AppColors.emerald : AppColors.amber;
+    final pillBg = isRejected
+        ? AppColors.dangerSoft
+        : (isAccepted || isInterview)
+        ? AppColors.emeraldSoft
+        : AppColors.amberSoft;
+    final pillFg = isRejected
+        ? AppColors.danger
+        : (isAccepted || isInterview)
+        ? AppColors.emerald
+        : AppColors.amber;
 
     return InkWell(
       onTap: onTap,

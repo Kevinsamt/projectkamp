@@ -306,26 +306,27 @@ class _CompanyDirectoryCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.blueSoft,
-                          borderRadius: BorderRadius.circular(
-                            AppRadius.control,
+                      if (company.alumniCount > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.blueSoft,
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.control,
+                            ),
+                          ),
+                          child: Text(
+                            '${company.alumniCount} alumni bergabung',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.blue,
+                            ),
                           ),
                         ),
-                        child: Text(
-                          '${company.alumniCount} alumni bergabung',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.blue,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ],
@@ -477,10 +478,11 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                         icon: Icons.handshake_outlined,
                         label: 'MoU: ${company.mouNumber}',
                       ),
-                    _DarkChip(
-                      icon: Icons.people_outline_rounded,
-                      label: '${company.alumniCount} Alumni di PT ini',
-                    ),
+                    if (company.alumniCount > 0)
+                      _DarkChip(
+                        icon: Icons.people_outline_rounded,
+                        label: '${company.alumniCount} Alumni di PT ini',
+                      ),
                   ],
                 ),
               ],
@@ -501,12 +503,15 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                   label: 'Alamat Kantor',
                   value: company.address,
                 ),
-                const Divider(height: 20, color: AppColors.divider),
-                _InfoRow(
-                  icon: Icons.groups_outlined,
-                  label: 'Skala Perusahaan',
-                  value: company.employeeCount,
-                ),
+                if (company.employeeCount.trim().isNotEmpty &&
+                    company.employeeCount.trim() != '-') ...[
+                  const Divider(height: 20, color: AppColors.divider),
+                  _InfoRow(
+                    icon: Icons.groups_outlined,
+                    label: 'Skala Perusahaan',
+                    value: company.employeeCount,
+                  ),
+                ],
                 const Divider(height: 20, color: AppColors.divider),
                 _InfoRow(
                   icon: Icons.calendar_today_outlined,

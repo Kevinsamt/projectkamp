@@ -2136,3 +2136,24 @@ test('CRUD perusahaan mitra (MoU) oleh admin/staff & sinkronisasi ke /api/portal
     s.close();
   }
 });
+
+test('deleteJob menghapus lamaran, bookmark, dan notifikasi terkait agar tidak tertinggal di Lamaran Saya', async () => {
+  const { UserStore, DEMO_USERS } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+  const users = new UserStore({ initialUsers: DEMO_USERS.map((u) => ({ ...u })) });
+  const portal = new PortalDataStore({ seedDemo: true });
+  const admin = { id: 'u-admin', role: 'admin', status: 'active' };
+  const andi = { id: 'u-andi', role: 'anggota', status: 'active' };
+
+  // Simulasikan ada lamaran + tersimpan untuk job-2, lalu job-2 dihapus oleh admin.
+  assert.equal(portal.snapshotFor(andi).applications.some((a) => a.job.id === 'job-2'), true);
+  assert.equal(portal.snapshotFor(andi).savedJobIds.includes('job-1'), true);
+
+  portal.deleteJob(admin, 'job-2');
+  assert.equal(portal.snapshotFor(andi).applications.some((a) => a.job.id === 'job-2'), false);
+  assert.equal(portal.allApplications().some((a) => a.jobId === 'job-2'), false);
+
+  portal.deleteJob(admin, 'job-1');
+  assert.equal(portal.snapshotFor(andi).savedJobIds.includes('job-1'), false);
+  assert.ok(users);
+});

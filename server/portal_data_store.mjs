@@ -473,6 +473,7 @@ export class PortalDataStore {
               changed = true;
             }
           }
+          if (this._pruneOrphanedJobRefs()) changed = true;
           if (changed) this._save();
           return;
         }
@@ -560,6 +561,7 @@ export class PortalDataStore {
             .filter((s) => s.userId === uid)
             .map((s) => this._publicSubmission(s))
         : [];
+    const liveJobIds = new Set(this.jobs.map((j) => j.id));
     return {
       jobs: this.jobs,
       companies: this.companies,
@@ -567,8 +569,12 @@ export class PortalDataStore {
       posts: this.posts,
       reports: isMod ? this.reports : [],
       notifications: uid ? this.notifications.filter((n) => n.userId === uid) : [],
-      savedJobIds: uid ? (this.savedByUser[uid] ?? []) : [],
-      applications: uid ? (this.applicationsByUser[uid] ?? []) : [],
+      savedJobIds: uid
+        ? (this.savedByUser[uid] ?? []).filter((id) => liveJobIds.has(id))
+        : [],
+      applications: uid
+        ? (this.applicationsByUser[uid] ?? []).filter((a) => liveJobIds.has(a?.job?.id))
+        : [],
       trainingSubmissions: visibleSubmissions,
       trainingProgress: uid ? (this.trainingProgressByUser[uid] ?? {}) : {},
     };
@@ -760,11 +766,39 @@ export class PortalDataStore {
     return { job: this.jobs[idx] };
   }
 
+  _pruneOrphanedJobRefs() {
+    const liveJobIds = new Set(this.jobs.map((j) => j.id));
+    let changed = false;
+    for (const [uid, apps] of Object.entries(this.applicationsByUser)) {
+      const kept = (Array.isArray(apps) ? apps : []).filter((a) =>
+        liveJobIds.has(a?.job?.id),
+      );
+      if (kept.length !== (apps?.length ?? 0)) {
+        changed = true;
+        if (kept.length > 0) this.applicationsByUser[uid] = kept;
+        else delete this.applicationsByUser[uid];
+      }
+    }
+    for (const [uid, saved] of Object.entries(this.savedByUser)) {
+      const kept = (Array.isArray(saved) ? saved : []).filter((id) =>
+        liveJobIds.has(id),
+      );
+      if (kept.length !== (saved?.length ?? 0)) {
+        changed = true;
+        if (kept.length > 0) this.savedByUser[uid] = kept;
+        else delete this.savedByUser[uid];
+      }
+    }
+    return changed;
+  }
+
   deleteJob(actor, jobId) {
     if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
       return { error: 'forbidden' };
     }
     this.jobs = this.jobs.filter((j) => j.id !== jobId);
+    this._pruneOrphanedJobRefs();
+    this.notifications = this.notifications.filter((n) => n.jobId !== jobId);
     this._save();
     return { ok: true };
   }
@@ -1085,9 +1119,11 @@ export class PortalDataStore {
 
   /** Semua lamaran lintas anggota (untuk admin/staff). */
   allApplications() {
+    const liveJobIds = new Set(this.jobs.map((j) => j.id));
     const out = [];
     for (const [userId, apps] of Object.entries(this.applicationsByUser)) {
       for (const a of apps) {
+        if (!liveJobIds.has(a.job?.id)) continue;
         out.push({
           userId,
           jobId: a.job?.id ?? '',

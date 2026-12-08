@@ -553,15 +553,20 @@ class PortalStore extends ChangeNotifier {
           ..addAll(snap.reports);
       }
       if (_authToken != null && _currentUser != null) {
+        final liveJobIds = {for (final j in snap.jobs) j.id};
+        final liveApps = [
+          for (final a in snap.applications)
+            if (liveJobIds.contains(a.job.id)) a,
+        ];
         savedJobIds
           ..clear()
-          ..addAll(snap.savedJobIds);
+          ..addAll(snap.savedJobIds.where(liveJobIds.contains));
         applications
           ..clear()
-          ..addAll(snap.applications);
+          ..addAll(liveApps);
         appliedJobIds
           ..clear()
-          ..addAll(snap.applications.map((a) => a.job.id));
+          ..addAll(liveApps.map((a) => a.job.id));
         _notifications
           ..removeWhere((n) => n.userId == _currentUser!.id)
           ..insertAll(0, snap.notifications);
@@ -697,6 +702,9 @@ class PortalStore extends ChangeNotifier {
   void deleteJob(String jobId) {
     if (!(_currentUser?.canModerate ?? false)) return;
     _jobs.removeWhere((j) => j.id == jobId);
+    applications.removeWhere((a) => a.job.id == jobId);
+    appliedJobIds.remove(jobId);
+    savedJobIds.remove(jobId);
     notifyListeners();
     final api = userApi;
     final token = _authToken;
