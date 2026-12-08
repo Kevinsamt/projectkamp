@@ -28,7 +28,8 @@ class JobDetailPage extends StatefulWidget {
 
 class _JobDetailPageState extends State<JobDetailPage> {
   void _openCompanyProfile() {
-    final company = findCompanyById(widget.job.companyId);
+    final store = PortalScope.read(context);
+    final company = store.companyById(widget.job.companyId);
     if (company == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -53,9 +54,9 @@ class _JobDetailPageState extends State<JobDetailPage> {
   @override
   Widget build(BuildContext context) {
     // Berlangganan store: tampilan ikut berubah setelah login / melamar.
-    PortalScope.of(context);
+    final store = PortalScope.of(context);
     final job = widget.job;
-    final company = findCompanyById(job.companyId);
+    final company = store.companyById(job.companyId);
     final isSaved = widget.savedJobIds.contains(job.id);
     final isApplied = widget.appliedJobIds.contains(job.id);
 
@@ -102,6 +103,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                       logoText: job.logoText,
                       logoSubtext: job.logoSubtext,
                       logoColor: job.logoColor,
+                      logoImage: job.logoImage,
                       size: 54,
                     ),
                     const SizedBox(width: 14),
@@ -160,6 +162,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                       logoText: company.logoText,
                       logoSubtext: company.logoSubtext,
                       logoColor: company.logoColor,
+                      logoImage: company.logoImage,
                       size: 46,
                     ),
                     const SizedBox(width: 12),

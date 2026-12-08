@@ -268,6 +268,85 @@ export const DEMO_TRAININGS = [
   },
 ];
 
+export const DEMO_COMPANIES = [
+  {
+    id: 'pt-bank-sumut',
+    name: 'PT Bank Sumut',
+    industry: 'Perbankan & Layanan Keuangan',
+    location: 'Medan, Sumatera Utara',
+    address: 'Jl. Imam Bonjol No. 18, Medan Kota, Sumatera Utara',
+    employeeCount: '-',
+    foundedYear: '1961',
+    website: 'banksumut.co.id',
+    about:
+      'PT Bank Pembangunan Daerah Sumatera Utara (Bank Sumut) merupakan bank daerah terkemuka yang mendorong transformasi layanan perbankan digital, pembiayaan UMKM, dan pengembangan talenta muda di Sumatera Utara.',
+    alumniCount: 38,
+    isOfficialPartner: true,
+    badgeLabel: 'Mitra Resmi Aspirasi',
+    mouNumber: '',
+    logoText: '»',
+    logoSubtext: 'banksumut',
+    logoColor: 0xff1d4ed8,
+  },
+  {
+    id: 'pt-musim-mas',
+    name: 'PT Musim Mas',
+    industry: 'Agribisnis & Manufaktur Terintegrasi',
+    location: 'Medan, Sumatera Utara',
+    address: 'Jl. KL. Yos Sudarso Km 7.8, Tanjung Mulia, Medan',
+    employeeCount: '-',
+    foundedYear: '1972',
+    website: 'musimmas.com',
+    about:
+      'PT Musim Mas adalah perusahaan agribisnis terintegrasi dengan jaringan operasional global yang berpusat di Medan, berfokus pada hilirisasi berkelanjutan, logistik, dan efisiensi rantai pasok.',
+    alumniCount: 54,
+    isOfficialPartner: true,
+    badgeLabel: 'Alumni Referral',
+    mouNumber: '',
+    logoText: 'M',
+    logoSubtext: 'MUSIM MAS',
+    logoColor: 0xff059669,
+  },
+  {
+    id: 'ruang-karya-digital',
+    name: 'Ruang Karya Digital',
+    industry: 'Teknologi & Produk Digital',
+    location: 'Jakarta Selatan / Remote',
+    address: 'Jl. Kemang Raya No. 42, Jakarta Selatan',
+    employeeCount: '-',
+    foundedYear: '2019',
+    website: 'ruangkarya.id',
+    about:
+      'Studio dan perusahaan produk digital yang membangun solusi SaaS edukasi dan platform produktivitas bagi perusahaan serta perguruan tinggi di Indonesia.',
+    alumniCount: 19,
+    isOfficialPartner: false,
+    badgeLabel: 'Alumni Referral',
+    mouNumber: '',
+    logoText: 'RK',
+    logoSubtext: 'DIGITAL',
+    logoColor: 0xff0f766e,
+  },
+  {
+    id: 'pt-pelindo',
+    name: 'PT Pelindo Multi Terminal',
+    industry: 'Logistik & Kepelabuhanan',
+    location: 'Medan, Sumatera Utara',
+    address: 'Jl. Pelabuhan II No. 1, Belawan, Medan',
+    employeeCount: '-',
+    foundedYear: '2021',
+    website: 'pelindomultiterminal.co.id',
+    about:
+      'Subholding BUMN kepelabuhanan yang mengelola terminal non-petikemas di seluruh Indonesia dengan fokus digitalisasi operasi pelabuhan dan analisis kinerja rantai logistik.',
+    alumniCount: 27,
+    isOfficialPartner: true,
+    badgeLabel: 'Mitra Resmi Aspirasi',
+    mouNumber: '',
+    logoText: 'P',
+    logoSubtext: 'PELINDO',
+    logoColor: 0xff0d253f,
+  },
+];
+
 export const DEFAULT_JOBS = [];
 export const DEFAULT_POSTS = [];
 export const DEFAULT_REPORTS = [];
@@ -278,6 +357,7 @@ const DUMMY_POST_IDS = new Map(DEMO_POSTS.map((p) => [p.id, p.authorId]));
 const DUMMY_REPORT_IDS = new Set(DEMO_REPORTS.map((r) => r.id));
 const DUMMY_NOTIF_IDS = new Set(DEMO_NOTIFICATIONS.map((n) => n.id));
 const DUMMY_TRAINING_IDS = new Map(DEMO_TRAININGS.map((t) => [t.id, t.title]));
+const DUMMY_COMPANY_IDS = new Map(DEMO_COMPANIES.map((c) => [c.id, c.name]));
 
 export const MAX_POST_LENGTH = 1500;
 export const MAX_COMMENT_LENGTH = 500;
@@ -296,6 +376,7 @@ export class PortalDataStore {
     this.seedDemo = seedDemo;
     this.now = now;
     this.jobs = [];
+    this.companies = [];
     this.trainings = [];
     this.posts = [];
     this.reports = [];
@@ -330,6 +411,13 @@ export class PortalDataStore {
           let changed = false;
           this.jobs = parsed.jobs.filter((j) => {
             if (!this.seedDemo && DUMMY_JOB_IDS.get(j?.id) === j?.title) {
+              changed = true;
+              return false;
+            }
+            return true;
+          });
+          this.companies = (Array.isArray(parsed.companies) ? parsed.companies : []).filter((c) => {
+            if (!this.seedDemo && DUMMY_COMPANY_IDS.get(c?.id) === c?.name) {
               changed = true;
               return false;
             }
@@ -394,6 +482,7 @@ export class PortalDataStore {
     }
     if (this.seedDemo) {
       this.jobs = structuredClone(DEMO_JOBS);
+      this.companies = structuredClone(DEMO_COMPANIES);
       this.trainings = structuredClone(DEMO_TRAININGS);
       this.posts = structuredClone(DEMO_POSTS);
       this.reports = structuredClone(DEMO_REPORTS);
@@ -411,6 +500,7 @@ export class PortalDataStore {
       };
     } else {
       this.jobs = [];
+      this.companies = [];
       this.trainings = [];
       this.posts = [];
       this.reports = [];
@@ -433,6 +523,7 @@ export class PortalDataStore {
       JSON.stringify(
         {
           jobs: this.jobs,
+          companies: this.companies,
           trainings: this.trainings,
           posts: this.posts,
           reports: this.reports,
@@ -471,6 +562,7 @@ export class PortalDataStore {
         : [];
     return {
       jobs: this.jobs,
+      companies: this.companies,
       trainings: this.trainings,
       posts: this.posts,
       reports: isMod ? this.reports : [],
@@ -520,6 +612,134 @@ export class PortalDataStore {
     this.jobs.unshift(created);
     this._save();
     return { job: created };
+  }
+
+  _sanitizeCompany(raw = {}, fallback = {}) {
+    const name = String(raw.name ?? fallback.name ?? '').trim().slice(0, 120);
+    const industry =
+      String(raw.industry ?? fallback.industry ?? 'Umum').trim().slice(0, 100) || 'Umum';
+    const location = String(raw.location ?? fallback.location ?? '').trim().slice(0, 120);
+    const address = String(raw.address ?? fallback.address ?? location).trim().slice(0, 300);
+    const employeeCount =
+      String(raw.employeeCount ?? fallback.employeeCount ?? '-').trim().slice(0, 40) || '-';
+    const foundedYear =
+      String(raw.foundedYear ?? fallback.foundedYear ?? '-').trim().slice(0, 20) || '-';
+    const website =
+      String(raw.website ?? fallback.website ?? '-').trim().slice(0, 180) || '-';
+    const about = String(raw.about ?? fallback.about ?? '').trim().slice(0, 2000);
+    const alumniRaw = Number(raw.alumniCount ?? fallback.alumniCount ?? 0);
+    const alumniCount = Number.isFinite(alumniRaw) ? Math.max(0, Math.round(alumniRaw)) : 0;
+    const isOfficialPartner =
+      typeof raw.isOfficialPartner === 'boolean'
+        ? raw.isOfficialPartner
+        : Boolean(fallback.isOfficialPartner ?? true);
+    const badgeLabel =
+      String(
+        raw.badgeLabel ??
+          fallback.badgeLabel ??
+          (isOfficialPartner ? 'Mitra Resmi MoU' : 'Alumni Referral'),
+      )
+        .trim()
+        .slice(0, 60) || (isOfficialPartner ? 'Mitra Resmi MoU' : 'Alumni Referral');
+    const mouNumber = String(raw.mouNumber ?? fallback.mouNumber ?? '').trim().slice(0, 120);
+    const words = name
+      .split(/\s+/)
+      .filter((w) => w && w.toUpperCase() !== 'PT' && w.toUpperCase() !== 'CV');
+    const autoInitials = words
+      .slice(0, 2)
+      .map((w) => w[0].toUpperCase())
+      .join('') || (name ? name[0].toUpperCase() : 'PT');
+    const logoText = String(raw.logoText ?? fallback.logoText ?? autoInitials).trim().slice(0, 6) || autoInitials;
+    const logoSubtext =
+      String(raw.logoSubtext ?? fallback.logoSubtext ?? (words[0] || name).toUpperCase())
+        .trim()
+        .slice(0, 18);
+    const colorRaw = Number(raw.logoColor ?? fallback.logoColor ?? 0xffc62828);
+    const logoColor = Number.isFinite(colorRaw) ? (colorRaw >>> 0) : 0xffc62828;
+    const rawLogoImg =
+      typeof raw.logoImage === 'string'
+        ? raw.logoImage.trim()
+        : typeof fallback.logoImage === 'string'
+          ? fallback.logoImage.trim()
+          : '';
+    const logoImage =
+      rawLogoImg.startsWith('data:image/') && rawLogoImg.length <= 400_000
+        ? rawLogoImg
+        : '';
+    return {
+      name,
+      industry,
+      location,
+      address,
+      employeeCount,
+      foundedYear,
+      website,
+      about,
+      alumniCount,
+      isOfficialPartner,
+      badgeLabel,
+      mouNumber,
+      logoText,
+      logoSubtext,
+      logoColor,
+      logoImage,
+    };
+  }
+
+  addCompany(actor, company) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const clean = this._sanitizeCompany(company);
+    if (!clean.name) return { error: 'invalid_company' };
+    const created = {
+      ...clean,
+      id:
+        typeof company?.id === 'string' && company.id.trim()
+          ? company.id.trim()
+          : `pt-${Date.now()}-${randomBytes(2).toString('hex')}`,
+    };
+    this.companies.unshift(created);
+    this._save();
+    return { company: created };
+  }
+
+  updateCompany(actor, companyId, patch) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const idx = this.companies.findIndex((c) => c.id === companyId);
+    if (idx < 0) return { error: 'not_found' };
+    const clean = this._sanitizeCompany(patch, this.companies[idx]);
+    if (!clean.name) return { error: 'invalid_company' };
+    const updated = { ...this.companies[idx], ...clean, id: companyId };
+    this.companies[idx] = updated;
+    this.jobs = this.jobs.map((j) =>
+      j.companyId === companyId
+        ? {
+            ...j,
+            company: updated.name,
+            badgeLabel: updated.badgeLabel,
+            logoText: updated.logoText,
+            logoSubtext: updated.logoSubtext,
+            logoColor: updated.logoColor,
+            logoImage: updated.logoImage,
+          }
+        : j,
+    );
+    this._save();
+    return { company: updated };
+  }
+
+  deleteCompany(actor, companyId) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const before = this.companies.length;
+    this.companies = this.companies.filter((c) => c.id !== companyId);
+    if (this.companies.length === before) return { error: 'not_found' };
+    this._save();
+    return { ok: true };
   }
 
   updateJob(actor, jobId, patch) {

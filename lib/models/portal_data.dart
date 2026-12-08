@@ -464,6 +464,8 @@ class CompanyInfo {
     required this.logoText,
     required this.logoSubtext,
     required this.logoColor,
+    this.mouNumber = '',
+    this.logoImage = '',
   });
 
   final String id;
@@ -481,6 +483,53 @@ class CompanyInfo {
   final String logoText;
   final String logoSubtext;
   final Color logoColor;
+  final String mouNumber;
+  final String logoImage;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'industry': industry,
+    'location': location,
+    'address': address,
+    'employeeCount': employeeCount,
+    'foundedYear': foundedYear,
+    'website': website,
+    'about': about,
+    'alumniCount': alumniCount,
+    'isOfficialPartner': isOfficialPartner,
+    'badgeLabel': badgeLabel,
+    'mouNumber': mouNumber,
+    'logoText': logoText,
+    'logoSubtext': logoSubtext,
+    'logoColor': logoColor.toARGB32(),
+    'logoImage': logoImage,
+  };
+
+  factory CompanyInfo.fromJson(Map<String, dynamic> json) {
+    final colorRaw = json['logoColor'];
+    final colorVal = colorRaw is num ? colorRaw.toInt() : 0xFFC62828;
+    final alumniRaw = json['alumniCount'];
+    return CompanyInfo(
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      industry: (json['industry'] as String?) ?? 'Umum',
+      location: (json['location'] as String?) ?? '',
+      address: (json['address'] as String?) ?? '',
+      employeeCount: (json['employeeCount'] as String?) ?? '-',
+      foundedYear: (json['foundedYear'] as String?) ?? '-',
+      website: (json['website'] as String?) ?? '-',
+      about: (json['about'] as String?) ?? '',
+      alumniCount: alumniRaw is num ? alumniRaw.toInt() : 0,
+      isOfficialPartner: (json['isOfficialPartner'] as bool?) ?? true,
+      badgeLabel: (json['badgeLabel'] as String?) ?? 'Mitra Resmi MoU',
+      mouNumber: (json['mouNumber'] as String?) ?? '',
+      logoText: (json['logoText'] as String?) ?? 'PT',
+      logoSubtext: (json['logoSubtext'] as String?) ?? '',
+      logoColor: Color(colorVal),
+      logoImage: (json['logoImage'] as String?) ?? '',
+    );
+  }
 }
 
 class JobItem {
@@ -502,7 +551,11 @@ class JobItem {
     required this.requirements,
     required this.benefits,
     this.verified = true,
+<<<<<<< HEAD
     this.flyerData = '',
+=======
+    this.logoImage = '',
+>>>>>>> 112ae3ec2d1c04204c480b1468d2c480815c640f
   });
 
   final String id;
@@ -522,16 +575,23 @@ class JobItem {
   final List<String> requirements;
   final List<String> benefits;
   final bool verified;
+  final String logoImage;
 
   /// Flyer/desain lowongan (base64 gambar terkompres), opsional. Diunggah staff.
   final String flyerData;
 
   JobItem copyWith({
     String? title,
+    String? company,
     String? location,
     String? workType,
     String? workMode,
     String? postedAgo,
+    String? badgeLabel,
+    String? logoText,
+    String? logoSubtext,
+    Color? logoColor,
+    String? logoImage,
     String? description,
     List<String>? requirements,
     List<String>? benefits,
@@ -541,16 +601,17 @@ class JobItem {
       id: id,
       companyId: companyId,
       title: title ?? this.title,
-      company: company,
+      company: company ?? this.company,
       location: location ?? this.location,
       workType: workType ?? this.workType,
       workMode: workMode ?? this.workMode,
       postedAgo: postedAgo ?? this.postedAgo,
       badgeType: badgeType,
-      badgeLabel: badgeLabel,
-      logoText: logoText,
-      logoSubtext: logoSubtext,
-      logoColor: logoColor,
+      badgeLabel: badgeLabel ?? this.badgeLabel,
+      logoText: logoText ?? this.logoText,
+      logoSubtext: logoSubtext ?? this.logoSubtext,
+      logoColor: logoColor ?? this.logoColor,
+      logoImage: logoImage ?? this.logoImage,
       description: description ?? this.description,
       requirements: requirements ?? this.requirements,
       benefits: benefits ?? this.benefits,
@@ -573,6 +634,7 @@ class JobItem {
     'logoText': logoText,
     'logoSubtext': logoSubtext,
     'logoColor': logoColor.toARGB32(),
+    'logoImage': logoImage,
     'description': description,
     'requirements': requirements,
     'benefits': benefits,
@@ -603,6 +665,7 @@ class JobItem {
       logoText: '${json['logoText'] ?? ''}',
       logoSubtext: '${json['logoSubtext'] ?? ''}',
       logoColor: Color(colorRaw is int ? colorRaw : 0xFF0D253F),
+      logoImage: '${json['logoImage'] ?? ''}',
       description: '${json['description'] ?? ''}',
       requirements: [
         for (final r in (json['requirements'] as List<dynamic>?) ?? const [])

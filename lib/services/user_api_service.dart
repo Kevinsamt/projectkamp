@@ -13,6 +13,7 @@ class PortalSnapshot {
     required this.notifications,
     required this.savedJobIds,
     required this.applications,
+    this.companies = const [],
     this.trainings = const [],
     this.trainingSubmissions = const [],
     this.trainingProgress = const {},
@@ -24,6 +25,7 @@ class PortalSnapshot {
   final List<AppNotification> notifications;
   final Set<String> savedJobIds;
   final List<ApplicationItem> applications;
+  final List<CompanyInfo> companies;
   final List<TrainingItem> trainings;
   final List<TrainingSubmission> trainingSubmissions;
   final Map<String, List<String>> trainingProgress;
@@ -43,6 +45,10 @@ class PortalSnapshot {
       jobs: [
         for (final j in (json['jobs'] as List<dynamic>?) ?? const [])
           if (j is Map<String, dynamic>) JobItem.fromJson(j),
+      ],
+      companies: [
+        for (final c in (json['companies'] as List<dynamic>?) ?? const [])
+          if (c is Map<String, dynamic>) CompanyInfo.fromJson(c),
       ],
       trainings: [
         for (final t in (json['trainings'] as List<dynamic>?) ?? const [])
@@ -489,6 +495,44 @@ class UserApiService {
         headers: _headers(token),
       )
       .timeout(_timeout);
+
+  Future<CompanyInfo?> createCompany(String token, CompanyInfo item) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/companies'),
+          headers: _headers(token),
+          body: jsonEncode(item.toJson()),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 201) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['company'];
+    return raw is Map<String, dynamic> ? CompanyInfo.fromJson(raw) : null;
+  }
+
+  Future<CompanyInfo?> updateCompany(String token, CompanyInfo item) async {
+    final res = await _client
+        .patch(
+          Uri.parse('$_baseUrl/companies/${Uri.encodeComponent(item.id)}'),
+          headers: _headers(token),
+          body: jsonEncode(item.toJson()),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['company'];
+    return raw is Map<String, dynamic> ? CompanyInfo.fromJson(raw) : null;
+  }
+
+  Future<bool> deleteCompany(String token, String companyId) async {
+    final res = await _client
+        .delete(
+          Uri.parse('$_baseUrl/companies/${Uri.encodeComponent(companyId)}'),
+          headers: _headers(token),
+        )
+        .timeout(_timeout);
+    return res.statusCode == 200;
+  }
 
   Future<TrainingItem?> createTraining(String token, TrainingItem item) async {
     final res = await _client

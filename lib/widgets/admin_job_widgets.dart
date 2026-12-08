@@ -38,6 +38,7 @@ class AdminJobCard extends StatelessWidget {
                   logoText: job.logoText,
                   logoSubtext: job.logoSubtext,
                   logoColor: job.logoColor,
+                  logoImage: job.logoImage,
                   size: 40,
                 ),
                 const SizedBox(width: 12),

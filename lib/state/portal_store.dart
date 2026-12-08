@@ -29,6 +29,7 @@ class PortalStore extends ChangeNotifier {
     if (this.seedDemo) {
       _users.addAll(sampleUsers);
       _jobs.addAll(sampleJobs);
+      _companies.addAll(sampleCompanies);
       _trainings.addAll(sampleTrainings);
       for (final u in sampleUsers) {
         _passwords[u.id] = 'pamas123';
@@ -519,6 +520,9 @@ class PortalStore extends ChangeNotifier {
       _jobs
         ..clear()
         ..addAll(snap.jobs);
+      _companies
+        ..clear()
+        ..addAll(snap.companies);
       _trainings
         ..clear()
         ..addAll(snap.trainings);
@@ -706,6 +710,96 @@ class PortalStore extends ChangeNotifier {
     if (index < 0) return;
     _jobs[index] = change(_jobs[index]);
     notifyListeners();
+  }
+
+  // ------------------------------------------------ Mitra Perusahaan (MoU)
+
+  final List<CompanyInfo> _companies = [];
+
+  List<CompanyInfo> get companies => List.unmodifiable(_companies);
+
+  CompanyInfo? companyById(String companyId) {
+    for (final c in _companies) {
+      if (c.id == companyId) return c;
+    }
+    if (seedDemo) return findCompanyById(companyId);
+    return null;
+  }
+
+  /// Tambah perusahaan mitra / MoU (khusus admin & staff).
+  CompanyInfo? postCompany(CompanyInfo item) {
+    if (!(_currentUser?.canModerate ?? false)) return null;
+    final created = CompanyInfo(
+      id: item.id.isNotEmpty ? item.id : _nextId('pt'),
+      name: item.name.trim(),
+      industry: item.industry.trim().isEmpty ? 'Umum' : item.industry.trim(),
+      location: item.location.trim(),
+      address: item.address.trim().isEmpty
+          ? item.location.trim()
+          : item.address.trim(),
+      employeeCount: item.employeeCount.trim().isEmpty
+          ? '-'
+          : item.employeeCount.trim(),
+      foundedYear: item.foundedYear.trim().isEmpty
+          ? '-'
+          : item.foundedYear.trim(),
+      website: item.website.trim().isEmpty ? '-' : item.website.trim(),
+      about: item.about.trim(),
+      alumniCount: item.alumniCount,
+      isOfficialPartner: item.isOfficialPartner,
+      badgeLabel: item.badgeLabel.trim().isEmpty
+          ? (item.isOfficialPartner ? 'Mitra Resmi MoU' : 'Alumni Referral')
+          : item.badgeLabel.trim(),
+      mouNumber: item.mouNumber.trim(),
+      logoText: item.logoText.trim().isEmpty ? 'PT' : item.logoText.trim(),
+      logoSubtext: item.logoSubtext.trim(),
+      logoColor: item.logoColor,
+      logoImage: item.logoImage.trim(),
+    );
+    _companies.insert(0, created);
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.createCompany(token, created).catchError((_) => null));
+    }
+    return created;
+  }
+
+  void updateCompany(CompanyInfo updated) {
+    if (!(_currentUser?.canModerate ?? false)) return;
+    final idx = _companies.indexWhere((c) => c.id == updated.id);
+    if (idx < 0) return;
+    _companies[idx] = updated;
+    for (var i = 0; i < _jobs.length; i++) {
+      if (_jobs[i].companyId == updated.id) {
+        _jobs[i] = _jobs[i].copyWith(
+          company: updated.name,
+          badgeLabel: updated.badgeLabel,
+          logoText: updated.logoText,
+          logoSubtext: updated.logoSubtext,
+          logoColor: updated.logoColor,
+          logoImage: updated.logoImage,
+        );
+      }
+    }
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.updateCompany(token, updated).catchError((_) => null));
+    }
+  }
+
+  void deleteCompany(String companyId) {
+    if (!(_currentUser?.canModerate ?? false)) return;
+    _companies.removeWhere((c) => c.id == companyId);
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.deleteCompany(token, companyId).catchError((_) => false));
+    }
   }
 
   // --------------------------------------------------- Kelas Pelatihan
@@ -2024,12 +2118,13 @@ class JobDraft {
       badgeType: partner?.isOfficialPartner ?? false
           ? JobBadgeType.officialPartner
           : JobBadgeType.alumniReferral,
-      badgeLabel: partner?.isOfficialPartner ?? false
-          ? 'Mitra Resmi Aspirasi'
+      badgeLabel: partner != null
+          ? partner.badgeLabel
           : 'Alumni Referral',
       logoText: partner?.logoText ?? (initials.isEmpty ? '?' : initials),
       logoSubtext: partner?.logoSubtext ?? '',
       logoColor: partner?.logoColor ?? AppColors.accent,
+      logoImage: partner?.logoImage ?? '',
       description: description.trim(),
       requirements: requirements,
       benefits: benefits,

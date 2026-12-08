@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/job_detail_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Full-page directory listing partner PTs and alumni network companies.
 class CompaniesListPage extends StatefulWidget {
@@ -58,16 +60,26 @@ class _CompaniesListPageState extends State<CompaniesListPage> {
         logoText: job.logoText,
         logoSubtext: job.logoSubtext,
         logoColor: job.logoColor,
+        logoImage: job.logoImage,
       );
     }
     return byKey.values.toList();
   }
 
+  List<CompanyInfo> _mergedCompanies(PortalStore store) {
+    final byId = <String, CompanyInfo>{
+      for (final c in store.companies) c.id: c,
+    };
+    for (final derived in _deriveCompaniesFromJobs()) {
+      byId.putIfAbsent(derived.id, () => derived);
+    }
+    return byId.values.toList();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final seedDemo = PortalScope.of(context).seedDemo;
-    final sourceCompanies =
-        seedDemo ? sampleCompanies : _deriveCompaniesFromJobs();
+    final store = PortalScope.of(context);
+    final sourceCompanies = _mergedCompanies(store);
     final query = _searchController.text.trim().toLowerCase();
     final filtered = sourceCompanies.where((company) {
       if (query.isEmpty) return true;
@@ -222,6 +234,7 @@ class _CompanyDirectoryCard extends StatelessWidget {
               logoText: company.logoText,
               logoSubtext: company.logoSubtext,
               logoColor: company.logoColor,
+              logoImage: company.logoImage,
               size: 52,
             ),
             const SizedBox(width: 14),
@@ -350,12 +363,37 @@ class CompanyDetailPage extends StatefulWidget {
 }
 
 class _CompanyDetailPageState extends State<CompanyDetailPage> {
+  bool _hasWebsite(String raw) {
+    final t = raw.trim();
+    return t.isNotEmpty && t != '-';
+  }
+
+  Uri? _websiteUri(String raw) {
+    final t = raw.trim();
+    if (!_hasWebsite(t)) return null;
+    final withScheme =
+        (t.startsWith('http://') || t.startsWith('https://')) ? t : 'https://$t';
+    return Uri.tryParse(withScheme);
+  }
+
+  Future<void> _openWebsite(String raw) async {
+    final uri = _websiteUri(raw);
+    if (uri == null ||
+        !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      await Clipboard.setData(ClipboardData(text: raw.trim()));
+      if (mounted) {
+        showPortalSnackBar(context, 'Alamat situs disalin ke clipboard.');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Berlangganan store: tampilan ikut berubah setelah login / melamar.
-    PortalScope.of(context);
+    final store = PortalScope.of(context);
+    final company = store.companyById(widget.company.id) ?? widget.company;
     final companyJobs = widget.allJobs
-        .where((job) => job.companyId == widget.company.id)
+        .where((job) => job.companyId == company.id)
         .toList();
 
     return Scaffold(
@@ -384,9 +422,10 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                 Row(
                   children: [
                     CompanyLogoBox(
-                      logoText: widget.company.logoText,
-                      logoSubtext: widget.company.logoSubtext,
-                      logoColor: widget.company.logoColor,
+                      logoText: company.logoText,
+                      logoSubtext: company.logoSubtext,
+                      logoColor: company.logoColor,
+                      logoImage: company.logoImage,
                       size: 56,
                     ),
                     const SizedBox(width: 14),
@@ -398,7 +437,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                             children: [
                               Flexible(
                                 child: Text(
-                                  widget.company.name,
+                                  company.name,
                                   style: headingStyle(19, color: Colors.white),
                                 ),
                               ),
@@ -412,7 +451,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            widget.company.industry,
+                            company.industry,
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: Color(0xFFF3D3D8),
@@ -430,12 +469,17 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                   children: [
                     _DarkChip(
                       icon: Icons.verified_user_outlined,
-                      label: widget.company.badgeLabel,
+                      label: company.badgeLabel,
                       highlight: true,
                     ),
+                    if (company.mouNumber.isNotEmpty)
+                      _DarkChip(
+                        icon: Icons.handshake_outlined,
+                        label: 'MoU: ${company.mouNumber}',
+                      ),
                     _DarkChip(
                       icon: Icons.people_outline_rounded,
-                      label: '${widget.company.alumniCount} Alumni di PT ini',
+                      label: '${company.alumniCount} Alumni di PT ini',
                     ),
                   ],
                 ),
@@ -455,31 +499,34 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                 _InfoRow(
                   icon: Icons.location_on_outlined,
                   label: 'Alamat Kantor',
-                  value: widget.company.address,
+                  value: company.address,
                 ),
                 const Divider(height: 20, color: AppColors.divider),
                 _InfoRow(
                   icon: Icons.groups_outlined,
                   label: 'Skala Perusahaan',
-                  value: widget.company.employeeCount,
+                  value: company.employeeCount,
                 ),
                 const Divider(height: 20, color: AppColors.divider),
                 _InfoRow(
                   icon: Icons.calendar_today_outlined,
                   label: 'Berdiri Sejak',
-                  value: widget.company.foundedYear,
+                  value: company.foundedYear,
                 ),
                 const Divider(height: 20, color: AppColors.divider),
                 _InfoRow(
                   icon: Icons.language_rounded,
                   label: 'Situs Resmi',
-                  value: widget.company.website,
+                  value: company.website,
+                  onTap: _hasWebsite(company.website)
+                      ? () => _openWebsite(company.website)
+                      : null,
                 ),
               ],
             ),
           ),
           const SizedBox(height: 20),
-          Text('Tentang ${widget.company.name}', style: headingStyle(18)),
+          Text('Tentang ${company.name}', style: headingStyle(18)),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(16),
@@ -489,7 +536,9 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
               border: Border.all(color: AppColors.border),
             ),
             child: Text(
-              widget.company.about,
+              company.about.trim().isNotEmpty
+                  ? company.about
+                  : 'Perusahaan mitra PAMAS.',
               style: bodyMutedStyle(size: 13.5, color: AppColors.textPrimary),
             ),
           ),
@@ -588,15 +637,17 @@ class _InfoRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final content = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 18, color: AppColors.accent),
@@ -613,18 +664,47 @@ class _InfoRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      value,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: onTap != null
+                            ? AppColors.blue
+                            : AppColors.textPrimary,
+                        decoration: onTap != null
+                            ? TextDecoration.underline
+                            : TextDecoration.none,
+                        decorationColor: AppColors.blue,
+                      ),
+                    ),
+                  ),
+                  if (onTap != null) ...[
+                    const SizedBox(width: 5),
+                    const Icon(
+                      Icons.open_in_new_rounded,
+                      size: 14,
+                      color: AppColors.blue,
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
         ),
       ],
+    );
+    if (onTap == null) return content;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: content,
+      ),
     );
   }
 }

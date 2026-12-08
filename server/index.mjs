@@ -639,7 +639,11 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
     if (req.method === 'POST' && path === '/api/jobs') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
+<<<<<<< HEAD
       const body = await readJson(req, 1.5 * 1024 * 1024);
+=======
+      const body = await readJson(req, 512 * 1024);
+>>>>>>> 112ae3ec2d1c04204c480b1468d2c480815c640f
       const result = portal.addJob(actor, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       // Notifikasi prioritas ke seluruh anggota aktif: lowongan baru.
@@ -652,6 +656,41 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       );
       broadcastEvent('portal');
       return send(res, 201, { job: result.job });
+    }
+
+    if (req.method === 'POST' && path === '/api/companies') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      const body = await readJson(req, 512 * 1024);
+      const result = portal.addCompany(actor, body);
+      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      if (result.error) return send(res, 400, { error: result.error });
+      broadcastEvent('portal');
+      return send(res, 201, { company: result.company });
+    }
+
+    if (path.startsWith('/api/companies/')) {
+      const companyId = decodeURIComponent(path.slice('/api/companies/'.length));
+      if (!companyId || companyId.includes('/')) {
+        return send(res, 404, { error: 'not_found' });
+      }
+      if (req.method === 'PATCH') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const body = await readJson(req, 512 * 1024);
+        const result = portal.updateCompany(actor, companyId, body);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error) return send(res, 400, { error: result.error });
+        broadcastEvent('portal');
+        return send(res, 200, { company: result.company });
+      }
+      if (req.method === 'DELETE') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const result = portal.deleteCompany(actor, companyId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        broadcastEvent('portal');
+        return send(res, 200, { ok: true });
+      }
     }
 
     if (req.method === 'POST' && path === '/api/trainings') {
