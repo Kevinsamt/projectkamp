@@ -639,11 +639,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
     if (req.method === 'POST' && path === '/api/jobs') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
-<<<<<<< HEAD
       const body = await readJson(req, 1.5 * 1024 * 1024);
-=======
-      const body = await readJson(req, 512 * 1024);
->>>>>>> 112ae3ec2d1c04204c480b1468d2c480815c640f
       const result = portal.addJob(actor, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       // Notifikasi prioritas ke seluruh anggota aktif: lowongan baru.

@@ -551,11 +551,8 @@ class JobItem {
     required this.requirements,
     required this.benefits,
     this.verified = true,
-<<<<<<< HEAD
-    this.flyerData = '',
-=======
     this.logoImage = '',
->>>>>>> 112ae3ec2d1c04204c480b1468d2c480815c640f
+    this.flyerData = '',
   });
 
   final String id;
