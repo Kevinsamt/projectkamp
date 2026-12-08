@@ -335,12 +335,8 @@ class _Composer extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = PortalScope.of(context).currentUser;
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      decoration: portalCardDecoration(elevated: true),
       child: Column(
         children: [
           Row(
@@ -364,15 +360,16 @@ class _Composer extends StatelessWidget {
               Expanded(
                 child: InkWell(
                   onTap: () => openCreatePost(context),
-                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  borderRadius: BorderRadius.circular(999),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
-                      vertical: 12,
+                      vertical: 11,
                     ),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.card),
-                      border: Border.all(color: AppColors.border, width: 1.3),
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: Text(
                       user == null
@@ -391,6 +388,8 @@ class _Composer extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: AppColors.divider),
           const SizedBox(height: 4),
           Row(
             children: [

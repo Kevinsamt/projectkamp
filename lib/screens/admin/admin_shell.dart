@@ -244,12 +244,19 @@ class _AdminShellState extends State<AdminShell> {
       ),
       bottomNavigationBar: isDesktop
           ? null
-          : NavigationBar(
-              selectedIndex: index,
-              backgroundColor: AppColors.surface,
-              indicatorColor: AppColors.brandSoft,
-              onDestinationSelected: (i) => setState(() => _page = pages[i]),
-              destinations: [for (final p in pages) destination(p)],
+          : Container(
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              child: NavigationBar(
+                selectedIndex: index,
+                backgroundColor: AppColors.surface,
+                elevation: 0,
+                indicatorColor: AppColors.brandSoft,
+                onDestinationSelected: (i) => setState(() => _page = pages[i]),
+                destinations: [for (final p in pages) destination(p)],
+              ),
             ),
     );
   }
@@ -348,12 +355,111 @@ class _Dashboard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Panel ${user.role.label} PAMAS', style: headingStyle(24)),
-              const SizedBox(height: 4),
-              Text(
-                'Pantau semua akun, kelola postingan anggota, dan unggah '
-                'lowongan resmi.',
-                style: bodyMutedStyle(size: 13),
+              Container(
+                padding: EdgeInsets.all(isDesktop ? 24 : 18),
+                decoration: portalHeroDecoration(),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      right: -28,
+                      top: -28,
+                      child: Container(
+                        width: 130,
+                        height: 130,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'Panel ${user.role.label} PAMAS',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.4,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Halo, ${user.name.split(' ').first}',
+                          style: const TextStyle(
+                            fontSize: 23,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Pantau anggota, kelola lowongan resmi, kelas pelatihan, dan moderasi feed.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xE6FFFFFF),
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton.icon(
+                              onPressed: () => openAdminPostJob(context),
+                              icon: const Icon(Icons.add_rounded, size: 17),
+                              label: const Text('Unggah Lowongan'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: AppColors.brand,
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                              ),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => onNavigate(_Page.trainings),
+                              icon: const Icon(
+                                Icons.menu_book_rounded,
+                                size: 16,
+                              ),
+                              label: Text(
+                                'Pelatihan (${store.trainings.length})',
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.45),
+                                ),
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 18),
               GridView.count(
@@ -362,7 +468,7 @@ class _Dashboard extends StatelessWidget {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: isDesktop ? 1.45 : 1.6,
+                childAspectRatio: isDesktop ? 1.35 : 1.36,
                 children: [
                   _StatCard(
                     label: 'Anggota aktif',
@@ -393,7 +499,7 @@ class _Dashboard extends StatelessWidget {
                     label: 'Lowongan resmi',
                     value: store.jobs.length,
                     icon: Icons.work_rounded,
-                    color: AppColors.brand,
+                    color: AppColors.blue,
                     onTap: () => onNavigate(_Page.jobs),
                   ),
                 ],
@@ -402,11 +508,13 @@ class _Dashboard extends StatelessWidget {
               Text('Aksi cepat', style: headingStyle(16)),
               const SizedBox(height: 10),
               Container(
-                decoration: portalCardDecoration(),
+                clipBehavior: Clip.antiAlias,
+                decoration: portalCardDecoration(elevated: true),
                 child: Column(
                   children: [
                     _QuickAction(
                       icon: Icons.manage_accounts_rounded,
+                      color: AppColors.emerald,
                       title: 'Pantau akun',
                       subtitle:
                           'Verifikasi pendaftar, lihat profil, batasi akun',
@@ -415,6 +523,7 @@ class _Dashboard extends StatelessWidget {
                     const Divider(height: 1, color: AppColors.divider),
                     _QuickAction(
                       icon: Icons.forum_rounded,
+                      color: AppColors.blue,
                       title: 'Kelola postingan',
                       subtitle:
                           'Tinjau laporan & hapus postingan yang tidak relevan',
@@ -423,6 +532,7 @@ class _Dashboard extends StatelessWidget {
                     const Divider(height: 1, color: AppColors.divider),
                     _QuickAction(
                       icon: Icons.post_add_rounded,
+                      color: AppColors.brand,
                       title: 'Unggah lowongan',
                       subtitle: 'Langsung tayang sebagai lowongan resmi',
                       onTap: () => openAdminPostJob(context),
@@ -430,6 +540,7 @@ class _Dashboard extends StatelessWidget {
                     const Divider(height: 1, color: AppColors.divider),
                     _QuickAction(
                       icon: Icons.menu_book_rounded,
+                      color: AppColors.amber,
                       title: 'Kelola kelas pelatihan',
                       subtitle:
                           'Tambah, ubah, atau hapus kelas kompetensi PAMAS (${store.trainings.length} aktif)',
@@ -437,7 +548,8 @@ class _Dashboard extends StatelessWidget {
                     ),
                     const Divider(height: 1, color: AppColors.divider),
                     _QuickAction(
-                      icon: Icons.how_to_reg_rounded,
+                      icon: Icons.assignment_ind_rounded,
+                      color: AppColors.purple,
                       title: 'Pelamar lowongan',
                       subtitle: 'Lihat pelamar per lowongan & ubah statusnya',
                       onTap: () => Navigator.of(context).push(
@@ -449,6 +561,7 @@ class _Dashboard extends StatelessWidget {
                     const Divider(height: 1, color: AppColors.divider),
                     _QuickAction(
                       icon: Icons.upload_file_rounded,
+                      color: AppColors.emerald,
                       title: 'Upload data anggota',
                       subtitle: 'Impor daftar anggota PAMAS (CSV)',
                       onTap: () => Navigator.of(context).push(
@@ -493,7 +606,10 @@ class _SidebarNavItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: selected ? AppColors.brandSoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.control),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? AppColors.brandBorder : Colors.transparent,
+          ),
         ),
         child: Row(
           children: [
@@ -554,22 +670,47 @@ class _StatCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
-        ),
+        decoration: portalCardDecoration(elevated: true),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(icon, color: color, size: 22),
-            Text('$value', style: headingStyle(22)),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: bodyMutedStyle(size: 12),
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(icon, color: color, size: 20),
+                ),
+                const Spacer(),
+                const Icon(
+                  Icons.north_east_rounded,
+                  size: 15,
+                  color: AppColors.textMuted,
+                ),
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$value', style: headingStyle(24)),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -581,12 +722,14 @@ class _StatCard extends StatelessWidget {
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
     required this.icon,
+    required this.color,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
 
   final IconData icon;
+  final Color color;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -594,24 +737,39 @@ class _QuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       onTap: onTap,
       leading: Container(
-        width: 36,
-        height: 36,
+        width: 42,
+        height: 42,
         decoration: BoxDecoration(
-          color: AppColors.brandSoft,
-          borderRadius: BorderRadius.circular(AppRadius.control),
+          color: color.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: 0.22)),
         ),
-        child: Icon(icon, color: AppColors.brand, size: 19),
+        child: Icon(icon, color: color, size: 21),
       ),
       title: Text(
         title,
-        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
+          color: AppColors.textPrimary,
+        ),
       ),
       subtitle: Text(subtitle, style: bodyMutedStyle(size: 12)),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        color: AppColors.textMuted,
+      trailing: Container(
+        width: 28,
+        height: 28,
+        decoration: const BoxDecoration(
+          color: AppColors.surfaceMuted,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.chevron_right_rounded,
+          size: 18,
+          color: AppColors.textSecondary,
+        ),
       ),
     );
   }

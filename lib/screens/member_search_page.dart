@@ -125,6 +125,9 @@ class _MemberSearchPageState extends State<MemberSearchPage> {
               fontSize: 14,
             ),
             border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
             suffixIcon: _controller.text.isEmpty
                 ? null
                 : IconButton(

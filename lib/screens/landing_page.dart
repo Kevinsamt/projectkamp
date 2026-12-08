@@ -385,18 +385,15 @@ class _Hero extends StatelessWidget {
         ),
         const SizedBox(height: 28),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: portalCardDecoration(),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _LiveMetric(label: 'Lowongan aktif', value: '$jobsCount'),
-              Container(
-                width: 1,
-                height: 26,
-                margin: const EdgeInsets.symmetric(horizontal: 20),
-                color: AppColors.divider,
-              ),
+              Container(width: 1, height: 24, color: AppColors.divider),
               _LiveMetric(label: 'Kabar Pasukan', value: '$postsCount'),
             ],
           ),

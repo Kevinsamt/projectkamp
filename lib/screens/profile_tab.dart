@@ -296,11 +296,7 @@ class _ProfileMetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
-      ),
+      decoration: portalCardDecoration(elevated: true),
       child: Row(
         children: [
           Container(
@@ -356,14 +352,19 @@ class _ProfileMenuTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: Container(
         padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
-        ),
+        decoration: portalCardDecoration(elevated: true),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: AppColors.brand),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.brandSoft,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.brandBorder),
+              ),
+              child: Icon(icon, size: 20, color: AppColors.brand),
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -382,7 +383,19 @@ class _ProfileMenuTile extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: const BoxDecoration(
+                color: AppColors.surfaceMuted,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: AppColors.textSecondary,
+              ),
+            ),
           ],
         ),
       ),

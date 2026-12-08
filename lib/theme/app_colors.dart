@@ -4,15 +4,15 @@ import 'package:flutter/material.dart';
 ///
 /// Ganti kode merah merek cukup di [brand]; seluruh layar memakai token ini.
 abstract final class AppColors {
-  static const background = Color(0xFFF7F8FA);
+  static const background = Color(0xFFF4F6F9);
   static const surface = Colors.white;
-  static const surfaceMuted = Color(0xFFF1F3F6);
-  static const border = Color(0xFFE2E6EC);
-  static const divider = Color(0xFFECEFF3);
+  static const surfaceMuted = Color(0xFFF1F4F8);
+  static const border = Color(0xFFE3E8EF);
+  static const divider = Color(0xFFECEFF4);
 
   /// Merah merek: header, tombol, ikon aktif, tautan.
   static const brand = Color(0xFFC62828);
-  static const brandDark = Color(0xFF991B1B);
+  static const brandDark = Color(0xFF881313);
 
   /// Alias [brand] untuk ikon/tautan/sorotan.
   static const accent = brand;
@@ -66,9 +66,9 @@ BoxDecoration portalCardDecoration({
   boxShadow: elevated
       ? const [
           BoxShadow(
-            color: Color(0x0A0F172A),
-            blurRadius: 16,
-            offset: Offset(0, 4),
+            color: Color(0x0D0F172A),
+            blurRadius: 18,
+            offset: Offset(0, 6),
           ),
           BoxShadow(
             color: Color(0x050F172A),
@@ -78,6 +78,23 @@ BoxDecoration portalCardDecoration({
         ]
       : null,
 );
+
+BoxDecoration portalHeroDecoration({double radius = AppRadius.card}) =>
+    BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppColors.brand, AppColors.brandDark],
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x28C62828),
+          blurRadius: 18,
+          offset: Offset(0, 8),
+        ),
+      ],
+    );
 
 TextStyle headingStyle(double size, {Color color = AppColors.textPrimary}) =>
     TextStyle(
