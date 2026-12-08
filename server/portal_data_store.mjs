@@ -282,6 +282,8 @@ const DUMMY_TRAINING_IDS = new Map(DEMO_TRAININGS.map((t) => [t.id, t.title]));
 export const MAX_POST_LENGTH = 1500;
 export const MAX_COMMENT_LENGTH = 500;
 export const MAX_POST_MEDIA = 4;
+// Flyer lowongan/pelatihan: gambar base64 terkompres (~700KB biner -> ~950K char).
+export const MAX_FLYER_CHARS = 1_000_000;
 export const MAX_POSTS_PER_USER = 200;
 export const MAX_POSTS_PER_WINDOW = 10;
 export const POST_WINDOW_MS = 10 * 60 * 1000;
@@ -494,12 +496,23 @@ export class PortalDataStore {
     });
   }
 
+  /** Kirim satu notifikasi ke banyak anggota sekaligus (mis. lowongan baru). */
+  notifyMembers(userIds, type, message, extra = {}) {
+    if (!Array.isArray(userIds)) return;
+    for (const uid of userIds) this._notify(uid, type, message, extra);
+    if (userIds.length > 0) this._save();
+  }
+
   addJob(actor, job) {
     if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
       return { error: 'forbidden' };
     }
     const created = {
       ...job,
+      flyerData:
+        typeof job.flyerData === 'string'
+          ? job.flyerData.slice(0, MAX_FLYER_CHARS)
+          : '',
       id: job.id || `job-${Date.now()}-${randomBytes(2).toString('hex')}`,
       postedAgo: 'Baru saja',
       postedAtMs: this.now(),
@@ -515,7 +528,14 @@ export class PortalDataStore {
     }
     const idx = this.jobs.findIndex((j) => j.id === jobId);
     if (idx < 0) return { error: 'not_found' };
-    this.jobs[idx] = { ...this.jobs[idx], ...patch, id: jobId };
+    const safePatch = { ...patch };
+    if ('flyerData' in safePatch) {
+      safePatch.flyerData =
+        typeof safePatch.flyerData === 'string'
+          ? safePatch.flyerData.slice(0, MAX_FLYER_CHARS)
+          : '';
+    }
+    this.jobs[idx] = { ...this.jobs[idx], ...safePatch, id: jobId };
     this._save();
     return { job: this.jobs[idx] };
   }
@@ -595,6 +615,13 @@ export class PortalDataStore {
           : syllabus.length;
     const progressRaw = Number(raw.progress ?? fallback.progress ?? 0);
     const progress = Number.isFinite(progressRaw) ? Math.min(1, Math.max(0, progressRaw)) : 0;
+    const flyerRaw =
+      typeof raw.flyerData === 'string'
+        ? raw.flyerData
+        : typeof fallback.flyerData === 'string'
+          ? fallback.flyerData
+          : '';
+    const flyerData = flyerRaw.slice(0, MAX_FLYER_CHARS);
     return {
       title,
       category,
@@ -608,6 +635,7 @@ export class PortalDataStore {
       summary,
       syllabus,
       modules,
+      flyerData,
     };
   }
 

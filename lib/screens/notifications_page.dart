@@ -190,6 +190,11 @@ class _TypeIcon extends StatelessWidget {
         AppColors.textSecondary,
         AppColors.tagBg,
       ),
+      NotificationType.announcement => (
+        Icons.campaign_rounded,
+        AppColors.brand,
+        AppColors.brandSoft,
+      ),
     };
     return Container(
       width: 40,

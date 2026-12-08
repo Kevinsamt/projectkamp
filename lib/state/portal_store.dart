@@ -780,6 +780,7 @@ class PortalStore extends ChangeNotifier {
           ? [for (final m in modules) m.title]
           : item.syllabus,
       modules: modules,
+      flyerData: item.flyerData,
     );
     _trainings.insert(0, created);
     notifyListeners();
@@ -814,6 +815,7 @@ class PortalStore extends ChangeNotifier {
           ? [for (final m in modules) m.title]
           : updated.syllabus,
       modules: modules,
+      flyerData: updated.flyerData,
     );
     _trainings[index] = normalized;
     notifyListeners();
@@ -1984,6 +1986,7 @@ class JobDraft {
     required this.description,
     required this.requirements,
     required this.benefits,
+    this.flyerData = '',
   });
 
   final String title;
@@ -1996,6 +1999,9 @@ class JobDraft {
   final String description;
   final List<String> requirements;
   final List<String> benefits;
+
+  /// Flyer/desain lowongan (base64 gambar terkompres), opsional.
+  final String flyerData;
 
   JobItem toJob({required String id, required String postedAgo}) {
     final partner = company.partner;
@@ -2028,6 +2034,7 @@ class JobDraft {
       requirements: requirements,
       benefits: benefits,
       verified: partner != null,
+      flyerData: flyerData,
     );
   }
 }

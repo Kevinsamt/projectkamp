@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/flyer_picker.dart';
 
 const jobWorkTypes = ['Full-time', 'Part-time', 'Kontrak', 'Magang'];
 const jobWorkModes = ['On-site', 'Hybrid', 'Remote'];
@@ -41,6 +42,7 @@ class _JobFormPageState extends State<JobFormPage> {
   late String _companyId = widget.initialCompanyId ?? _customCompany;
   late String _workType = widget.initial?.workType ?? jobWorkTypes.first;
   late String _workMode = widget.initial?.workMode ?? jobWorkModes.first;
+  late String _flyerData = widget.initial?.flyerData ?? '';
   bool _initializedCompany = false;
 
   @override
@@ -91,6 +93,7 @@ class _JobFormPageState extends State<JobFormPage> {
           description: _description.text.trim(),
           requirements: _lines(_requirements),
           benefits: _lines(_benefits),
+          flyerData: _flyerData,
         ),
       );
       return;
@@ -107,6 +110,7 @@ class _JobFormPageState extends State<JobFormPage> {
         description: _description.text,
         requirements: _lines(_requirements),
         benefits: _lines(_benefits),
+        flyerData: _flyerData,
       ),
     );
   }
@@ -284,6 +288,12 @@ class _JobFormPageState extends State<JobFormPage> {
             Text(
               'Informasi gaji tidak ditampilkan di portal PAMAS.',
               style: bodyMutedStyle(size: 11.5, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 16),
+            FlyerPickerField(
+              initialData: _flyerData,
+              onChanged: (data) => _flyerData = data,
+              hint: 'Punya desain/flyer lowongan? Unggah di sini (opsional).',
             ),
             const SizedBox(height: 18),
             SizedBox(

@@ -639,19 +639,34 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
     if (req.method === 'POST' && path === '/api/jobs') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
-      const body = await readJson(req, 64 * 1024);
+      const body = await readJson(req, 1.5 * 1024 * 1024);
       const result = portal.addJob(actor, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      // Notifikasi prioritas ke seluruh anggota aktif: lowongan baru.
+      portal.notifyMembers(
+        users.activeMemberIds(),
+        'announcement',
+        `Lowongan baru: ${result.job?.title ?? 'posisi baru'}` +
+          (result.job?.company ? ` di ${result.job.company}` : '') + '.',
+        { jobId: result.job?.id },
+      );
       broadcastEvent('portal');
       return send(res, 201, { job: result.job });
     }
 
     if (req.method === 'POST' && path === '/api/trainings') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
-      const body = await readJson(req, 256 * 1024);
+      const body = await readJson(req, 1.5 * 1024 * 1024);
       const result = portal.addTraining(actor, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error) return send(res, 400, { error: result.error });
+      // Notifikasi prioritas ke seluruh anggota aktif: pelatihan baru.
+      portal.notifyMembers(
+        users.activeMemberIds(),
+        'announcement',
+        `Pelatihan baru: ${result.training?.title ?? 'kelas baru'}.`,
+        { trainingId: result.training?.id },
+      );
       broadcastEvent('portal');
       return send(res, 201, { training: result.training });
     }
@@ -664,7 +679,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
       if (parts.length === 1 && req.method === 'PATCH') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });
-        const body = await readJson(req, 256 * 1024);
+        const body = await readJson(req, 1.5 * 1024 * 1024);
         const result = portal.updateTraining(actor, trainingId, body);
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
@@ -735,7 +750,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       const jobId = decodeURIComponent(parts[0] || '');
       if (parts.length === 1 && req.method === 'PATCH') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });
-        const body = await readJson(req, 64 * 1024);
+        const body = await readJson(req, 1.5 * 1024 * 1024);
         const result = portal.updateJob(actor, jobId, body);
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });

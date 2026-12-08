@@ -280,6 +280,17 @@ class TrainingDetailPage extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (decodeBase64Image(item.flyerData) case final flyer?) ...[
+                  const SizedBox(height: 16),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    child: Image.memory(
+                      flyer,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 Text('Ringkasan Kelas', style: headingStyle(17)),
                 const SizedBox(height: 8),

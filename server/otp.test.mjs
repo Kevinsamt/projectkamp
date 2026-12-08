@@ -1607,7 +1607,6 @@ test('#4 endpoint /api/applications & status butuh admin/staff (tanpa token -> 4
   });
 });
 
-<<<<<<< HEAD
 test('broadcast tidak error saat ada klien SSE & status disiarkan (now default)', async () => {
   // Meniru produksi: createApp tanpa `now`. Dulu broadcastEvent memanggil
   // now() yang undefined -> mutasi tersimpan tapi route balas 500 ("Gagal"
@@ -1659,7 +1658,9 @@ test('broadcast tidak error saat ada klien SSE & status disiarkan (now default)'
     ctrl.abort();
   } finally {
     server.close();
-=======
+  }
+});
+
 test('upload CV, portofolio & sertifikat lewat /api/me dan unduh lewat /api/users/:id/documents/:docId', async () => {
   const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
   let clock = 1_700_000_000_000;
@@ -1971,6 +1972,51 @@ test('modul pelatihan, submission tugas anggota, dan penilaian oleh admin/staff'
     );
   } finally {
     s.close();
->>>>>>> ac09c5999f1b9c1143fc4b3fe1adb8184d684e47
+  }
+});
+
+test('lowongan/pelatihan baru -> notifikasi prioritas ke anggota + flyer tersimpan', async () => {
+  const { UserStore, DEMO_USERS } = await import('./user_store.mjs');
+  const users = new UserStore({ initialUsers: DEMO_USERS.map((u) => ({ ...u })) });
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+  const portal = new PortalDataStore({});
+  const staffToken = users.issueSession('u-staff').token;
+
+  const server = createApp(CONFIG, { userStore: users, portalStore: portal });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const auth = { 'content-type': 'application/json', authorization: `Bearer ${staffToken}` };
+  try {
+    const jobRes = await fetch(`${base}/api/jobs`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ title: 'IT DEVELOPER', company: 'SNADIGITALTECH', flyerData: 'QUJD' }),
+    });
+    assert.equal(jobRes.status, 201);
+    const { job } = await jobRes.json();
+    assert.equal(job.flyerData, 'QUJD');
+
+    const andi = portal.snapshotFor({ id: 'u-andi' });
+    assert.ok(
+      andi.notifications.some(
+        (n) => n.type === 'announcement' && /IT DEVELOPER/.test(n.message),
+      ),
+    );
+
+    const trRes = await fetch(`${base}/api/trainings`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ title: 'Flutter Dasar', flyerData: 'WFla' }),
+    });
+    assert.equal(trRes.status, 201);
+    const sari = portal.snapshotFor({ id: 'u-sari' });
+    assert.ok(
+      sari.notifications.some(
+        (n) => n.type === 'announcement' && /Flutter Dasar/.test(n.message),
+      ),
+    );
+  } finally {
+    server.close();
   }
 });

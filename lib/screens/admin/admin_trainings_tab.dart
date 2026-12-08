@@ -7,6 +7,7 @@ import 'package:sambung_app/screens/training_tab.dart';
 import 'package:sambung_app/services/doc_picker.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/flyer_picker.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -1200,6 +1201,7 @@ class _TrainingFormPageState extends State<TrainingFormPage> {
   late final TextEditingController _summary;
   late List<TrainingModule> _modules;
   late bool _darkBanner;
+  late String _flyerData;
 
   bool get _isEdit => widget.initial != null;
 
@@ -1216,6 +1218,7 @@ class _TrainingFormPageState extends State<TrainingFormPage> {
     _summary = TextEditingController(text: t?.summary ?? '');
     _modules = List<TrainingModule>.from(t?.effectiveModules ?? const []);
     _darkBanner = t?.darkBanner ?? true;
+    _flyerData = t?.flyerData ?? '';
   }
 
   @override
@@ -1269,6 +1272,7 @@ class _TrainingFormPageState extends State<TrainingFormPage> {
         summary: _summary.text.trim(),
         syllabus: [for (final m in _modules) m.title],
         modules: _modules,
+        flyerData: _flyerData,
       ),
     );
   }
@@ -1374,6 +1378,12 @@ class _TrainingFormPageState extends State<TrainingFormPage> {
                         hintText: 'Jelaskan manfaat & cakupan pelatihan',
                         alignLabelWithHint: true,
                       ),
+                    ),
+                    const SizedBox(height: 16),
+                    FlyerPickerField(
+                      initialData: _flyerData,
+                      onChanged: (data) => _flyerData = data,
+                      hint: 'Punya poster/flyer pelatihan? Unggah di sini (opsional).',
                     ),
                     const SizedBox(height: 20),
                     Row(

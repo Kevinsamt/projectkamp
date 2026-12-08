@@ -578,6 +578,13 @@ export class UserStore {
     return this.users.find((u) => u.id === id) ?? null;
   }
 
+  /** ID semua anggota aktif (penerima notifikasi pengumuman). */
+  activeMemberIds() {
+    return this.users
+      .filter((u) => u.role === 'anggota' && u.status === 'active')
+      .map((u) => u.id);
+  }
+
   findByContact(channel, contact) {
     const raw = sanitizeString(contact, 160);
     if (!raw) return null;

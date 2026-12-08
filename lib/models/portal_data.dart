@@ -502,6 +502,7 @@ class JobItem {
     required this.requirements,
     required this.benefits,
     this.verified = true,
+    this.flyerData = '',
   });
 
   final String id;
@@ -522,6 +523,9 @@ class JobItem {
   final List<String> benefits;
   final bool verified;
 
+  /// Flyer/desain lowongan (base64 gambar terkompres), opsional. Diunggah staff.
+  final String flyerData;
+
   JobItem copyWith({
     String? title,
     String? location,
@@ -531,6 +535,7 @@ class JobItem {
     String? description,
     List<String>? requirements,
     List<String>? benefits,
+    String? flyerData,
   }) {
     return JobItem(
       id: id,
@@ -550,6 +555,7 @@ class JobItem {
       requirements: requirements ?? this.requirements,
       benefits: benefits ?? this.benefits,
       verified: verified,
+      flyerData: flyerData ?? this.flyerData,
     );
   }
 
@@ -571,6 +577,7 @@ class JobItem {
     'requirements': requirements,
     'benefits': benefits,
     'verified': verified,
+    'flyerData': flyerData,
   };
 
   factory JobItem.fromJson(Map<String, dynamic> json) {
@@ -605,7 +612,18 @@ class JobItem {
         for (final b in (json['benefits'] as List<dynamic>?) ?? const []) '$b',
       ],
       verified: json['verified'] != false,
+      flyerData: '${json['flyerData'] ?? ''}',
     );
+  }
+}
+
+/// Decode gambar base64 (flyer dsb.) jadi bytes; null bila kosong/tak valid.
+Uint8List? decodeBase64Image(String data) {
+  if (data.isEmpty) return null;
+  try {
+    return base64Decode(data);
+  } on FormatException {
+    return null;
   }
 }
 
@@ -836,6 +854,9 @@ enum NotificationType {
 
   /// Akun diverifikasi / dibatasi, atau postingan dihapus admin.
   moderation,
+
+  /// Pengumuman prioritas: lowongan atau pelatihan baru dari admin/staff.
+  announcement,
 }
 
 /// Alasan yang bisa dipilih saat melaporkan postingan.
@@ -1117,6 +1138,7 @@ class TrainingItem {
     required this.summary,
     required this.syllabus,
     this.modules = const [],
+    this.flyerData = '',
   });
 
   final String id;
@@ -1132,6 +1154,9 @@ class TrainingItem {
   final String summary;
   final List<String> syllabus;
   final List<TrainingModule> modules;
+
+  /// Flyer/poster pelatihan (base64 gambar terkompres), opsional. Diunggah staff.
+  final String flyerData;
 
   List<TrainingModule> get effectiveModules {
     if (modules.isNotEmpty) return modules;
@@ -1157,6 +1182,7 @@ class TrainingItem {
         ? [for (final m in modules) m.title]
         : syllabus,
     'modules': [for (final m in modules) m.toJson()],
+    'flyerData': flyerData,
   };
 
   factory TrainingItem.fromJson(Map<String, dynamic> json) {
@@ -1190,6 +1216,7 @@ class TrainingItem {
           ? [for (final m in parsedModules) m.title]
           : syllabus,
       modules: parsedModules,
+      flyerData: '${json['flyerData'] ?? ''}',
     );
   }
 }
