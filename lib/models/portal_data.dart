@@ -4,8 +4,18 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 const _monthsId = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
 ];
 
 /// Ubah waktu epoch (ms) menjadi label relatif Bahasa Indonesia yang dihitung
@@ -119,8 +129,7 @@ class UserDocument {
   bool get hasFile => data.isNotEmpty || hasData || fileName.isNotEmpty;
   bool get isImage => mimeType.startsWith('image/');
   bool get isPdf =>
-      mimeType == 'application/pdf' ||
-      fileName.toLowerCase().endsWith('.pdf');
+      mimeType == 'application/pdf' || fileName.toLowerCase().endsWith('.pdf');
 
   UserDocument copyWith({
     UserDocumentKind? kind,
@@ -1293,6 +1302,7 @@ class JobApplicant {
     required this.applicantName,
     required this.applicantUniversity,
     required this.applicantWhatsapp,
+    this.stepIndex = 0,
   });
 
   final String userId;
@@ -1304,6 +1314,7 @@ class JobApplicant {
   final String applicantName;
   final String applicantUniversity;
   final String applicantWhatsapp;
+  final int stepIndex;
 
   factory JobApplicant.fromJson(Map<String, dynamic> json) => JobApplicant(
     userId: '${json['userId'] ?? ''}',
@@ -1318,6 +1329,7 @@ class JobApplicant {
     applicantName: '${json['applicantName'] ?? 'Anggota'}',
     applicantUniversity: '${json['applicantUniversity'] ?? ''}',
     applicantWhatsapp: '${json['applicantWhatsapp'] ?? ''}',
+    stepIndex: (json['stepIndex'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -1327,12 +1339,14 @@ class ApplicationItem {
     required this.status,
     required this.appliedAt,
     required this.stepIndex,
+    this.appliedAtMs = 0,
   });
 
   final JobItem job;
   final String status;
   final String appliedAt;
   final int stepIndex;
+  final int appliedAtMs;
 
   factory ApplicationItem.fromJson(Map<String, dynamic> json) =>
       ApplicationItem(
@@ -1343,6 +1357,7 @@ class ApplicationItem {
           raw: '${json['appliedAt'] ?? 'Baru saja'}',
         ),
         stepIndex: (json['stepIndex'] as num?)?.toInt() ?? 0,
+        appliedAtMs: (json['appliedAtMs'] as num?)?.toInt() ?? 0,
       );
 }
 

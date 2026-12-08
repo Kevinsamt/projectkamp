@@ -1,6 +1,4 @@
-import 'dart:typed_data';
-
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/screens/member_search_page.dart';
@@ -13,15 +11,9 @@ import 'package:sambung_app/widgets/report_dialog.dart';
 
 /// Lingkaran inisial penulis.
 class InitialsAvatar extends StatelessWidget {
-  const InitialsAvatar({
-    required this.name,
-    this.avatarBytes,
-    this.size = 42,
-    super.key,
-  });
+  const InitialsAvatar({required this.name, this.size = 42, super.key});
 
   final String name;
-  final Uint8List? avatarBytes;
   final double size;
 
   @override
@@ -35,24 +27,13 @@ class InitialsAvatar extends StatelessWidget {
         border: Border.all(color: AppColors.brandBorder),
       ),
       alignment: Alignment.center,
-      child: ClipOval(
-        child: avatarBytes == null
-            ? Center(
-                child: Text(
-                  initialsOf(name),
-                  style: TextStyle(
-                    fontSize: size * 0.32,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.accent,
-                  ),
-                ),
-              )
-            : Image.memory(
-                avatarBytes!,
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-              ),
+      child: Text(
+        initialsOf(name),
+        style: TextStyle(
+          fontSize: size * 0.32,
+          fontWeight: FontWeight.w700,
+          color: AppColors.accent,
+        ),
       ),
     );
   }

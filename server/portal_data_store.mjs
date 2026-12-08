@@ -1117,6 +1117,46 @@ export class PortalDataStore {
     return { application: entry };
   }
 
+  withdrawApplication(actor, jobId) {
+    if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
+    const applications = this.applicationsByUser[actor.id] ?? [];
+    const index = applications.findIndex((application) => application.job?.id === jobId);
+    if (index < 0) return { error: 'not_found' };
+    const submittedAt = Number(applications[index].appliedAtMs ?? 0);
+    if (submittedAt && this.now() - submittedAt >= 24 * 60 * 60 * 1000) {
+      return { error: 'withdrawal_window_closed' };
+    }
+    applications.splice(index, 1);
+    this.applicationsByUser[actor.id] = [...applications];
+    this._save();
+    return { ok: true };
+  }
+
+  updateMyApplicationStatus(actor, jobId, status) {
+    if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
+    const applications = this.applicationsByUser[actor.id] ?? [];
+    const index = applications.findIndex((application) => application.job?.id === jobId);
+    if (index < 0) return { error: 'not_found' };
+    const current = applications[index];
+    const clean = String(status || '').trim();
+    if (clean === 'Wawancara') {
+      if (Number(current.stepIndex ?? 0) < 1) return { error: 'invalid_status' };
+      applications[index] = { ...current, status: 'Wawancara', stepIndex: 2 };
+    } else if (clean === 'Diterima' || clean === 'Tidak diterima' || clean === 'Ditolak') {
+      if (Number(current.stepIndex ?? 0) < 2) return { error: 'invalid_status' };
+      applications[index] = {
+        ...current,
+        status: clean === 'Tidak diterima' ? 'Ditolak' : clean,
+        stepIndex: 3,
+      };
+    } else {
+      return { error: 'invalid_status' };
+    }
+    this.applicationsByUser[actor.id] = [...applications];
+    this._save();
+    return { application: applications[index] };
+  }
+
   /** Semua lamaran lintas anggota (untuk admin/staff). */
   allApplications() {
     const liveJobIds = new Set(this.jobs.map((j) => j.id));
@@ -1132,6 +1172,7 @@ export class PortalDataStore {
           status: a.status ?? 'Terkirim',
           appliedAt: a.appliedAt ?? '',
           appliedAtMs: a.appliedAtMs ?? 0,
+          stepIndex: a.stepIndex ?? 0,
         });
       }
     }
@@ -1145,12 +1186,22 @@ export class PortalDataStore {
     }
     const clean = String(status || '').trim().slice(0, 40);
     if (!clean) return { error: 'invalid_fields' };
+    if (!['Terkirim', 'Ditinjau', 'Review HR'].includes(clean)) {
+      return { error: 'interview_locked' };
+    }
     const apps = this.applicationsByUser[String(userId || '')];
     if (!apps) return { error: 'not_found' };
     const idx = apps.findIndex((a) => a.job?.id === jobId);
     if (idx < 0) return { error: 'not_found' };
+    if (Number(apps[idx].stepIndex ?? 0) >= 2) {
+      return { error: 'interview_locked' };
+    }
     if (apps[idx].status !== clean) {
-      apps[idx] = { ...apps[idx], status: clean };
+      apps[idx] = {
+        ...apps[idx],
+        status: clean,
+        stepIndex: clean === 'Terkirim' ? 0 : 1,
+      };
       this._notify(
         String(userId),
         'moderation',

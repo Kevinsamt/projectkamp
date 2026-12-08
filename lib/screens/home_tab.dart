@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
@@ -146,13 +146,6 @@ class HomeTab extends StatelessWidget {
           child: PortalPageFrame(
             maxWidth: 680,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: _MobileGlassHero(onNavigateTab: onNavigateTab),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: PortalPageFrame(
-            maxWidth: 680,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: buildFeedHeader(),
           ),
         ),
@@ -186,8 +179,9 @@ class _DesktopProfileSidebar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GlassHeroCard(
+        Container(
           padding: const EdgeInsets.all(18),
+          decoration: portalCardDecoration(elevated: true),
           child: user == null
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -287,114 +281,6 @@ class _DesktopProfileSidebar extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Hero kaca ringkas untuk dashboard mobile: sapaan + dua statistik ringkas.
-class _MobileGlassHero extends StatelessWidget {
-  const _MobileGlassHero({required this.onNavigateTab});
-
-  final ValueChanged<int> onNavigateTab;
-
-  @override
-  Widget build(BuildContext context) {
-    final store = PortalScope.of(context);
-    final user = store.currentUser;
-    final greeting = user == null
-        ? 'Selamat datang di PAMAS'
-        : 'Halo, ${user.name.split(' ').first} 👋';
-    final subtitle = user == null
-        ? 'Portal karier resmi & kabar sesama alumni PAMAS.'
-        : 'Senang melihatmu kembali. Ada kabar baru hari ini.';
-    return GlassHeroCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            greeting,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: headingStyle(17),
-          ),
-          const SizedBox(height: 4),
-          Text(subtitle, style: bodyMutedStyle(size: 12.5)),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              _HeroStat(
-                icon: Icons.work_rounded,
-                value: '${store.jobs.length}',
-                label: 'Lowongan aktif',
-                onTap: () => onNavigateTab(1),
-              ),
-              const SizedBox(width: 10),
-              _HeroStat(
-                icon: Icons.forum_rounded,
-                value: '${store.posts.length}',
-                label: 'Kabar Pasukan',
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeroStat extends StatelessWidget {
-  const _HeroStat({
-    required this.icon,
-    required this.value,
-    required this.label,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String value;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.brandSoft,
-            borderRadius: BorderRadius.circular(AppRadius.control),
-            border: Border.all(color: AppColors.brandBorder),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: AppColors.brand),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      value,
-                      style: headingStyle(16, color: AppColors.brand),
-                    ),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: bodyMutedStyle(size: 10.5),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

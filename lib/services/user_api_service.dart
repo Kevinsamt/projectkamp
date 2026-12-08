@@ -55,7 +55,8 @@ class PortalSnapshot {
           if (t is Map<String, dynamic>) TrainingItem.fromJson(t),
       ],
       trainingSubmissions: [
-        for (final s in (json['trainingSubmissions'] as List<dynamic>?) ?? const [])
+        for (final s
+            in (json['trainingSubmissions'] as List<dynamic>?) ?? const [])
           if (s is Map<String, dynamic>) TrainingSubmission.fromJson(s),
       ],
       trainingProgress: parsedProgress,
@@ -654,7 +655,9 @@ class UserApiService {
     if (res.statusCode != 200) return null;
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     final raw = data['submission'];
-    return raw is Map<String, dynamic> ? TrainingSubmission.fromJson(raw) : null;
+    return raw is Map<String, dynamic>
+        ? TrainingSubmission.fromJson(raw)
+        : null;
   }
 
   Future<TrainingSubmission?> gradeTrainingSubmission(
@@ -682,7 +685,9 @@ class UserApiService {
     if (res.statusCode != 200) return null;
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     final raw = data['submission'];
-    return raw is Map<String, dynamic> ? TrainingSubmission.fromJson(raw) : null;
+    return raw is Map<String, dynamic>
+        ? TrainingSubmission.fromJson(raw)
+        : null;
   }
 
   Future<void> toggleSaveJob(String token, String jobId) => _client
@@ -698,6 +703,33 @@ class UserApiService {
         headers: _headers(token),
       )
       .timeout(_timeout);
+
+  Future<bool> withdrawApplication(String token, String jobId) async {
+    final res = await _client
+        .delete(
+          Uri.parse('$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/apply'),
+          headers: _headers(token),
+        )
+        .timeout(_timeout);
+    return res.statusCode == 200;
+  }
+
+  Future<bool> updateMyApplicationStatus(
+    String token,
+    String jobId,
+    String status,
+  ) async {
+    final res = await _client
+        .patch(
+          Uri.parse(
+            '$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/application-status',
+          ),
+          headers: _headers(token),
+          body: jsonEncode({'status': status}),
+        )
+        .timeout(_timeout);
+    return res.statusCode == 200;
+  }
 
   /// Semua pelamar lintas anggota (admin/staff).
   Future<List<JobApplicant>> fetchApplications(String token) async {

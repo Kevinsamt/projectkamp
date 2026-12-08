@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
@@ -213,6 +214,77 @@ class _ApplicationCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (application.stepIndex < 3) ...[
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (application.appliedAtMs == 0 ||
+                      DateTime.now().millisecondsSinceEpoch -
+                              application.appliedAtMs <
+                          const Duration(hours: 24).inMilliseconds)
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final ok = await PortalScope.read(
+                          context,
+                        ).withdrawApplication(application.job.id);
+                        if (!context.mounted) return;
+                        showPortalSnackBar(
+                          context,
+                          ok
+                              ? 'Lamaran berhasil ditarik kembali.'
+                              : 'Lamaran sudah melewati batas 24 jam.',
+                        );
+                      },
+                      icon: const Icon(Icons.undo_rounded, size: 16),
+                      label: const Text('Tarik kembali'),
+                    ),
+                  if (application.stepIndex == 1)
+                    FilledButton.icon(
+                      onPressed: () async {
+                        await PortalScope.read(
+                          context,
+                        ).updateMyApplicationStatus(
+                          application.job.id,
+                          'Wawancara',
+                        );
+                      },
+                      icon: const Icon(Icons.event_available_rounded, size: 16),
+                      label: const Text('Masuk wawancara'),
+                    ),
+                  if (application.stepIndex == 2) ...[
+                    FilledButton.icon(
+                      onPressed: () async {
+                        await PortalScope.read(
+                          context,
+                        ).updateMyApplicationStatus(
+                          application.job.id,
+                          'Diterima',
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 16,
+                      ),
+                      label: const Text('Diterima'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await PortalScope.read(
+                          context,
+                        ).updateMyApplicationStatus(
+                          application.job.id,
+                          'Tidak diterima',
+                        );
+                      },
+                      icon: const Icon(Icons.cancel_outlined, size: 16),
+                      label: const Text('Tidak diterima'),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ],
         ),
       ),

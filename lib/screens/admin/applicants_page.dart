@@ -14,13 +14,7 @@ class ApplicantsPage extends StatefulWidget {
 }
 
 class _ApplicantsPageState extends State<ApplicantsPage> {
-  static const _statuses = [
-    'Terkirim',
-    'Ditinjau',
-    'Wawancara',
-    'Diterima',
-    'Ditolak',
-  ];
+  static const _statuses = ['Terkirim', 'Ditinjau', 'Review HR'];
 
   late Future<List<JobApplicant>> _future;
 
@@ -168,6 +162,12 @@ class _ApplicantTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = applicant;
+    final locked =
+        a.stepIndex >= 2 ||
+        a.status == 'Wawancara' ||
+        a.status == 'Diterima' ||
+        a.status == 'Ditolak' ||
+        a.status == 'Tidak diterima';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
       child: Row(
@@ -213,32 +213,40 @@ class _ApplicantTile extends StatelessWidget {
               ],
             ),
           ),
-          PopupMenuButton<String>(
-            tooltip: 'Ubah status',
-            icon: const Icon(Icons.more_vert_rounded, size: 20),
-            onSelected: onStatus,
-            itemBuilder: (_) => [
-              for (final st in statuses)
-                PopupMenuItem(
-                  value: st,
-                  child: Row(
-                    children: [
-                      Icon(
-                        st == a.status
-                            ? Icons.radio_button_checked_rounded
-                            : Icons.radio_button_unchecked_rounded,
-                        size: 18,
-                        color: st == a.status
-                            ? AppColors.brand
-                            : AppColors.textMuted,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(st),
-                    ],
+          locked
+              ? const Tooltip(
+                  message: 'Tahap wawancara — terkunci',
+                  child: Padding(
+                    padding: EdgeInsets.all(10),
+                    child: Icon(Icons.lock_outline_rounded, size: 20),
                   ),
+                )
+              : PopupMenuButton<String>(
+                  tooltip: 'Ubah status',
+                  icon: const Icon(Icons.more_vert_rounded, size: 20),
+                  onSelected: onStatus,
+                  itemBuilder: (_) => [
+                    for (final st in statuses)
+                      PopupMenuItem(
+                        value: st,
+                        child: Row(
+                          children: [
+                            Icon(
+                              st == a.status
+                                  ? Icons.radio_button_checked_rounded
+                                  : Icons.radio_button_unchecked_rounded,
+                              size: 18,
+                              color: st == a.status
+                                  ? AppColors.brand
+                                  : AppColors.textMuted,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(st),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
         ],
       ),
     );

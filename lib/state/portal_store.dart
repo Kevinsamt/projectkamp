@@ -662,6 +662,7 @@ class PortalStore extends ChangeNotifier {
         status: 'Terkirim',
         appliedAt: 'Baru saja',
         stepIndex: 0,
+        appliedAtMs: DateTime.now().millisecondsSinceEpoch,
       ),
     );
     notifyListeners();
@@ -671,6 +672,70 @@ class PortalStore extends ChangeNotifier {
       unawaited(api.applyJob(token, job.id).catchError((_) {}));
     }
     return true;
+  }
+
+  Future<bool> withdrawApplication(String jobId) async {
+    ApplicationItem? application;
+    for (final item in applications) {
+      if (item.job.id == jobId) {
+        application = item;
+        break;
+      }
+    }
+    if (application == null) return false;
+    if (application.appliedAtMs > 0 &&
+        DateTime.now().millisecondsSinceEpoch - application.appliedAtMs >=
+            const Duration(hours: 24).inMilliseconds) {
+      return false;
+    }
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) {
+      applications.removeWhere((item) => item.job.id == jobId);
+      appliedJobIds.remove(jobId);
+      notifyListeners();
+      return true;
+    }
+    final ok = await api.withdrawApplication(token, jobId);
+    if (ok) await refreshPortalFromServer();
+    return ok;
+  }
+
+  Future<bool> updateMyApplicationStatus(String jobId, String status) async {
+    ApplicationItem? application;
+    for (final item in applications) {
+      if (item.job.id == jobId) {
+        application = item;
+        break;
+      }
+    }
+    if (application == null) return false;
+    final allowed = status == 'Wawancara'
+        ? application.stepIndex >= 1
+        : (status == 'Diterima' ||
+              status == 'Tidak diterima' ||
+              status == 'Ditolak')
+        ? application.stepIndex >= 2
+        : false;
+    if (!allowed) return false;
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) {
+      final index = applications.indexWhere((item) => item.job.id == jobId);
+      if (index < 0) return false;
+      applications[index] = ApplicationItem(
+        job: application.job,
+        status: status,
+        appliedAt: application.appliedAt,
+        stepIndex: status == 'Wawancara' ? 2 : 3,
+        appliedAtMs: application.appliedAtMs,
+      );
+      notifyListeners();
+      return true;
+    }
+    final ok = await api.updateMyApplicationStatus(token, jobId, status);
+    if (ok) await refreshPortalFromServer();
+    return ok;
   }
 
   // ------------------------------------------------------------ Lowongan
@@ -827,9 +892,9 @@ class PortalStore extends ChangeNotifier {
   double progressForTraining(TrainingItem item) {
     final modules = item.effectiveModules;
     if (modules.isEmpty) return item.progress;
-    final done = completedModulesFor(item.id)
-        .where((id) => modules.any((m) => m.id == id))
-        .length;
+    final done = completedModulesFor(
+      item.id,
+    ).where((id) => modules.any((m) => m.id == id)).length;
     if (done > 0) return (done / modules.length).clamp(0.0, 1.0);
     return seedDemo ? item.progress : 0.0;
   }
@@ -1041,7 +1106,9 @@ class PortalStore extends ChangeNotifier {
         fileData: fileData.isNotEmpty
             ? fileData
             : (keepExistingFile ? existing?.fileData ?? '' : ''),
-        hasFile: fileData.isNotEmpty || (keepExistingFile && (existing?.hasAttachment ?? false)),
+        hasFile:
+            fileData.isNotEmpty ||
+            (keepExistingFile && (existing?.hasAttachment ?? false)),
         status: TrainingSubmissionStatus.submitted,
         submittedAt: DateTime.now().toIso8601String(),
       ),
@@ -1129,7 +1196,9 @@ class PortalStore extends ChangeNotifier {
     }
 
     if (status == TrainingSubmissionStatus.passed && prev.userId == mod.id) {
-      _trainingProgress.putIfAbsent(trainingId, () => <String>{}).add(prev.moduleId);
+      _trainingProgress
+          .putIfAbsent(trainingId, () => <String>{})
+          .add(prev.moduleId);
     }
     notifyListeners();
     return true;
@@ -1768,9 +1837,9 @@ class PortalStore extends ChangeNotifier {
     UserDocument doc,
   ) async {
     if (doc.data.isNotEmpty) return doc;
-    final local = userById(userId)?.documents
-        .where((d) => d.id == doc.id && d.data.isNotEmpty)
-        .firstOrNull;
+    final local = userById(
+      userId,
+    )?.documents.where((d) => d.id == doc.id && d.data.isNotEmpty).firstOrNull;
     if (local != null) return local;
     final api = userApi;
     final token = _authToken;
@@ -2126,9 +2195,7 @@ class JobDraft {
       badgeType: partner?.isOfficialPartner ?? false
           ? JobBadgeType.officialPartner
           : JobBadgeType.alumniReferral,
-      badgeLabel: partner != null
-          ? partner.badgeLabel
-          : 'Alumni Referral',
+      badgeLabel: partner != null ? partner.badgeLabel : 'Alumni Referral',
       logoText: partner?.logoText ?? (initials.isEmpty ? '?' : initials),
       logoSubtext: partner?.logoSubtext ?? '',
       logoColor: partner?.logoColor ?? AppColors.accent,

@@ -637,28 +637,6 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       return send(res, 200, portal.snapshotFor(actor));
     }
 
-    if (path.startsWith('/api/admin/applications/') && req.method === 'PATCH') {
-      if (!actor) return send(res, 401, { error: 'unauthorized' });
-      const rest = path.slice('/api/admin/applications/'.length);
-      const parts = rest.split('/');
-      if (parts.length !== 2) return send(res, 404, { error: 'not_found' });
-      const userId = decodeURIComponent(parts[0]);
-      const jobId = decodeURIComponent(parts[1]);
-      const body = await readJson(req, 16 * 1024);
-      const result = portal.updateApplicationStatus(
-        actor,
-        userId,
-        jobId,
-        String(body.status || ''),
-        Number(body.stepIndex),
-      );
-      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
-      if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
-      if (result.error === 'interview_locked') return send(res, 409, { error: 'interview_locked' });
-      if (result.error) return send(res, 400, { error: result.error });
-      return send(res, 200, result);
-    }
-
     if (req.method === 'POST' && path === '/api/jobs') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
       const body = await readJson(req, 1.5 * 1024 * 1024);
@@ -836,27 +814,6 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         broadcastEvent('portal');
         return send(res, 201, result);
       }
-      if (parts.length === 2 && parts[1] === 'apply' && req.method === 'DELETE') {
-        if (!actor) return send(res, 401, { error: 'unauthorized' });
-        const result = portal.withdrawApplication(actor, jobId);
-        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
-        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
-        if (result.error === 'withdrawal_window_closed') return send(res, 409, { error: 'withdrawal_window_closed' });
-        return send(res, 200, result);
-      }
-      if (parts.length === 2 && parts[1] === 'application-status' && req.method === 'PATCH') {
-        if (!actor) return send(res, 401, { error: 'unauthorized' });
-        const body = await readJson(req, 16 * 1024);
-        const result = portal.updateMyApplicationStatus(
-          actor,
-          jobId,
-          String(body.status || ''),
-        );
-        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
-        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
-        if (result.error) return send(res, 400, { error: result.error });
-        return send(res, 200, result);
-      }
     }
 
     if (req.method === 'POST' && path === '/api/posts') {
@@ -956,6 +913,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       );
       if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      if (result.error === 'interview_locked') return send(res, 409, { error: 'interview_locked' });
       if (result.error) return send(res, 400, { error: result.error });
       broadcastEvent('portal');
       return send(res, 200, { ok: true });

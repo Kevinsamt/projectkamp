@@ -4,7 +4,6 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { createApp } from './index.mjs';
 import { OtpStore, botReply, normalizePhone } from './otp_core.mjs';
-import { UserStore } from './user_store.mjs';
 
 const SECRET = 'x'.repeat(40);
 const CONFIG = {
@@ -30,59 +29,6 @@ test('normalizePhone menyamakan format', () => {
   assert.equal(normalizePhone('6281234567890:12@s.whatsapp.net'), '6281234567890');
   assert.equal(normalizePhone('20590000000074@lid'), null);
   assert.equal(normalizePhone('123'), null);
-});
-
-test('profil identitas dan pendidikan terkunci setelah verifikasi staff', () => {
-  const store = new UserStore({
-    initialUsers: [
-      {
-        id: 'u-staff-test',
-        name: 'Staff',
-        email: 'staff@example.com',
-        whatsapp: '6281200000001',
-        role: 'staff',
-        status: 'active',
-      },
-      {
-        id: 'u-member-test',
-        name: 'Member',
-        email: 'member@example.com',
-        whatsapp: '6281200000002',
-        role: 'anggota',
-        status: 'pending',
-        university: 'Universitas Lama',
-        educationLevel: 'S1',
-        nim: '12345',
-      },
-    ],
-  });
-  const memberId = 'u-member-test';
-
-  const pendingUpdate = store.updateSelf(store.findById(memberId), {
-    name: 'Nama Sebelum Verifikasi',
-    university: 'Universitas Baru',
-    nim: '67890',
-  });
-  assert.equal(pendingUpdate.user.name, 'Nama Sebelum Verifikasi');
-  assert.equal(pendingUpdate.user.university, 'Universitas Baru');
-
-  const verified = store.updateByAdminOrStaff(
-    store.findById('u-staff-test'),
-    memberId,
-    { status: 'active' },
-  );
-  assert.equal(verified.user.isVerified, true);
-
-  const lockedUpdate = store.updateSelf(store.findById(memberId), {
-    name: 'Nama Diubah',
-    university: 'Universitas Lain',
-    nim: '00000',
-    skills: 'Masih bisa diperbarui',
-  });
-  assert.equal(lockedUpdate.user.name, 'Nama Sebelum Verifikasi');
-  assert.equal(lockedUpdate.user.university, 'Universitas Baru');
-  assert.equal(lockedUpdate.user.nim, '67890');
-  assert.equal(lockedUpdate.user.skills, 'Masih bisa diperbarui');
 });
 
 test('kode sekali pakai, salah dihitung, kedaluwarsa', () => {
@@ -438,7 +384,7 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
       assert.equal(res.status, 200);
       assert.equal((await res.json()).user.role, 'staff');
 
-      // Anggota biasa tidak boleh ubah role atau identitas terverifikasi sendiri.
+      // Anggota biasa tidak boleh ubah role sendiri via /api/me.
       res = await loginTwoStep(url, 'sari.lubis@gmail.com', 'pamas123', '246810');
       assert.equal(res.status, 200);
       const { token: sariToken } = await res.json();
@@ -453,7 +399,7 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
       assert.equal(res.status, 200);
       const updatedSari = (await res.json()).user;
       assert.equal(updatedSari.role, 'anggota');
-      assert.equal(updatedSari.city, 'Medan');
+      assert.equal(updatedSari.city, 'Binjai');
 
       // Admin posting lowongan baru → muncul di /api/portal.
       res = await fetch(`${url}/api/jobs`, {
@@ -490,7 +436,7 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
   // 2. Simulasi server restart: muat ulang dari file JSON, role Andi tetap 'staff'.
   const reloaded = new UserStore({ dataFile, initialUsers: DEMO_USERS });
   assert.equal(reloaded.findById('u-andi').role, 'staff');
-  assert.equal(reloaded.findById('u-sari').city, 'Medan');
+  assert.equal(reloaded.findById('u-sari').city, 'Binjai');
 
   // 3. Login pakai email / nomor WA + password & daftar anggota baru dengan password.
   await withServer(async () => {

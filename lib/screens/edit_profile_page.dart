@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -26,8 +26,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late final _skills = TextEditingController(text: _user.skills);
   late final _preference = TextEditingController(text: _user.workPreference);
   late final _summary = TextEditingController(text: _user.summary);
-  late final bool _identityLocked =
-      _user.role == UserRole.anggota && _user.isVerified;
   late Gender? _gender = _user.gender;
   late DateTime? _birthDate = _user.birthDate;
   late String? _level = educationLevels.contains(_user.educationLevel)
@@ -105,7 +103,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
     String? hint,
     int maxLines = 1,
     bool required = false,
-    bool readOnly = false,
     TextInputType? keyboard,
     String? Function(String?)? validator,
   }) {
@@ -114,7 +111,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
       child: TextFormField(
         key: key,
         controller: c,
-        enabled: !readOnly,
         maxLines: maxLines,
         keyboardType: keyboard,
         textCapitalization: TextCapitalization.sentences,
@@ -162,12 +158,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
             _section('Data diri'),
-            _field(
-              _name,
-              'Nama lengkap',
-              required: true,
-              readOnly: _identityLocked,
-            ),
+            _field(_name, 'Nama lengkap', required: true),
             Wrap(
               spacing: 8,
               children: [
@@ -181,18 +172,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           ? Colors.white
                           : AppColors.textPrimary,
                     ),
-                    onSelected: _identityLocked
-                        ? null
-                        : (_) => setState(() => _gender = g),
+                    onSelected: (_) => setState(() => _gender = g),
                   ),
               ],
             ),
             const SizedBox(height: 12),
-            _field(_birthPlace, 'Tempat lahir', readOnly: _identityLocked),
+            _field(_birthPlace, 'Tempat lahir'),
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: InkWell(
-                onTap: _identityLocked ? null : _pickBirthDate,
+                onTap: _pickBirthDate,
                 child: InputDecorator(
                   decoration: _decoration('Tanggal lahir'),
                   child: Text(
@@ -203,11 +192,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 ),
               ),
             ),
-            _field(
-              _city,
-              'Domisili (kota/kabupaten)',
-              readOnly: _identityLocked,
-            ),
+            _field(_city, 'Domisili (kota/kabupaten)'),
             _section('Pendidikan'),
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -218,28 +203,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   for (final l in educationLevels)
                     DropdownMenuItem(value: l, child: Text(l)),
                 ],
-                onChanged: _identityLocked
-                    ? null
-                    : (v) => setState(() => _level = v),
+                onChanged: (v) => setState(() => _level = v),
               ),
             ),
             _field(
               _university,
               'Universitas / sekolah',
               key: const Key('profile-university'),
-              readOnly: _identityLocked,
             ),
-            _field(
-              _major,
-              'Jurusan',
-              key: const Key('profile-major'),
-              readOnly: _identityLocked,
-            ),
+            _field(_major, 'Jurusan', key: const Key('profile-major')),
             _field(
               _gradYear,
               'Tahun lulus (kosongkan bila belum lulus)',
               keyboard: TextInputType.number,
-              readOnly: _identityLocked,
               validator: (v) {
                 final text = (v ?? '').trim();
                 if (text.isEmpty) return null;
@@ -252,14 +228,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
               },
             ),
             _section('Karier'),
-            if (_identityLocked)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  'Identitas dan pendidikan dikunci karena akun sudah diverifikasi Staff. Hubungi Staff jika perlu koreksi.',
-                  style: bodyMutedStyle(size: 12),
-                ),
-              ),
             _field(
               _skills,
               'Keahlian (pisahkan dengan koma)',
