@@ -639,7 +639,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
     if (req.method === 'POST' && path === '/api/jobs') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
-      const body = await readJson(req, 64 * 1024);
+      const body = await readJson(req, 512 * 1024);
       const result = portal.addJob(actor, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       broadcastEvent('portal');
@@ -648,7 +648,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
     if (req.method === 'POST' && path === '/api/companies') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
-      const body = await readJson(req, 64 * 1024);
+      const body = await readJson(req, 512 * 1024);
       const result = portal.addCompany(actor, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error) return send(res, 400, { error: result.error });
@@ -663,7 +663,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       }
       if (req.method === 'PATCH') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });
-        const body = await readJson(req, 64 * 1024);
+        const body = await readJson(req, 512 * 1024);
         const result = portal.updateCompany(actor, companyId, body);
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });

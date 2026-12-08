@@ -465,6 +465,7 @@ class CompanyInfo {
     required this.logoSubtext,
     required this.logoColor,
     this.mouNumber = '',
+    this.logoImage = '',
   });
 
   final String id;
@@ -483,6 +484,7 @@ class CompanyInfo {
   final String logoSubtext;
   final Color logoColor;
   final String mouNumber;
+  final String logoImage;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -501,6 +503,7 @@ class CompanyInfo {
     'logoText': logoText,
     'logoSubtext': logoSubtext,
     'logoColor': logoColor.toARGB32(),
+    'logoImage': logoImage,
   };
 
   factory CompanyInfo.fromJson(Map<String, dynamic> json) {
@@ -524,6 +527,7 @@ class CompanyInfo {
       logoText: (json['logoText'] as String?) ?? 'PT',
       logoSubtext: (json['logoSubtext'] as String?) ?? '',
       logoColor: Color(colorVal),
+      logoImage: (json['logoImage'] as String?) ?? '',
     );
   }
 }
@@ -547,6 +551,7 @@ class JobItem {
     required this.requirements,
     required this.benefits,
     this.verified = true,
+    this.logoImage = '',
   });
 
   final String id;
@@ -566,6 +571,7 @@ class JobItem {
   final List<String> requirements;
   final List<String> benefits;
   final bool verified;
+  final String logoImage;
 
   JobItem copyWith({
     String? title,
@@ -578,6 +584,7 @@ class JobItem {
     String? logoText,
     String? logoSubtext,
     Color? logoColor,
+    String? logoImage,
     String? description,
     List<String>? requirements,
     List<String>? benefits,
@@ -596,6 +603,7 @@ class JobItem {
       logoText: logoText ?? this.logoText,
       logoSubtext: logoSubtext ?? this.logoSubtext,
       logoColor: logoColor ?? this.logoColor,
+      logoImage: logoImage ?? this.logoImage,
       description: description ?? this.description,
       requirements: requirements ?? this.requirements,
       benefits: benefits ?? this.benefits,
@@ -617,6 +625,7 @@ class JobItem {
     'logoText': logoText,
     'logoSubtext': logoSubtext,
     'logoColor': logoColor.toARGB32(),
+    'logoImage': logoImage,
     'description': description,
     'requirements': requirements,
     'benefits': benefits,
@@ -646,6 +655,7 @@ class JobItem {
       logoText: '${json['logoText'] ?? ''}',
       logoSubtext: '${json['logoSubtext'] ?? ''}',
       logoColor: Color(colorRaw is int ? colorRaw : 0xFF0D253F),
+      logoImage: '${json['logoImage'] ?? ''}',
       description: '${json['description'] ?? ''}',
       requirements: [
         for (final r in (json['requirements'] as List<dynamic>?) ?? const [])

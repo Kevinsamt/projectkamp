@@ -754,6 +754,7 @@ class PortalStore extends ChangeNotifier {
       logoText: item.logoText.trim().isEmpty ? 'PT' : item.logoText.trim(),
       logoSubtext: item.logoSubtext.trim(),
       logoColor: item.logoColor,
+      logoImage: item.logoImage.trim(),
     );
     _companies.insert(0, created);
     notifyListeners();
@@ -778,6 +779,7 @@ class PortalStore extends ChangeNotifier {
           logoText: updated.logoText,
           logoSubtext: updated.logoSubtext,
           logoColor: updated.logoColor,
+          logoImage: updated.logoImage,
         );
       }
     }
@@ -2116,6 +2118,7 @@ class JobDraft {
       logoText: partner?.logoText ?? (initials.isEmpty ? '?' : initials),
       logoSubtext: partner?.logoSubtext ?? '',
       logoColor: partner?.logoColor ?? AppColors.accent,
+      logoImage: partner?.logoImage ?? '',
       description: description.trim(),
       requirements: requirements,
       benefits: benefits,

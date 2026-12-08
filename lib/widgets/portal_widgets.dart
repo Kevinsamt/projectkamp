@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
@@ -283,12 +286,13 @@ class PortalSectionHeader extends StatelessWidget {
   }
 }
 
-/// Reusable square badge showing company initials/subtext.
+/// Reusable square badge showing uploaded company logo or initials/subtext.
 class CompanyLogoBox extends StatelessWidget {
   const CompanyLogoBox({
     required this.logoText,
     required this.logoSubtext,
     required this.logoColor,
+    this.logoImage = '',
     this.size = 44,
     super.key,
   });
@@ -296,45 +300,81 @@ class CompanyLogoBox extends StatelessWidget {
   final String logoText;
   final String logoSubtext;
   final Color logoColor;
+  final String logoImage;
   final double size;
+
+  static final Map<String, Uint8List> _decodedCache = <String, Uint8List>{};
+
+  static Uint8List? _decodeLogo(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final cached = _decodedCache[trimmed];
+    if (cached != null) return cached;
+    try {
+      final comma = trimmed.indexOf(',');
+      final payload =
+          (trimmed.startsWith('data:') && comma >= 0)
+          ? trimmed.substring(comma + 1)
+          : trimmed;
+      final bytes = base64Decode(payload);
+      if (_decodedCache.length > 60) _decodedCache.clear();
+      _decodedCache[trimmed] = bytes;
+      return bytes;
+    } on Object {
+      return null;
+    }
+  }
+
+  Widget _fallback(double scale) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Text(
+        logoText,
+        style: TextStyle(
+          fontSize: (logoText.length > 1 ? 13 : 16) * scale,
+          fontWeight: FontWeight.w900,
+          color: logoColor,
+          height: 1.0,
+        ),
+      ),
+      const SizedBox(height: 1),
+      Text(
+        logoSubtext,
+        maxLines: 1,
+        overflow: TextOverflow.clip,
+        style: TextStyle(
+          fontSize: 6.5 * scale,
+          fontWeight: FontWeight.w700,
+          color: logoColor,
+          letterSpacing: -0.2,
+        ),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
     final scale = size / 44.0;
+    final radius = 12 * scale;
+    final bytes = _decodeLogo(logoImage);
     return Container(
       width: size,
       height: size,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12 * scale),
+        borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: AppColors.border),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            logoText,
-            style: TextStyle(
-              fontSize: (logoText.length > 1 ? 13 : 16) * scale,
-              fontWeight: FontWeight.w900,
-              color: logoColor,
-              height: 1.0,
-            ),
-          ),
-          const SizedBox(height: 1),
-          Text(
-            logoSubtext,
-            maxLines: 1,
-            overflow: TextOverflow.clip,
-            style: TextStyle(
-              fontSize: 6.5 * scale,
-              fontWeight: FontWeight.w700,
-              color: logoColor,
-              letterSpacing: -0.2,
-            ),
-          ),
-        ],
-      ),
+      child: bytes != null
+          ? Image.memory(
+              bytes,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _fallback(scale),
+            )
+          : _fallback(scale),
     );
   }
 }
@@ -410,6 +450,7 @@ class JobOpportunityCard extends StatelessWidget {
                     logoText: job.logoText,
                     logoSubtext: job.logoSubtext,
                     logoColor: job.logoColor,
+                    logoImage: job.logoImage,
                   ),
                 ),
                 const Spacer(),

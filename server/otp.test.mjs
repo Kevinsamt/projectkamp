@@ -2045,7 +2045,7 @@ test('CRUD perusahaan mitra (MoU) oleh admin/staff & sinkronisasi ke /api/portal
     });
     assert.equal(res.status, 201);
 
-    // 3. Edit perusahaan otomatis memperbarui nama/badge di lowongannya.
+    // 3. Edit perusahaan otomatis memperbarui nama/badge/logo di lowongannya.
     res = await fetch(`${url}/api/companies/${created.id}`, {
       method: 'PATCH',
       headers: {
@@ -2055,16 +2055,26 @@ test('CRUD perusahaan mitra (MoU) oleh admin/staff & sinkronisasi ke /api/portal
       body: JSON.stringify({
         name: 'PT Sinar Digital Nusantara',
         mouNumber: 'MoU-07-REV/PAMAS/2026',
+        logoImage: 'data:image/jpeg;base64,AAAA',
       }),
     });
     assert.equal(res.status, 200);
     const updated = (await res.json()).company;
     assert.equal(updated.name, 'PT Sinar Digital Nusantara');
+    assert.equal(updated.logoImage, 'data:image/jpeg;base64,AAAA');
 
     res = await fetch(`${url}/api/portal`);
     const snap = await res.json();
     assert.equal(snap.companies.some((c) => c.id === created.id && c.mouNumber === 'MoU-07-REV/PAMAS/2026'), true);
-    assert.equal(snap.jobs.some((j) => j.companyId === created.id && j.company === 'PT Sinar Digital Nusantara'), true);
+    assert.equal(
+      snap.jobs.some(
+        (j) =>
+          j.companyId === created.id &&
+          j.company === 'PT Sinar Digital Nusantara' &&
+          j.logoImage === 'data:image/jpeg;base64,AAAA',
+      ),
+      true,
+    );
 
     // 4. Hapus perusahaan berhasil & hilang dari /api/portal.
     res = await fetch(`${url}/api/companies/${created.id}`, {

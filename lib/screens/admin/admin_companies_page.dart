@@ -1,6 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/admin/admin_jobs_tab.dart';
+import 'package:sambung_app/services/photo_compress_web.dart'
+    if (dart.library.io) 'package:sambung_app/services/photo_compress_io.dart'
+    as photo;
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
@@ -220,6 +226,7 @@ class _CompanyAdminRow extends StatelessWidget {
                   logoText: company.logoText,
                   logoSubtext: company.logoSubtext,
                   logoColor: company.logoColor,
+                  logoImage: company.logoImage,
                   size: 44,
                 ),
                 const SizedBox(width: 12),
@@ -364,6 +371,8 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
   late final TextEditingController _alumniCount;
   late final TextEditingController _about;
   late bool _isOfficialPartner;
+  late String _logoImage;
+  bool _uploadingLogo = false;
 
   bool get _isEdit => widget.initial != null;
 
@@ -387,6 +396,31 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
     );
     _about = TextEditingController(text: c?.about ?? '');
     _isOfficialPartner = c?.isOfficialPartner ?? true;
+    _logoImage = c?.logoImage ?? '';
+  }
+
+  Future<void> _pickLogo() async {
+    setState(() => _uploadingLogo = true);
+    try {
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (picked == null || !mounted) return;
+      final raw = await picked.readAsBytes();
+      final compressed = await photo.compressPhoto(
+        raw,
+        maxDimension: 256,
+        quality: 82,
+      );
+      if (!mounted) return;
+      setState(() {
+        _logoImage = 'data:image/jpeg;base64,${base64Encode(compressed)}';
+      });
+    } on Object {
+      if (mounted) {
+        showPortalSnackBar(context, 'Gagal memuat gambar logo.');
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingLogo = false);
+    }
   }
 
   @override
@@ -461,6 +495,7 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
         logoText: logoText,
         logoSubtext: logoSubtext,
         logoColor: existing?.logoColor ?? AppColors.brand,
+        logoImage: _logoImage,
       ),
     );
   }
@@ -500,37 +535,85 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: portalCardDecoration(elevated: true),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          CompanyLogoBox(
-                            logoText: previewInitials,
-                            logoSubtext: existing?.logoSubtext ?? '',
-                            logoColor: previewColor,
-                            size: 52,
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _name.text.trim().isEmpty
-                                      ? 'Nama Perusahaan Mitra'
-                                      : _name.text.trim(),
-                                  style: headingStyle(15.5),
+                          Row(
+                            children: [
+                              CompanyLogoBox(
+                                logoText: previewInitials,
+                                logoSubtext: existing?.logoSubtext ?? '',
+                                logoColor: previewColor,
+                                logoImage: _logoImage,
+                                size: 56,
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _name.text.trim().isEmpty
+                                          ? 'Nama Perusahaan Mitra'
+                                          : _name.text.trim(),
+                                      style: headingStyle(15.5),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _badgeLabel.text.trim().isEmpty
+                                          ? 'Mitra Resmi MoU'
+                                          : _badgeLabel.text.trim(),
+                                      style: bodyMutedStyle(
+                                        size: 12,
+                                        color: AppColors.brand,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _badgeLabel.text.trim().isEmpty
-                                      ? 'Mitra Resmi MoU'
-                                      : _badgeLabel.text.trim(),
-                                  style: bodyMutedStyle(
-                                    size: 12,
-                                    color: AppColors.brand,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _uploadingLogo ? null : _pickLogo,
+                                icon: _uploadingLogo
+                                    ? const SizedBox(
+                                        width: 15,
+                                        height: 15,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.add_photo_alternate_outlined,
+                                        size: 17,
+                                      ),
+                                label: Text(
+                                  _logoImage.isEmpty
+                                      ? 'Upload Logo Perusahaan'
+                                      : 'Ganti Logo',
+                                ),
+                              ),
+                              if (_logoImage.isNotEmpty)
+                                TextButton.icon(
+                                  onPressed: () =>
+                                      setState(() => _logoImage = ''),
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 17,
+                                    color: AppColors.danger,
+                                  ),
+                                  label: const Text(
+                                    'Hapus logo',
+                                    style: TextStyle(color: AppColors.danger),
                                   ),
                                 ),
-                              ],
-                            ),
+                            ],
                           ),
                         ],
                       ),

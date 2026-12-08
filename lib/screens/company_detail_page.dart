@@ -60,6 +60,7 @@ class _CompaniesListPageState extends State<CompaniesListPage> {
         logoText: job.logoText,
         logoSubtext: job.logoSubtext,
         logoColor: job.logoColor,
+        logoImage: job.logoImage,
       );
     }
     return byKey.values.toList();
@@ -233,6 +234,7 @@ class _CompanyDirectoryCard extends StatelessWidget {
               logoText: company.logoText,
               logoSubtext: company.logoSubtext,
               logoColor: company.logoColor,
+              logoImage: company.logoImage,
               size: 52,
             ),
             const SizedBox(width: 14),
@@ -423,6 +425,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                       logoText: company.logoText,
                       logoSubtext: company.logoSubtext,
                       logoColor: company.logoColor,
+                      logoImage: company.logoImage,
                       size: 56,
                     ),
                     const SizedBox(width: 14),

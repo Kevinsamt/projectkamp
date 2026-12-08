@@ -768,10 +768,12 @@ void main() {
           logoText: created.logoText,
           logoSubtext: created.logoSubtext,
           logoColor: created.logoColor,
+          logoImage: 'data:image/jpeg;base64,AAAA',
         ),
       );
       await _settle();
       expect(store.jobs.first.company, 'PT Karya Sejahtera');
+      expect(store.jobs.first.logoImage, 'data:image/jpeg;base64,AAAA');
       expect(requests, contains('PATCH /api/companies/${created.id}'));
 
       store.deleteCompany(created.id);

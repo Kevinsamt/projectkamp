@@ -643,6 +643,16 @@ export class PortalDataStore {
         .slice(0, 18);
     const colorRaw = Number(raw.logoColor ?? fallback.logoColor ?? 0xffc62828);
     const logoColor = Number.isFinite(colorRaw) ? (colorRaw >>> 0) : 0xffc62828;
+    const rawLogoImg =
+      typeof raw.logoImage === 'string'
+        ? raw.logoImage.trim()
+        : typeof fallback.logoImage === 'string'
+          ? fallback.logoImage.trim()
+          : '';
+    const logoImage =
+      rawLogoImg.startsWith('data:image/') && rawLogoImg.length <= 400_000
+        ? rawLogoImg
+        : '';
     return {
       name,
       industry,
@@ -659,6 +669,7 @@ export class PortalDataStore {
       logoText,
       logoSubtext,
       logoColor,
+      logoImage,
     };
   }
 
@@ -699,6 +710,7 @@ export class PortalDataStore {
             logoText: updated.logoText,
             logoSubtext: updated.logoSubtext,
             logoColor: updated.logoColor,
+            logoImage: updated.logoImage,
           }
         : j,
     );
