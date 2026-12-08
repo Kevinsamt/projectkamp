@@ -44,14 +44,16 @@ class MediaThumb extends StatelessWidget {
         media.bytes!,
         fit: fit,
         gaplessPlayback: true,
-        filterQuality: FilterQuality.high,
+        cacheWidth: 960,
+        filterQuality: FilterQuality.medium,
       );
     }
     if (media.assetPath != null) {
       return Image.asset(
         media.assetPath!,
         fit: fit,
-        filterQuality: FilterQuality.high,
+        cacheWidth: 960,
+        filterQuality: FilterQuality.medium,
       );
     }
     return const ColoredBox(color: AppColors.tagBg);

@@ -182,7 +182,7 @@ test('mode hosting: web/ + /api di satu port, SPA fallback, tanpa traversal', as
   const { join } = await import('node:path');
   const web = mkdtempSync(join(tmpdir(), 'pamas-web-'));
   writeFileSync(join(web, 'index.html'), '<title>PAMAS</title>');
-  writeFileSync(join(web, 'main.dart.js'), 'console.log(1)');
+  writeFileSync(join(web, 'main.dart.js'), 'console.log(1);'.repeat(120));
   mkdirSync(join(web, 'assets'));
   writeFileSync(join(web, 'assets', 'a.json'), '{}');
 
@@ -196,8 +196,14 @@ test('mode hosting: web/ + /api di satu port, SPA fallback, tanpa traversal', as
     assert.match(res.headers.get('content-type'), /text\/html/);
     assert.match(await res.text(), /PAMAS/);
 
-    res = await fetch(`${base}/main.dart.js`);
+    res = await fetch(`${base}/main.dart.js`, { headers: { 'accept-encoding': 'br, gzip' } });
+    assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type'), /javascript/);
+    assert.equal(res.headers.get('content-encoding'), 'br');
+    const etag = res.headers.get('etag');
+    assert.ok(etag);
+    const cachedRes = await fetch(`${base}/main.dart.js`, { headers: { 'if-none-match': etag } });
+    assert.equal(cachedRes.status, 304);
 
     res = await fetch(`${base}/assets/a.json`);
     assert.match(res.headers.get('cache-control'), /max-age/);

@@ -67,21 +67,22 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
     }).toList();
 
     final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
+    final horizontalPad = isDesktop ? 28.0 : 16.0;
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        PortalPageFrame(
-          maxWidth: 960,
-          padding: EdgeInsets.fromLTRB(
-            isDesktop ? 28 : 16,
-            isDesktop ? 24 : 18,
-            isDesktop ? 28 : 16,
-            28,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: PortalPageFrame(
+            maxWidth: 960,
+            padding: EdgeInsets.fromLTRB(
+              horizontalPad,
+              isDesktop ? 24 : 18,
+              horizontalPad,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               Row(
                 children: [
                   Expanded(child: Text('Anggota', style: headingStyle(24))),
@@ -229,77 +230,103 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
               ),
               const SizedBox(height: 14),
               if (users.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(28),
-                  decoration: portalCardDecoration(),
-                  child: Center(
-                    child: Text(
-                      'Tidak ada anggota di kategori ini.',
-                      style: bodyMutedStyle(size: 13),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 28),
+                  child: Container(
+                    padding: const EdgeInsets.all(28),
+                    decoration: portalCardDecoration(),
+                    child: Center(
+                      child: Text(
+                        'Tidak ada anggota di kategori ini.',
+                        style: bodyMutedStyle(size: 13),
+                      ),
                     ),
-                  ),
-                )
-              else
-                Container(
-                  clipBehavior: Clip.antiAlias,
-                  decoration: portalCardDecoration(),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < users.length; i++) ...[
-                        if (i > 0)
-                          const Divider(height: 1, color: AppColors.divider),
-                        ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 6,
-                          ),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  MemberReviewPage(userId: users[i].id),
-                            ),
-                          ),
-                          leading: InitialsAvatar(name: users[i].name),
-                          title: Text(
-                            users[i].name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14.5,
-                            ),
-                          ),
-                          subtitle: Text(
-                            [
-                              if (users[i].canModerate) users[i].role.label,
-                              if (users[i].university.isNotEmpty)
-                                users[i].university,
-                              if (users[i].education.isNotEmpty)
-                                users[i].education,
-                              if (users[i].email.isNotEmpty) users[i].email,
-                            ].join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: bodyMutedStyle(size: 12),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _StatusChip(status: users[i].status),
-                              const SizedBox(width: 6),
-                              const Icon(
-                                Icons.chevron_right_rounded,
-                                size: 18,
-                                color: AppColors.textMuted,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
                   ),
                 ),
             ],
           ),
         ),
+        ),
+        if (users.isNotEmpty)
+          SliverList.builder(
+            itemCount: users.length,
+            itemBuilder: (context, i) {
+              final isFirst = i == 0;
+              final isLast = i == users.length - 1;
+              final radius = BorderRadius.vertical(
+                top: isFirst ? const Radius.circular(AppRadius.card) : Radius.zero,
+                bottom: isLast ? const Radius.circular(AppRadius.card) : Radius.zero,
+              );
+              return PortalPageFrame(
+                maxWidth: 960,
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPad,
+                  0,
+                  horizontalPad,
+                  isLast ? 28 : 0,
+                ),
+                child: Material(
+                  color: AppColors.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: radius,
+                    side: const BorderSide(color: AppColors.border),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!isFirst)
+                        const Divider(height: 1, color: AppColors.divider),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
+                        ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => MemberReviewPage(userId: users[i].id),
+                          ),
+                        ),
+                        leading: InitialsAvatar(name: users[i].name),
+                        title: Text(
+                          users[i].name,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                        subtitle: Text(
+                          [
+                            if (users[i].canModerate) users[i].role.label,
+                            if (users[i].university.isNotEmpty)
+                              users[i].university,
+                            if (users[i].education.isNotEmpty)
+                              users[i].education,
+                            if (users[i].email.isNotEmpty) users[i].email,
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: bodyMutedStyle(size: 12),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _StatusChip(status: users[i].status),
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: AppColors.textMuted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
       ],
     );
   }

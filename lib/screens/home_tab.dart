@@ -25,7 +25,7 @@ class HomeTab extends StatelessWidget {
     final posts = store.posts;
     final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
 
-    final feedColumn = Column(
+    Widget buildFeedHeader() => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Composer(onJobsTap: () => onNavigateTab(1)),
@@ -60,49 +60,108 @@ class HomeTab extends StatelessWidget {
                 ),
               ],
             ),
-          )
-        else
-          for (final post in posts) ...[
-            FeedPostCard(key: ValueKey(post.id), post: post),
-            const SizedBox(height: 12),
-          ],
+          ),
       ],
     );
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        if (showTopBar)
-          PortalTopBar(
-            onNotificationsTap: () => openNotificationsPage(
-              context,
-              onOpenProfile: () => onNavigateTab(4),
+    if (isDesktop) {
+      return Column(
+        children: [
+          if (showTopBar)
+            PortalTopBar(
+              onNotificationsTap: () => openNotificationsPage(
+                context,
+                onOpenProfile: () => onNavigateTab(4),
+              ),
+            ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1040),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 280,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(vertical: 24),
+                          child: _DesktopProfileSidebar(
+                            onNavigateTab: onNavigateTab,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        child: CustomScrollView(
+                          slivers: [
+                            SliverPadding(
+                              padding: const EdgeInsets.only(top: 24),
+                              sliver: SliverToBoxAdapter(child: buildFeedHeader()),
+                            ),
+                            if (posts.isNotEmpty)
+                              SliverPadding(
+                                padding: const EdgeInsets.only(bottom: 28),
+                                sliver: SliverList.builder(
+                                  itemCount: posts.length,
+                                  itemBuilder: (context, index) {
+                                    final post = posts[index];
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 12),
+                                      child: FeedPostCard(
+                                        key: ValueKey(post.id),
+                                        post: post,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-        PortalPageFrame(
-          maxWidth: isDesktop ? 1040 : 680,
-          padding: EdgeInsets.fromLTRB(
-            isDesktop ? 24 : 16,
-            isDesktop ? 24 : 16,
-            isDesktop ? 24 : 16,
-            28,
+        ],
+      );
+    }
+
+    return CustomScrollView(
+      slivers: [
+        if (showTopBar)
+          SliverToBoxAdapter(
+            child: PortalTopBar(
+              onNotificationsTap: () => openNotificationsPage(
+                context,
+                onOpenProfile: () => onNavigateTab(4),
+              ),
+            ),
           ),
-          child: isDesktop
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 280,
-                      child: _DesktopProfileSidebar(
-                        onNavigateTab: onNavigateTab,
-                      ),
-                    ),
-                    const SizedBox(width: 24),
-                    Expanded(child: feedColumn),
-                  ],
-                )
-              : feedColumn,
+        SliverToBoxAdapter(
+          child: PortalPageFrame(
+            maxWidth: 680,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: buildFeedHeader(),
+          ),
         ),
+        if (posts.isNotEmpty)
+          SliverList.builder(
+            itemCount: posts.length,
+            itemBuilder: (context, index) {
+              final post = posts[index];
+              final isLast = index == posts.length - 1;
+              return PortalPageFrame(
+                maxWidth: 680,
+                padding: EdgeInsets.fromLTRB(16, 0, 16, isLast ? 28 : 12),
+                child: FeedPostCard(key: ValueKey(post.id), post: post),
+              );
+            },
+          ),
       ],
     );
   }

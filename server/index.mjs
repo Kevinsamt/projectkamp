@@ -19,13 +19,17 @@
 // kode terverifikasi, permintaan ditutup.
 
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { gzip as gzipCallback } from 'node:zlib';
+import {
+  brotliCompress as brotliCallback,
+  constants as zlibConstants,
+  gzip as gzipCallback,
+} from 'node:zlib';
 import {
   OtpStore,
   botReply,
@@ -696,25 +700,62 @@ const CONTENT_TYPES = {
 };
 
 /** Sajikan Flutter web; path tanpa ekstensi jatuh ke index.html (SPA). */
+const brotliAsync = promisify(brotliCallback);
 const gzipAsync = promisify(gzipCallback);
 
-// Tipe yang layak dikompres gzip (teks & wasm). PNG/JPG/woff2 sudah terkompres.
+// Tipe yang layak dikompres br/gzip (teks & wasm). PNG/JPG/woff2 sudah terkompres.
 const COMPRESSIBLE_EXT = new Set([
   '.js', '.mjs', '.css', '.html', '.json', '.svg', '.wasm', '.ttf', '.otf',
   '.map', '.txt', '.frag',
 ]);
 
-// Aset web statis jarang berubah (hanya saat redeploy), jadi hasil gzip
-// disimpan di memori per file+mtime agar tidak dikompres ulang tiap request.
-const gzipCache = new Map();
-async function gzippedBody(file, mtimeMs, body) {
-  const hit = gzipCache.get(file);
-  if (hit && hit.mtimeMs === mtimeMs) return hit.buf;
-  const buf = await gzipAsync(body, { level: 6 });
-  if (gzipCache.size > 300) gzipCache.clear();
-  gzipCache.set(file, { mtimeMs, buf });
-  return buf;
+// Cache aset statis di memori per file+mtime+size (br, gzip, dan raw) agar tidak
+// membaca disk atau mengompres ulang tiap request; dibersihkan bila > 64 MB.
+const staticCache = new Map();
+let staticCacheBytes = 0;
+
+function trackStaticCache(key, entry, bytes) {
+  if (staticCacheBytes + bytes > 64 * 1024 * 1024 || staticCache.size > 200) {
+    staticCache.clear();
+    staticCacheBytes = 0;
+  }
+  staticCache.set(key, entry);
+  staticCacheBytes += bytes;
 }
+
+async function getStaticEntry(file, st) {
+  let entry = staticCache.get(file);
+  if (!entry || entry.mtimeMs !== st.mtimeMs || entry.size !== st.size) {
+    const raw = await readFile(file);
+    entry = { mtimeMs: st.mtimeMs, size: st.size, raw };
+    trackStaticCache(file, entry, raw.length);
+  }
+  return entry;
+}
+
+async function getCompressedBody(file, st, encoding) {
+  const entry = await getStaticEntry(file, st);
+  if (encoding === 'br') {
+    if (!entry.br) {
+      entry.br = await brotliAsync(entry.raw, {
+        params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 },
+      });
+      staticCacheBytes += entry.br.length;
+    }
+    return entry.br;
+  }
+  if (encoding === 'gzip') {
+    if (!entry.gzip) {
+      entry.gzip = await gzipAsync(entry.raw, { level: 6 });
+      staticCacheBytes += entry.gzip.length;
+    }
+    return entry.gzip;
+  }
+  return entry.raw;
+}
+
+const STATIC_CSP =
+  "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://www.gstatic.com https://fonts.gstatic.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'";
 
 async function serveStatic(webRoot, urlPath, req, res) {
   let decoded;
@@ -730,32 +771,64 @@ async function serveStatic(webRoot, urlPath, req, res) {
     res.writeHead(403);
     return res.end();
   }
-  if (!existsSync(file) || statSync(file).isDirectory()) {
+  let st;
+  try {
+    st = await stat(file);
+    if (st.isDirectory()) st = null;
+  } catch {
+    st = null;
+  }
+  if (!st) {
     if (extname(decoded)) {
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
       return res.end('Not found');
     }
     file = join(webRoot, 'index.html');
+    try {
+      st = await stat(file);
+    } catch {
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+      return res.end('Not found');
+    }
   }
-  const body = await readFile(file);
   const ext = extname(file).toLowerCase();
-  const longCache = /[\\/](canvaskit|assets)[\\/]/.test(file.slice(webRoot.length));
-  const acceptsGzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
-  const useGzip = acceptsGzip && COMPRESSIBLE_EXT.has(ext) && body.length > 1024;
-  const payload = useGzip
-    ? await gzippedBody(file, statSync(file).mtimeMs, body)
-    : body;
-  res.writeHead(200, {
+  const relPath = file.slice(webRoot.length);
+  const longCache = /[\\/](canvaskit|assets|icons)[\\/]/.test(relPath);
+  const cacheControl = longCache ? 'public, max-age=86400' : 'no-cache';
+  const etag = `W/"${st.size.toString(36)}-${Math.trunc(st.mtimeMs).toString(36)}"`;
+  const baseHeaders = {
     'content-type': CONTENT_TYPES[ext] ?? 'application/octet-stream',
-    'cache-control': longCache ? 'public, max-age=86400' : 'no-cache',
-    ...(useGzip ? { 'content-encoding': 'gzip', vary: 'Accept-Encoding' } : {}),
+    'cache-control': cacheControl,
+    etag,
     'x-content-type-options': 'nosniff',
     'x-frame-options': 'DENY',
     'referrer-policy': 'same-origin',
-    'content-security-policy':
-      "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://www.gstatic.com https://fonts.gstatic.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    'content-security-policy': STATIC_CSP,
+  };
+  const ifNoneMatch = String(req.headers['if-none-match'] || '');
+  if (ifNoneMatch === etag) {
+    res.writeHead(304, baseHeaders);
+    return res.end();
+  }
+  const acceptEnc = String(req.headers['accept-encoding'] || '');
+  let encoding = null;
+  if (COMPRESSIBLE_EXT.has(ext) && st.size > 1024) {
+    if (/\bbr\b/.test(acceptEnc)) encoding = 'br';
+    else if (/\bgzip\b/.test(acceptEnc)) encoding = 'gzip';
+  }
+  if (req.method === 'HEAD') {
+    res.writeHead(200, {
+      ...baseHeaders,
+      ...(encoding ? { 'content-encoding': encoding, vary: 'Accept-Encoding' } : {}),
+    });
+    return res.end();
+  }
+  const payload = await getCompressedBody(file, st, encoding);
+  res.writeHead(200, {
+    ...baseHeaders,
+    ...(encoding ? { 'content-encoding': encoding, vary: 'Accept-Encoding' } : {}),
   });
-  return res.end(req.method === 'HEAD' ? undefined : payload);
+  return res.end(payload);
 }
 
 class HttpError extends Error {

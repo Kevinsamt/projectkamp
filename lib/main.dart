@@ -34,10 +34,8 @@ class SambungApp extends StatefulWidget {
 }
 
 class _SambungAppState extends State<SambungApp> {
+  static final ThemeData _appTheme = _buildTheme();
   late final PortalStore _store = widget.store ?? PortalStore();
-
-  /// `null` = masih di halaman informasi (web), selain itu tab awal portal.
-  late PortalEntry? _entry = widget.showLanding ? null : PortalEntry.beranda;
 
   @override
   void dispose() {
@@ -49,35 +47,86 @@ class _SambungAppState extends State<SambungApp> {
   Widget build(BuildContext context) {
     return PortalScope(
       store: _store,
-      child: ListenableBuilder(
-        listenable: _store,
-        builder: (context, _) => _buildApp(_store.currentUser),
+      child: MaterialApp(
+        title: 'Pasukan Alumni · Career Connect',
+        debugShowCheckedModeBanner: false,
+        theme: _appTheme,
+        home: _RootView(store: _store, showLanding: widget.showLanding),
       ),
     );
   }
+}
 
-  Widget _buildApp(PortalUser? user) {
-    return MaterialApp(
-      title: 'Pasukan Alumni · Career Connect',
-      debugShowCheckedModeBanner: false,
-      theme: _buildTheme(),
-      // Tanpa login langsung ke Beranda (mode tamu). Login hanya diminta
-      // saat melamar / aksi pribadi lain, lihat [ensureSignedIn].
-      home: user?.canModerate ?? false
-          ? AdminShell(key: ValueKey(user!.id), onLogout: _store.signOut)
-          : _entry == null
-          ? LandingPage(
-              key: const ValueKey('landing'),
-              onEnter: (entry) => setState(() => _entry = entry),
-            )
-          : PortalShell(
-              key: const ValueKey('portal'),
-              initialIndex: _entry == PortalEntry.lowongan ? 1 : 0,
-              onLogout: _store.signOut,
-              onShowInfo: widget.showLanding
-                  ? () => setState(() => _entry = null)
-                  : null,
-            ),
+/// Hanya membangun ulang root saat hak pengelola (Admin/Staff) atau
+/// halaman awal vs portal berubah, sehingga notifyListeners() biasa tidak
+/// membangun ulang [MaterialApp].
+class _RootView extends StatefulWidget {
+  const _RootView({required this.store, required this.showLanding});
+
+  final PortalStore store;
+  final bool showLanding;
+
+  @override
+  State<_RootView> createState() => _RootViewState();
+}
+
+class _RootViewState extends State<_RootView> {
+  late PortalEntry? _entry = widget.showLanding ? null : PortalEntry.beranda;
+  late String? _moderatorId = _currentModeratorId();
+
+  String? _currentModeratorId() {
+    final user = widget.store.currentUser;
+    return (user?.canModerate ?? false) ? user!.id : null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.store.addListener(_handleStoreChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant _RootView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.store != widget.store) {
+      oldWidget.store.removeListener(_handleStoreChange);
+      widget.store.addListener(_handleStoreChange);
+      _moderatorId = _currentModeratorId();
+    }
+  }
+
+  void _handleStoreChange() {
+    final nextId = _currentModeratorId();
+    if (nextId != _moderatorId && mounted) {
+      setState(() => _moderatorId = nextId);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.store.removeListener(_handleStoreChange);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final modId = _moderatorId;
+    if (modId != null) {
+      return AdminShell(key: ValueKey(modId), onLogout: widget.store.signOut);
+    }
+    if (_entry == null) {
+      return LandingPage(
+        key: const ValueKey('landing'),
+        onEnter: (entry) => setState(() => _entry = entry),
+      );
+    }
+    return PortalShell(
+      key: const ValueKey('portal'),
+      initialIndex: _entry == PortalEntry.lowongan ? 1 : 0,
+      onLogout: widget.store.signOut,
+      onShowInfo: widget.showLanding
+          ? () => setState(() => _entry = null)
+          : null,
     );
   }
 }
@@ -182,6 +231,15 @@ class PortalShell extends StatefulWidget {
 
 class _PortalShellState extends State<PortalShell> {
   late int _currentIndex = widget.initialIndex;
+  late final Set<int> _visitedTabs = {widget.initialIndex};
+
+  void _selectTab(int index) {
+    if (_currentIndex == index && _visitedTabs.contains(index)) return;
+    setState(() {
+      _currentIndex = index;
+      _visitedTabs.add(index);
+    });
+  }
 
   Future<void> _toggleSave(String jobId) async {
     final ok = await ensureSignedIn(
@@ -207,7 +265,7 @@ class _PortalShellState extends State<PortalShell> {
   }
 
   void _logout() {
-    setState(() => _currentIndex = 0);
+    _selectTab(0);
     widget.onLogout();
   }
 
@@ -219,27 +277,25 @@ class _PortalShellState extends State<PortalShell> {
     (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
   ];
 
-  @override
-  Widget build(BuildContext context) {
-    final store = PortalScope.of(context);
-    final user = store.currentUser;
-    final jobs = store.jobs;
-    final savedIds = store.savedJobIds;
-    final appliedIds = store.appliedJobIds;
-    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
-    final pages = <Widget>[
-      HomeTab(
-        showTopBar: !isDesktop,
-        onNavigateTab: (index) => setState(() => _currentIndex = index),
-      ),
-      JobsTab(
-        jobs: jobs,
-        savedJobIds: savedIds,
-        appliedJobIds: appliedIds,
-        initialQuery: '',
-        onToggleSave: _toggleSave,
-        onApplyJob: _applyJob,
-      ),
+  Widget _buildTab(
+    int index, {
+    required PortalStore store,
+    required PortalUser? user,
+    required List<JobItem> jobs,
+    required Set<String> savedIds,
+    required Set<String> appliedIds,
+    required bool isDesktop,
+  }) => switch (index) {
+    0 => HomeTab(showTopBar: !isDesktop, onNavigateTab: _selectTab),
+    1 => JobsTab(
+      jobs: jobs,
+      savedJobIds: savedIds,
+      appliedJobIds: appliedIds,
+      initialQuery: '',
+      onToggleSave: _toggleSave,
+      onApplyJob: _applyJob,
+    ),
+    2 =>
       user == null
           ? const GuestPrompt(
               title: 'Lamaran Saya',
@@ -249,7 +305,7 @@ class _PortalShellState extends State<PortalShell> {
             )
           : ApplicationsTab(
               applications: store.applications,
-              onBrowseJobs: () => setState(() => _currentIndex = 1),
+              onBrowseJobs: () => _selectTab(1),
               onOpenJob: (job) => openJobDetailPage(
                 context: context,
                 job: job,
@@ -259,7 +315,8 @@ class _PortalShellState extends State<PortalShell> {
                 onApplyJob: _applyJob,
               ),
             ),
-      TrainingTab(trainings: store.seedDemo ? sampleTrainings : const []),
+    3 => TrainingTab(trainings: store.seedDemo ? sampleTrainings : const []),
+    _ =>
       user == null
           ? const GuestPrompt(
               title: 'Profil',
@@ -274,7 +331,16 @@ class _PortalShellState extends State<PortalShell> {
               appliedCount: store.applications.length,
               onLogout: _logout,
             ),
-    ];
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final store = PortalScope.of(context);
+    final user = store.currentUser;
+    final jobs = store.jobs;
+    final savedIds = store.savedJobIds;
+    final appliedIds = store.appliedJobIds;
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
 
     final content = Column(
       children: [
@@ -282,7 +348,7 @@ class _PortalShellState extends State<PortalShell> {
           PortalTopBar(
             onNotificationsTap: () => openNotificationsPage(
               context,
-              onOpenProfile: () => setState(() => _currentIndex = 4),
+              onOpenProfile: () => _selectTab(4),
             ),
             center: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -295,7 +361,7 @@ class _PortalShellState extends State<PortalShell> {
                           : _navTabs[i].$1,
                       label: _navTabs[i].$3,
                       selected: _currentIndex == i,
-                      onTap: () => setState(() => _currentIndex = i),
+                      onTap: () => _selectTab(i),
                     ),
                 ],
               ),
@@ -322,7 +388,28 @@ class _PortalShellState extends State<PortalShell> {
             ],
           ),
         Expanded(
-          child: IndexedStack(index: _currentIndex, children: pages),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              for (var i = 0; i < _navTabs.length; i++)
+                if (_visitedTabs.contains(i))
+                  Offstage(
+                    offstage: _currentIndex != i,
+                    child: TickerMode(
+                      enabled: _currentIndex == i,
+                      child: _buildTab(
+                        i,
+                        store: store,
+                        user: user,
+                        jobs: jobs,
+                        savedIds: savedIds,
+                        appliedIds: appliedIds,
+                        isDesktop: isDesktop,
+                      ),
+                    ),
+                  ),
+            ],
+          ),
         ),
       ],
     );
@@ -335,7 +422,7 @@ class _PortalShellState extends State<PortalShell> {
           ? null
           : _PortalBottomNavBar(
               currentIndex: _currentIndex,
-              onTap: (index) => setState(() => _currentIndex = index),
+              onTap: _selectTab,
             ),
     );
   }
