@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/photo_compress_web.dart'
@@ -79,7 +81,17 @@ class MediaService {
     var totalAfter = 0;
     var compressedCount = 0;
     for (final file in selected) {
-      final raw = await file.readAsBytes();
+      final Uint8List raw;
+      try {
+        raw = await file.readAsBytes();
+      } on Object {
+        messages.add('Gagal membaca ${file.name}.');
+        continue;
+      }
+      if (raw.isEmpty) {
+        messages.add('File ${file.name} kosong.');
+        continue;
+      }
       final optimized = await photo.compressPhoto(
         raw,
         maxDimension: MediaLimits.photoMaxDimension.toInt(),

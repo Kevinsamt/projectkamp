@@ -1075,7 +1075,9 @@ test('keamanan tambahan: header CSP/X-Frame-Options, anti-enumeration reset, bat
     let res = await fetch(`${url}/`);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('x-frame-options'), 'DENY');
-    assert.match(res.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
+    const csp = res.headers.get('content-security-policy') || '';
+    assert.match(csp, /frame-ancestors 'none'/);
+    assert.match(csp, /connect-src[^;]*\bblob:/);
 
     res = await fetch(`${url}/api/health`);
     assert.equal(res.status, 200);
