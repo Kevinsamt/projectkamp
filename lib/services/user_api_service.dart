@@ -437,7 +437,10 @@ class UserApiService {
     return rawPost is Map<String, dynamic> ? FeedPost.fromJson(rawPost) : null;
   }
 
-  Future<FeedPost?> createPost(String token, FeedPost post) async {
+  Future<({FeedPost? post, String? error})> createPostWithResult(
+    String token,
+    FeedPost post,
+  ) async {
     final res = await _client
         .post(
           Uri.parse('$_baseUrl/posts'),
@@ -445,8 +448,36 @@ class UserApiService {
           body: jsonEncode(post.toJson()),
         )
         .timeout(_timeout);
-    return _parsePostResponse(res, 201);
+    if (res.statusCode == 201) {
+      return (post: _parsePostResponse(res, 201), error: null);
+    }
+    String? code;
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map<String, dynamic> && decoded['error'] is String) {
+        code = decoded['error'] as String;
+      }
+    } on Object {
+      // Abaikan body non-JSON (mis. 413 dari proxy).
+    }
+    final msg = switch (res.statusCode) {
+      413 => 'Ukuran lampiran terlalu besar untuk dikirim.',
+      429 => 'Terlalu cepat mengirim postingan. Tunggu sebentar.',
+      403 => 'Akun tidak diizinkan membuat postingan.',
+      _ => switch (code) {
+        'media_too_large' => 'Ukuran foto masih terlalu besar.',
+        'too_many_media' => 'Jumlah lampiran melebihi batas.',
+        'quota_exceeded' => 'Batas jumlah postingan akun sudah penuh.',
+        'too_long' => 'Teks postingan terlalu panjang.',
+        'invalid_fields' => 'Isi teks atau foto yang valid sebelum memposting.',
+        _ => 'Gagal mempublikasikan postingan (HTTP ${res.statusCode}).',
+      },
+    };
+    return (post: null, error: msg);
   }
+
+  Future<FeedPost?> createPost(String token, FeedPost post) async =>
+      (await createPostWithResult(token, post)).post;
 
   Future<void> deletePost(String token, String postId) => _client
       .delete(

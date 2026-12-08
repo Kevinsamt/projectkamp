@@ -529,7 +529,7 @@ class PostMedia {
 
   Map<String, dynamic> toJson() {
     final canSendInline =
-        !isVideo && bytes != null && bytes!.isNotEmpty && bytes!.length <= 350 * 1024;
+        !isVideo && bytes != null && bytes!.isNotEmpty && bytes!.length <= 700 * 1024;
     return {
       'type': type.name,
       'assetPath': ?assetPath,
@@ -614,7 +614,7 @@ class FeedPost {
     'media': [
       for (final m in media)
         if (m.assetPath != null ||
-            (!m.isVideo && m.bytes != null && m.bytes!.length <= 350 * 1024))
+            (!m.isVideo && m.bytes != null && m.bytes!.length <= 700 * 1024))
           m.toJson(),
     ],
   };

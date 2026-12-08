@@ -55,26 +55,39 @@ Future<Uint8List> compressPhoto(
     if (srcW <= 0 || srcH <= 0) return bytes;
 
     final maxEdge = math.max(srcW, srcH);
-    final scale = maxEdge > maxDimension ? maxDimension / maxEdge : 1.0;
-    final dstW = math.max(1, (srcW * scale).round());
-    final dstH = math.max(1, (srcH * scale).round());
+    final firstDim = math.min(maxDimension, maxEdge);
+    final passes = <(int, int)>[
+      (firstDim, quality),
+      if (firstDim > 960 || quality > 68) (math.min(960, firstDim), 68),
+      (math.min(720, firstDim), 58),
+    ];
 
-    final canvas = _JsCanvas._(_createElement('canvas'))
-      ..width = dstW
-      ..height = dstH;
-    final ctx = canvas.getContext('2d');
-    if (ctx == null) return bytes;
-    ctx.drawImage(img, 0, 0, dstW, dstH);
+    Uint8List best = bytes;
+    for (final (targetDim, q) in passes) {
+      final scale = maxEdge > targetDim ? targetDim / maxEdge : 1.0;
+      final dstW = math.max(1, (srcW * scale).round());
+      final dstH = math.max(1, (srcH * scale).round());
 
-    final dataUrl = canvas.toDataURL('image/jpeg', quality / 100.0);
-    final comma = dataUrl.indexOf(',');
-    if (comma < 0) return bytes;
-    final out = base64Decode(dataUrl.substring(comma + 1));
-    // Bebaskan backing store kanvas segera agar tidak menahan memori tab.
-    canvas
-      ..width = 0
-      ..height = 0;
-    return out.isNotEmpty && out.length < bytes.length ? out : bytes;
+      final canvas = _JsCanvas._(_createElement('canvas'))
+        ..width = dstW
+        ..height = dstH;
+      final ctx = canvas.getContext('2d');
+      if (ctx == null) break;
+      ctx.drawImage(img, 0, 0, dstW, dstH);
+
+      final dataUrl = canvas.toDataURL('image/jpeg', q / 100.0);
+      canvas
+        ..width = 0
+        ..height = 0;
+      final comma = dataUrl.indexOf(',');
+      if (comma < 0) continue;
+      final out = base64Decode(dataUrl.substring(comma + 1));
+      if (out.isNotEmpty && out.length < best.length) {
+        best = out;
+      }
+      if (best.length <= 220 * 1024) break;
+    }
+    return best;
   } on Object {
     return bytes;
   } finally {

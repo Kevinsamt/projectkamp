@@ -69,7 +69,16 @@ Future<void> _composeAndPublish(
         ),
       );
   if (result == null || !context.mounted) return;
-  store.createPost(result.$1, result.$2, media: result.$3);
+  final published = await store.publishPost(
+    result.$1,
+    result.$2,
+    media: result.$3,
+  );
+  if (!context.mounted) return;
+  if (published.error != null) {
+    showPortalSnackBar(context, published.error!);
+    return;
+  }
   showPortalSnackBar(
     context,
     isAnnouncement ? 'Pengumuman dipublikasikan.' : 'Postingan dipublikasikan.',

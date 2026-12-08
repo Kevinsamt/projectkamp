@@ -459,7 +459,7 @@ export class PortalDataStore {
         entry.assetPath = item.assetPath;
       }
       if (type === 'image' && typeof item.data === 'string' && item.data.length > 0) {
-        if (item.data.length > 500_000) return { error: 'media_too_large' };
+        if (item.data.length > 950_000) return { error: 'media_too_large' };
         entry.data = item.data;
       }
       if (entry.assetPath || entry.data) safeMedia.push(entry);

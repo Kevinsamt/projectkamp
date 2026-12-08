@@ -670,7 +670,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
     if (req.method === 'POST' && path === '/api/posts') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
-      const body = await readJson(req, 2 * 1024 * 1024);
+      const body = await readJson(req, 8 * 1024 * 1024);
       const result = portal.createPost(actor, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error === 'rate_limited') return send(res, 429, { error: 'rate_limited' });

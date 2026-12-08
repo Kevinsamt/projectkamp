@@ -711,6 +711,38 @@ class PortalStore extends ChangeNotifier {
     PostCategory category, {
     List<PostMedia> media = const [],
   }) {
+    final post = _insertLocalPost(content, category, media: media);
+    if (post == null) return null;
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(_syncCreatedPost(api, token, post.id, post));
+    }
+    return post;
+  }
+
+  Future<({FeedPost? post, String? error})> publishPost(
+    String content,
+    PostCategory category, {
+    List<PostMedia> media = const [],
+  }) async {
+    final post = _insertLocalPost(content, category, media: media);
+    if (post == null) {
+      return (post: null, error: 'Postingan tidak valid atau melebihi batas.');
+    }
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) {
+      return (post: post, error: null);
+    }
+    return _syncCreatedPost(api, token, post.id, post);
+  }
+
+  FeedPost? _insertLocalPost(
+    String content,
+    PostCategory category, {
+    List<PostMedia> media = const [],
+  }) {
     final user = _currentUser;
     final text = content.trim();
     if (user == null || (text.isEmpty && media.isEmpty)) return null;
@@ -727,23 +759,24 @@ class PortalStore extends ChangeNotifier {
     );
     _posts.insert(0, post);
     notifyListeners();
-    final api = userApi;
-    final token = _authToken;
-    if (api != null && token != null) {
-      unawaited(_syncCreatedPost(api, token, post.id, post));
-    }
     return post;
   }
 
-  Future<void> _syncCreatedPost(
+  Future<({FeedPost? post, String? error})> _syncCreatedPost(
     UserApiService api,
     String token,
     String localId,
     FeedPost draft,
   ) async {
     try {
-      final serverPost = await api.createPost(token, draft);
-      if (serverPost == null) return;
+      final res = await api.createPostWithResult(token, draft);
+      if (res.error != null) {
+        _posts.removeWhere((p) => p.id == localId);
+        notifyListeners();
+        return (post: null, error: res.error);
+      }
+      final serverPost = res.post;
+      if (serverPost == null) return (post: draft, error: null);
       _updatePost(
         localId,
         (local) => FeedPost(
@@ -758,8 +791,12 @@ class PortalStore extends ChangeNotifier {
           media: local.media,
         ),
       );
+      return (post: serverPost, error: null);
     } on Object {
-      // Abaikan jika server sementara tidak terjangkau.
+      return (
+        post: null,
+        error: 'Koneksi ke server terputus saat mengirim postingan.',
+      );
     }
   }
 
