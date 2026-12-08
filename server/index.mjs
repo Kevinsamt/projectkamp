@@ -237,6 +237,8 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
   }
 
   const sseClients = new Set();
+  let portalVersion = 1;
+  let usersVersion = 1;
   const heartbeat = setInterval(() => {
     for (const client of sseClients) {
       try {
@@ -249,8 +251,15 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
   if (typeof heartbeat.unref === 'function') heartbeat.unref();
 
   function broadcastEvent(scope) {
+    if (scope === 'portal' || scope === 'all') portalVersion += 1;
+    if (scope === 'users' || scope === 'all') usersVersion += 1;
     if (sseClients.size === 0) return;
-    const frame = `data: ${JSON.stringify({ scope, ts: now() })}\n\n`;
+    const frame = `data: ${JSON.stringify({
+      scope,
+      portalVersion,
+      usersVersion,
+      ts: now(),
+    })}\n\n`;
     for (const client of sseClients) {
       try {
         client.write(frame);
@@ -272,6 +281,14 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
     if (req.method === 'GET' && path === '/api/health') {
       return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'GET' && path === '/api/version') {
+      return send(res, 200, {
+        portalVersion,
+        usersVersion,
+        version: portalVersion + usersVersion,
+      });
     }
 
     if (req.method === 'GET' && path === '/api/events') {
@@ -653,7 +670,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
     if (req.method === 'POST' && path === '/api/posts') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
-      const body = await readJson(req, 256 * 1024);
+      const body = await readJson(req, 2 * 1024 * 1024);
       const result = portal.createPost(actor, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error === 'rate_limited') return send(res, 429, { error: 'rate_limited' });

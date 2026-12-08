@@ -450,6 +450,21 @@ export class PortalDataStore {
     if (!text && mediaList.length === 0) return { error: 'invalid_fields' };
     if (text.length > MAX_POST_LENGTH) return { error: 'too_long' };
     if (mediaList.length > MAX_POST_MEDIA) return { error: 'too_many_media' };
+    const safeMedia = [];
+    for (const item of mediaList) {
+      if (!item || typeof item !== 'object') continue;
+      const type = item.type === 'video' ? 'video' : 'image';
+      const entry = { type };
+      if (typeof item.assetPath === 'string' && item.assetPath.length <= 200) {
+        entry.assetPath = item.assetPath;
+      }
+      if (type === 'image' && typeof item.data === 'string' && item.data.length > 0) {
+        if (item.data.length > 500_000) return { error: 'media_too_large' };
+        entry.data = item.data;
+      }
+      if (entry.assetPath || entry.data) safeMedia.push(entry);
+    }
+    if (!text && safeMedia.length === 0) return { error: 'invalid_fields' };
     if (actor.role !== 'admin' && actor.role !== 'staff') {
       const ownCount = this.posts.filter((p) => p.authorId === actor.id).length;
       if (ownCount >= MAX_POSTS_PER_USER) return { error: 'quota_exceeded' };
@@ -466,7 +481,7 @@ export class PortalDataStore {
       content: text,
       likedBy: [],
       comments: [],
-      media: mediaList,
+      media: safeMedia,
     };
     this.posts.unshift(post);
     this._save();

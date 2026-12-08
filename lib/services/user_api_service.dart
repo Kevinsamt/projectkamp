@@ -101,6 +101,19 @@ class UserApiService {
     );
   }
 
+  Future<({int portalVersion, int usersVersion})?> fetchVersion() async {
+    final res = await _client
+        .get(Uri.parse('$_baseUrl/version'), headers: _headers())
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final decoded = jsonDecode(res.body);
+    if (decoded is! Map<String, dynamic>) return null;
+    final p = decoded['portalVersion'];
+    final u = decoded['usersVersion'];
+    if (p is! num || u is! num) return null;
+    return (portalVersion: p.toInt(), usersVersion: u.toInt());
+  }
+
   /// Satu pintu masuk: kata sandi dulu, lalu bukti OTP WhatsApp.
   /// Tanpa [otpProof] server membalas `otp_required` beserta [otpPhone],
   /// nomor WhatsApp akun yang harus diverifikasi.

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -526,12 +527,33 @@ class PostMedia {
   bool get wasCompressed =>
       originalSizeBytes != null && originalSizeBytes! > sizeBytes;
 
-  Map<String, dynamic> toJson() => {'type': type.name, 'assetPath': ?assetPath};
+  Map<String, dynamic> toJson() {
+    final canSendInline =
+        !isVideo && bytes != null && bytes!.isNotEmpty && bytes!.length <= 350 * 1024;
+    return {
+      'type': type.name,
+      'assetPath': ?assetPath,
+      if (canSendInline) 'data': base64Encode(bytes!),
+    };
+  }
 
-  factory PostMedia.fromJson(Map<String, dynamic> json) => PostMedia(
-    type: json['type'] == 'video' ? PostMediaType.video : PostMediaType.image,
-    assetPath: json['assetPath'] as String?,
-  );
+  factory PostMedia.fromJson(Map<String, dynamic> json) {
+    Uint8List? decoded;
+    final rawData = json['data'];
+    if (rawData is String && rawData.isNotEmpty) {
+      try {
+        decoded = base64Decode(rawData);
+      } on FormatException {
+        decoded = null;
+      }
+    }
+    return PostMedia(
+      type: json['type'] == 'video' ? PostMediaType.video : PostMediaType.image,
+      assetPath: json['assetPath'] as String?,
+      bytes: decoded,
+      sizeBytes: decoded?.length ?? 0,
+    );
+  }
 }
 
 String formatBytes(int bytes) {
@@ -591,7 +613,9 @@ class FeedPost {
     'comments': [for (final c in comments) c.toJson()],
     'media': [
       for (final m in media)
-        if (m.assetPath != null) m.toJson(),
+        if (m.assetPath != null ||
+            (!m.isVideo && m.bytes != null && m.bytes!.length <= 350 * 1024))
+          m.toJson(),
     ],
   };
 

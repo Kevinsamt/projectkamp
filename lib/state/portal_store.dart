@@ -67,6 +67,12 @@ class PortalStore extends ChangeNotifier {
   RealtimeSubscription? _realtimeSub;
   Timer? _realtimePortalTimer;
   Timer? _realtimeUsersTimer;
+  Timer? _versionTimer;
+  int? _lastPortalVersion;
+  int? _lastUsersVersion;
+  bool _pollingVersion = false;
+  bool _refreshingPortal = false;
+  bool _refreshingUsers = false;
   bool _disposed = false;
 
   /// `true` setelah sesi web habis (24 jam) dan pengguna dikeluarkan.
@@ -217,11 +223,50 @@ class PortalStore extends ChangeNotifier {
       client: api.client,
       onScope: _onRealtimeScope,
     );
+    _versionTimer?.cancel();
+    _versionTimer = Timer.periodic(
+      const Duration(seconds: 4),
+      (_) => unawaited(_pollVersion()),
+    );
+  }
+
+  Future<void> _pollVersion() async {
+    final api = userApi;
+    if (_disposed || api == null || _pollingVersion) return;
+    _pollingVersion = true;
+    try {
+      final v = await api.fetchVersion();
+      if (_disposed) return;
+      if (v == null) {
+        // Endpoint tidak tersedia (mis. MockClient di test): hentikan polling.
+        _versionTimer?.cancel();
+        _versionTimer = null;
+        return;
+      }
+      if (_lastPortalVersion == null || _lastUsersVersion == null) {
+        _lastPortalVersion = v.portalVersion;
+        _lastUsersVersion = v.usersVersion;
+        return;
+      }
+      if (v.portalVersion != _lastPortalVersion) {
+        _lastPortalVersion = v.portalVersion;
+        unawaited(refreshPortalFromServer());
+      }
+      if (v.usersVersion != _lastUsersVersion) {
+        _lastUsersVersion = v.usersVersion;
+        unawaited(refreshUsersFromServer());
+      }
+    } on Object {
+      // Abaikan jika server sementara tidak terjangkau.
+    } finally {
+      _pollingVersion = false;
+    }
   }
 
   void _onRealtimeScope(String scope) {
     if (_disposed) return;
     if (scope == 'portal' || scope == 'all') {
+      if (_lastPortalVersion != null) _lastPortalVersion = _lastPortalVersion! + 1;
       _realtimePortalTimer?.cancel();
       _realtimePortalTimer = Timer(
         const Duration(milliseconds: 250),
@@ -229,6 +274,7 @@ class PortalStore extends ChangeNotifier {
       );
     }
     if (scope == 'users' || scope == 'all') {
+      if (_lastUsersVersion != null) _lastUsersVersion = _lastUsersVersion! + 1;
       _realtimeUsersTimer?.cancel();
       _realtimeUsersTimer = Timer(
         const Duration(milliseconds: 250),
@@ -243,6 +289,8 @@ class PortalStore extends ChangeNotifier {
     _sessionTimer?.cancel();
     _realtimePortalTimer?.cancel();
     _realtimeUsersTimer?.cancel();
+    _versionTimer?.cancel();
+    _versionTimer = null;
     _realtimeSub?.close();
     _realtimeSub = null;
     super.dispose();
@@ -257,9 +305,28 @@ class PortalStore extends ChangeNotifier {
   Future<void> refreshUsersFromServer() async {
     final api = userApi;
     final token = _authToken;
-    if (api == null || token == null) return;
+    if (_disposed || api == null || token == null || _refreshingUsers) return;
+    _refreshingUsers = true;
     try {
+      if (_currentUser != null) {
+        final me = await api.fetchMe(token);
+        if (_disposed) return;
+        if (me.unauthorized) {
+          signOut();
+          return;
+        }
+        if (me.user != null) {
+          _currentUser = me.user;
+          final meIdx = _users.indexWhere((u) => u.id == me.user!.id);
+          if (meIdx >= 0) {
+            _users[meIdx] = me.user!;
+          } else {
+            _users.add(me.user!);
+          }
+        }
+      }
       final remote = await api.fetchUsers(token: token);
+      if (_disposed) return;
       if (_currentUser?.canModerate ?? false) {
         _users
           ..clear()
@@ -284,11 +351,20 @@ class PortalStore extends ChangeNotifier {
       }
       if (_currentUser != null) {
         final refreshedMe = userById(_currentUser!.id);
-        if (refreshedMe != null) _currentUser = refreshedMe;
+        if (refreshedMe != null && !_currentUser!.canModerate) {
+          _currentUser = refreshedMe.copyWith(
+            email: refreshedMe.email.isEmpty ? _currentUser!.email : refreshedMe.email,
+            whatsapp: refreshedMe.whatsapp.isEmpty
+                ? _currentUser!.whatsapp
+                : refreshedMe.whatsapp,
+          );
+        }
       }
       notifyListeners();
     } on Object {
       // Abaikan jika server sementara tidak terjangkau.
+    } finally {
+      _refreshingUsers = false;
     }
   }
 
@@ -423,15 +499,40 @@ class PortalStore extends ChangeNotifier {
   /// Muat ulang lowongan, postingan, laporan, lamaran, & notifikasi dari server.
   Future<void> refreshPortalFromServer() async {
     final api = userApi;
-    if (api == null) return;
+    if (_disposed || api == null || _refreshingPortal) return;
+    _refreshingPortal = true;
     try {
       final snap = await api.fetchPortal(token: _authToken);
+      if (_disposed) return;
+      final localMediaById = {
+        for (final p in _posts)
+          if (p.media.any((m) => m.bytes != null || m.path != null))
+            p.id: p.media,
+      };
       _jobs
         ..clear()
         ..addAll(snap.jobs);
       _posts
         ..clear()
-        ..addAll(snap.posts);
+        ..addAll(
+          snap.posts.map((p) {
+            final localMedia = localMediaById[p.id];
+            if (p.media.isEmpty && localMedia != null) {
+              return FeedPost(
+                id: p.id,
+                authorId: p.authorId,
+                authorName: p.authorName,
+                content: p.content,
+                createdAgo: p.createdAgo,
+                category: p.category,
+                likedBy: p.likedBy,
+                comments: p.comments,
+                media: localMedia,
+              );
+            }
+            return p;
+          }),
+        );
       if (_currentUser?.canModerate ?? false) {
         _reports
           ..clear()
@@ -454,6 +555,8 @@ class PortalStore extends ChangeNotifier {
       notifyListeners();
     } on Object {
       // Abaikan jika server sementara tidak terjangkau.
+    } finally {
+      _refreshingPortal = false;
     }
   }
 

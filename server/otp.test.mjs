@@ -1499,16 +1499,27 @@ test('realtime SSE /api/events mengirim sinyal pembaruan saat ada postingan baru
     const first = await reader.read();
     assert.match(decoder.decode(first.value), /: connected/);
 
-    // Buat postingan baru → stream harus langsung menerima event `scope: "portal"`.
+    const v0 = await (await fetch(`${url}/api/version`)).json();
+
+    // Buat postingan foto terkompres → stream menerima `portal` & `/api/version` naik.
     const postRes = await fetch(`${url}/api/posts`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         authorization: `Bearer ${andiToken}`,
       },
-      body: JSON.stringify({ content: 'Tes siaran realtime', category: 'berbagi' }),
+      body: JSON.stringify({
+        content: '',
+        category: 'berbagi',
+        media: [{ type: 'image', data: 'AQID' }],
+      }),
     });
     assert.equal(postRes.status, 201);
+    const createdPost = (await postRes.json()).post;
+    assert.equal(createdPost.media[0].data, 'AQID');
+
+    const v1 = await (await fetch(`${url}/api/version`)).json();
+    assert.equal(v1.portalVersion, v0.portalVersion + 1);
 
     const next = await reader.read();
     assert.match(decoder.decode(next.value), /"scope":"portal"/);
