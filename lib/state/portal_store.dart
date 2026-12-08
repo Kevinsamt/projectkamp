@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/media_service.dart';
 import 'package:sambung_app/services/otp_service.dart';
+import 'package:sambung_app/services/realtime_events.dart';
 import 'package:sambung_app/services/session_storage.dart';
 import 'package:sambung_app/services/user_api_service.dart';
 import 'package:sambung_app/services/whatsapp_bot_otp_service.dart';
@@ -29,6 +29,8 @@ class PortalStore extends ChangeNotifier {
     if (this.seedDemo) {
       _users.addAll(sampleUsers);
       _jobs.addAll(sampleJobs);
+      _companies.addAll(sampleCompanies);
+      _trainings.addAll(sampleTrainings);
       for (final u in sampleUsers) {
         _passwords[u.id] = 'pamas123';
       }
@@ -38,8 +40,10 @@ class PortalStore extends ChangeNotifier {
     }
     sessionRestored = this.userApi != null
         ? _restoreSession().whenComplete(() {
+            if (_disposed) return;
             unawaited(refreshUsersFromServer());
             unawaited(refreshPortalFromServer());
+            _startRealtime();
           })
         : Future<void>.value();
   }
@@ -62,6 +66,16 @@ class PortalStore extends ChangeNotifier {
   final SessionStorage _sessionStorage;
   final DateTime Function() _clock;
   Timer? _sessionTimer;
+  RealtimeSubscription? _realtimeSub;
+  Timer? _realtimePortalTimer;
+  Timer? _realtimeUsersTimer;
+  Timer? _versionTimer;
+  int? _lastPortalVersion;
+  int? _lastUsersVersion;
+  bool _pollingVersion = false;
+  bool _refreshingPortal = false;
+  bool _refreshingUsers = false;
+  bool _disposed = false;
 
   /// `true` setelah sesi web habis (24 jam) dan pengguna dikeluarkan.
   bool sessionExpired = false;
@@ -72,33 +86,16 @@ class PortalStore extends ChangeNotifier {
   PortalUser? _currentUser;
   String? _authToken;
   int _idCounter = 0;
-  int _usersRevision = 0;
-  ThemeMode _themeMode = ThemeMode.light;
-  final List<SupportMessage> _supportMessages = [];
 
   PortalUser? get currentUser => _currentUser;
+  String? get authToken => _authToken;
   List<PortalUser> get users => List.unmodifiable(_users);
-  ThemeMode get themeMode => _themeMode;
-  bool get isDarkMode => _themeMode == ThemeMode.dark;
-
-  List<JobItem> get savedJobs =>
-      List.unmodifiable(_jobs.where((job) => savedJobIds.contains(job.id)));
-  List<JobItem> get approvedJobs => jobs;
 
   /// Semua lowongan (diunggah admin, sudah resmi).
   List<JobItem> get jobs => List.unmodifiable(_jobs);
 
   String _nextId(String prefix) =>
       '$prefix-${DateTime.now().microsecondsSinceEpoch}-${_idCounter++}';
-
-  void setThemeMode(ThemeMode mode) {
-    if (_themeMode == mode) return;
-    _themeMode = mode;
-    notifyListeners();
-  }
-
-  void toggleDarkMode(bool enabled) =>
-      setThemeMode(enabled ? ThemeMode.dark : ThemeMode.light);
 
   // ---------------------------------------------------------------- Sesi
 
@@ -141,6 +138,9 @@ class PortalStore extends ChangeNotifier {
     }
     _endSession();
     _currentUser = null;
+    if (!seedDemo) _users.clear();
+    _trainingSubmissions.clear();
+    _trainingProgress.clear();
     _resetPersonalData(null);
     notifyListeners();
   }
@@ -219,9 +219,86 @@ class PortalStore extends ChangeNotifier {
     signIn(user);
   }
 
+  void _startRealtime() {
+    final api = userApi;
+    if (_disposed || api == null || _realtimeSub != null) return;
+    _realtimeSub = subscribeRealtime(
+      baseUrl: api.baseUrl,
+      client: api.client,
+      onScope: _onRealtimeScope,
+    );
+    _versionTimer?.cancel();
+    _versionTimer = Timer.periodic(
+      const Duration(seconds: 4),
+      (_) => unawaited(_pollVersion()),
+    );
+  }
+
+  Future<void> _pollVersion() async {
+    final api = userApi;
+    if (_disposed || api == null || _pollingVersion) return;
+    _pollingVersion = true;
+    try {
+      final v = await api.fetchVersion();
+      if (_disposed) return;
+      if (v == null) {
+        // Endpoint tidak tersedia (mis. MockClient di test): hentikan polling.
+        _versionTimer?.cancel();
+        _versionTimer = null;
+        return;
+      }
+      if (_lastPortalVersion == null || _lastUsersVersion == null) {
+        _lastPortalVersion = v.portalVersion;
+        _lastUsersVersion = v.usersVersion;
+        return;
+      }
+      if (v.portalVersion != _lastPortalVersion) {
+        _lastPortalVersion = v.portalVersion;
+        unawaited(refreshPortalFromServer());
+      }
+      if (v.usersVersion != _lastUsersVersion) {
+        _lastUsersVersion = v.usersVersion;
+        unawaited(refreshUsersFromServer());
+      }
+    } on Object {
+      // Abaikan jika server sementara tidak terjangkau.
+    } finally {
+      _pollingVersion = false;
+    }
+  }
+
+  void _onRealtimeScope(String scope) {
+    if (_disposed) return;
+    if (scope == 'portal' || scope == 'all') {
+      if (_lastPortalVersion != null) {
+        _lastPortalVersion = _lastPortalVersion! + 1;
+      }
+      _realtimePortalTimer?.cancel();
+      _realtimePortalTimer = Timer(
+        const Duration(milliseconds: 250),
+        () => unawaited(refreshPortalFromServer()),
+      );
+    }
+    if (scope == 'users' || scope == 'all') {
+      if (_lastUsersVersion != null) _lastUsersVersion = _lastUsersVersion! + 1;
+      _realtimeUsersTimer?.cancel();
+      _realtimeUsersTimer = Timer(
+        const Duration(milliseconds: 250),
+        () => unawaited(refreshUsersFromServer()),
+      );
+    }
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _sessionTimer?.cancel();
+    _realtimePortalTimer?.cancel();
+    _realtimeUsersTimer?.cancel();
+    _versionTimer?.cancel();
+    _versionTimer = null;
+    _realtimeSub?.close();
+    _realtimeSub = null;
     super.dispose();
   }
 
@@ -233,12 +310,29 @@ class PortalStore extends ChangeNotifier {
   /// Muat ulang daftar anggota (atau semua akun bila admin/staff) dari server.
   Future<void> refreshUsersFromServer() async {
     final api = userApi;
-    if (api == null) return;
+    final token = _authToken;
+    if (_disposed || api == null || token == null || _refreshingUsers) return;
+    _refreshingUsers = true;
     try {
-      final revision = _usersRevision;
-      final remote = await api.fetchUsers(token: _authToken);
-      if (revision != _usersRevision) return;
-      if (remote.isEmpty) return;
+      if (_currentUser != null) {
+        final me = await api.fetchMe(token);
+        if (_disposed) return;
+        if (me.unauthorized) {
+          signOut();
+          return;
+        }
+        if (me.user != null) {
+          _currentUser = me.user;
+          final meIdx = _users.indexWhere((u) => u.id == me.user!.id);
+          if (meIdx >= 0) {
+            _users[meIdx] = me.user!;
+          } else {
+            _users.add(me.user!);
+          }
+        }
+      }
+      final remote = await api.fetchUsers(token: token);
+      if (_disposed) return;
       if (_currentUser?.canModerate ?? false) {
         _users
           ..clear()
@@ -263,11 +357,22 @@ class PortalStore extends ChangeNotifier {
       }
       if (_currentUser != null) {
         final refreshedMe = userById(_currentUser!.id);
-        if (refreshedMe != null) _currentUser = refreshedMe;
+        if (refreshedMe != null && !_currentUser!.canModerate) {
+          _currentUser = refreshedMe.copyWith(
+            email: refreshedMe.email.isEmpty
+                ? _currentUser!.email
+                : refreshedMe.email,
+            whatsapp: refreshedMe.whatsapp.isEmpty
+                ? _currentUser!.whatsapp
+                : refreshedMe.whatsapp,
+          );
+        }
       }
       notifyListeners();
     } on Object {
       // Abaikan jika server sementara tidak terjangkau.
+    } finally {
+      _refreshingUsers = false;
     }
   }
 
@@ -303,7 +408,6 @@ class PortalStore extends ChangeNotifier {
           } else {
             _users.add(result.user!);
           }
-          _usersRevision++;
           signIn(result.user!);
           unawaited(refreshUsersFromServer());
           unawaited(refreshPortalFromServer());
@@ -403,40 +507,82 @@ class PortalStore extends ChangeNotifier {
   /// Muat ulang lowongan, postingan, laporan, lamaran, & notifikasi dari server.
   Future<void> refreshPortalFromServer() async {
     final api = userApi;
-    if (api == null) return;
+    if (_disposed || api == null || _refreshingPortal) return;
+    _refreshingPortal = true;
     try {
       final snap = await api.fetchPortal(token: _authToken);
+      if (_disposed) return;
+      final localMediaById = {
+        for (final p in _posts)
+          if (p.media.any((m) => m.bytes != null || m.path != null))
+            p.id: p.media,
+      };
       _jobs
         ..clear()
         ..addAll(snap.jobs);
+      _companies
+        ..clear()
+        ..addAll(snap.companies);
+      _trainings
+        ..clear()
+        ..addAll(snap.trainings);
       _posts
         ..clear()
-        ..addAll(snap.posts);
-      adminApplications
-        ..clear()
-        ..addAll(snap.adminApplications);
-      if (_currentUser?.isAdmin ?? false) {
+        ..addAll(
+          snap.posts.map((p) {
+            final localMedia = localMediaById[p.id];
+            if (p.media.isEmpty && localMedia != null) {
+              return FeedPost(
+                id: p.id,
+                authorId: p.authorId,
+                authorName: p.authorName,
+                content: p.content,
+                createdAgo: p.createdAgo,
+                category: p.category,
+                likedBy: p.likedBy,
+                comments: p.comments,
+                media: localMedia,
+              );
+            }
+            return p;
+          }),
+        );
+      if (_currentUser?.canModerate ?? false) {
         _reports
           ..clear()
           ..addAll(snap.reports);
       }
       if (_authToken != null && _currentUser != null) {
+        final liveJobIds = {for (final j in snap.jobs) j.id};
+        final liveApps = [
+          for (final a in snap.applications)
+            if (liveJobIds.contains(a.job.id)) a,
+        ];
         savedJobIds
           ..clear()
-          ..addAll(snap.savedJobIds);
+          ..addAll(snap.savedJobIds.where(liveJobIds.contains));
         applications
           ..clear()
-          ..addAll(snap.applications);
+          ..addAll(liveApps);
         appliedJobIds
           ..clear()
-          ..addAll(snap.applications.map((a) => a.job.id));
+          ..addAll(liveApps.map((a) => a.job.id));
         _notifications
           ..removeWhere((n) => n.userId == _currentUser!.id)
           ..insertAll(0, snap.notifications);
+        _trainingSubmissions
+          ..clear()
+          ..addAll(snap.trainingSubmissions);
+        _trainingProgress.clear();
+        for (final entry in snap.trainingProgress.entries) {
+          _trainingProgress[entry.key] = Set<String>.from(entry.value);
+        }
       }
       notifyListeners();
     } on Object {
       // Abaikan jika server sementara tidak terjangkau.
+    } finally {
+      _refreshingPortal = false;
     }
   }
 
@@ -458,7 +604,6 @@ class PortalStore extends ChangeNotifier {
       if (result == null) return null;
       _startSession(result.token, result.user, result.expiresAt);
       _users.add(result.user);
-      _usersRevision++;
       if (password != null && password.isNotEmpty) {
         _passwords[result.user.id] = password;
       }
@@ -476,7 +621,6 @@ class PortalStore extends ChangeNotifier {
   final Set<String> savedJobIds = {};
   final Set<String> appliedJobIds = {};
   final List<ApplicationItem> applications = [];
-  final List<ApplicationItem> adminApplications = [];
 
   /// Demo: akun Andi punya satu lamaran & satu loker tersimpan (hanya mode demo).
   void _resetPersonalData(PortalUser? user) {
@@ -518,7 +662,6 @@ class PortalStore extends ChangeNotifier {
         status: 'Terkirim',
         appliedAt: 'Baru saja',
         stepIndex: 0,
-        appliedAtEpoch: DateTime.now().millisecondsSinceEpoch,
       ),
     );
     notifyListeners();
@@ -530,82 +673,11 @@ class PortalStore extends ChangeNotifier {
     return true;
   }
 
-  Future<bool> withdrawApplication(String jobId) async {
-    ApplicationItem? application;
-    for (final item in applications) {
-      if (item.job.id == jobId) {
-        application = item;
-        break;
-      }
-    }
-    if (application == null) return false;
-    final submittedAt = application.appliedAtEpoch;
-    if (submittedAt != null &&
-        DateTime.now().millisecondsSinceEpoch - submittedAt >=
-            const Duration(hours: 24).inMilliseconds) {
-      return false;
-    }
-    final api = userApi;
-    final token = _authToken;
-    if (api == null || token == null) {
-      applications.removeWhere((item) => item.job.id == jobId);
-      appliedJobIds.remove(jobId);
-      notifyListeners();
-      return true;
-    }
-    final result = await api.withdrawApplication(token, jobId);
-    if (result.ok) await refreshPortalFromServer();
-    return result.ok;
-  }
-
-  Future<bool> updateMyApplicationStatus(String jobId, String status) async {
-    if (!{'Wawancara', 'Diterima', 'Tidak diterima'}.contains(status)) {
-      return false;
-    }
-    ApplicationItem? application;
-    for (final item in applications) {
-      if (item.job.id == jobId) {
-        application = item;
-        break;
-      }
-    }
-    if (application == null) return false;
-    if (status == 'Wawancara' && application.stepIndex < 1) return false;
-    if (status != 'Wawancara' && application.stepIndex < 2) return false;
-    final api = userApi;
-    final token = _authToken;
-    if (api == null || token == null) {
-      final stepIndex = switch (status) {
-        'Wawancara' => 2,
-        'Diterima' => 3,
-        'Tidak diterima' => 3,
-        _ => application.stepIndex,
-      };
-      final index = applications.indexWhere((item) => item.job.id == jobId);
-      if (index >= 0) {
-        applications[index] = ApplicationItem(
-          job: application.job,
-          status: status,
-          appliedAt: application.appliedAt,
-          stepIndex: stepIndex,
-          appliedAtEpoch: application.appliedAtEpoch,
-        );
-        notifyListeners();
-        return true;
-      }
-      return false;
-    }
-    final result = await api.updateMyApplicationStatus(token, jobId, status);
-    if (result.ok) await refreshPortalFromServer();
-    return result.ok;
-  }
-
   // ------------------------------------------------------------ Lowongan
 
-  /// Lowongan hanya diunggah admin, jadi semuanya resmi dan langsung tayang.
-  /// Mengembalikan `null` bila yang memanggil bukan admin.
+  /// Lowongan diunggah admin atau staff, langsung resmi tayang.
   JobItem? postJob(JobDraft draft) {
-    if (!(_currentUser?.isAdmin ?? false)) return null;
+    if (!(_currentUser?.canModerate ?? false)) return null;
     final job = draft.toJob(id: _nextId('job'), postedAgo: 'Baru saja');
     _jobs.insert(0, job);
     notifyListeners();
@@ -618,7 +690,7 @@ class PortalStore extends ChangeNotifier {
   }
 
   void updateJob(JobItem updated) {
-    if (!(_currentUser?.isAdmin ?? false)) return;
+    if (!(_currentUser?.canModerate ?? false)) return;
     _updateJob(updated.id, (_) => updated);
     final api = userApi;
     final token = _authToken;
@@ -628,8 +700,11 @@ class PortalStore extends ChangeNotifier {
   }
 
   void deleteJob(String jobId) {
-    if (!(_currentUser?.isAdmin ?? false)) return;
+    if (!(_currentUser?.canModerate ?? false)) return;
     _jobs.removeWhere((j) => j.id == jobId);
+    applications.removeWhere((a) => a.job.id == jobId);
+    appliedJobIds.remove(jobId);
+    savedJobIds.remove(jobId);
     notifyListeners();
     final api = userApi;
     final token = _authToken;
@@ -638,37 +713,426 @@ class PortalStore extends ChangeNotifier {
     }
   }
 
-  Future<bool> updateApplicationStatus({
-    required String userId,
-    required String jobId,
-    required String status,
-  }) async {
-    ApplicationItem? application;
-    for (final item in adminApplications) {
-      if (item.userId == userId && item.job.id == jobId) {
-        application = item;
-        break;
-      }
-    }
-    if (application == null || application.stepIndex >= 2) return false;
-    final api = userApi;
-    final token = _authToken;
-    if (api == null || token == null) return false;
-    final ok = await api.updateApplicationStatus(
-      token: token,
-      userId: userId,
-      jobId: jobId,
-      status: status,
-    );
-    if (ok) await refreshPortalFromServer();
-    return ok;
-  }
-
   void _updateJob(String jobId, JobItem Function(JobItem) change) {
     final index = _jobs.indexWhere((j) => j.id == jobId);
     if (index < 0) return;
     _jobs[index] = change(_jobs[index]);
     notifyListeners();
+  }
+
+  // ------------------------------------------------ Mitra Perusahaan (MoU)
+
+  final List<CompanyInfo> _companies = [];
+
+  List<CompanyInfo> get companies => List.unmodifiable(_companies);
+
+  CompanyInfo? companyById(String companyId) {
+    for (final c in _companies) {
+      if (c.id == companyId) return c;
+    }
+    if (seedDemo) return findCompanyById(companyId);
+    return null;
+  }
+
+  /// Tambah perusahaan mitra / MoU (khusus admin & staff).
+  CompanyInfo? postCompany(CompanyInfo item) {
+    if (!(_currentUser?.canModerate ?? false)) return null;
+    final created = CompanyInfo(
+      id: item.id.isNotEmpty ? item.id : _nextId('pt'),
+      name: item.name.trim(),
+      industry: item.industry.trim().isEmpty ? 'Umum' : item.industry.trim(),
+      location: item.location.trim(),
+      address: item.address.trim().isEmpty
+          ? item.location.trim()
+          : item.address.trim(),
+      employeeCount: item.employeeCount.trim().isEmpty
+          ? '-'
+          : item.employeeCount.trim(),
+      foundedYear: item.foundedYear.trim().isEmpty
+          ? '-'
+          : item.foundedYear.trim(),
+      website: item.website.trim().isEmpty ? '-' : item.website.trim(),
+      about: item.about.trim(),
+      alumniCount: item.alumniCount,
+      isOfficialPartner: item.isOfficialPartner,
+      badgeLabel: item.badgeLabel.trim().isEmpty
+          ? (item.isOfficialPartner ? 'Mitra Resmi MoU' : 'Alumni Referral')
+          : item.badgeLabel.trim(),
+      mouNumber: item.mouNumber.trim(),
+      logoText: item.logoText.trim().isEmpty ? 'PT' : item.logoText.trim(),
+      logoSubtext: item.logoSubtext.trim(),
+      logoColor: item.logoColor,
+      logoImage: item.logoImage.trim(),
+    );
+    _companies.insert(0, created);
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.createCompany(token, created).catchError((_) => null));
+    }
+    return created;
+  }
+
+  void updateCompany(CompanyInfo updated) {
+    if (!(_currentUser?.canModerate ?? false)) return;
+    final idx = _companies.indexWhere((c) => c.id == updated.id);
+    if (idx < 0) return;
+    _companies[idx] = updated;
+    for (var i = 0; i < _jobs.length; i++) {
+      if (_jobs[i].companyId == updated.id) {
+        _jobs[i] = _jobs[i].copyWith(
+          company: updated.name,
+          badgeLabel: updated.badgeLabel,
+          logoText: updated.logoText,
+          logoSubtext: updated.logoSubtext,
+          logoColor: updated.logoColor,
+          logoImage: updated.logoImage,
+        );
+      }
+    }
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.updateCompany(token, updated).catchError((_) => null));
+    }
+  }
+
+  void deleteCompany(String companyId) {
+    if (!(_currentUser?.canModerate ?? false)) return;
+    _companies.removeWhere((c) => c.id == companyId);
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.deleteCompany(token, companyId).catchError((_) => false));
+    }
+  }
+
+  // --------------------------------------------------- Kelas Pelatihan
+
+  final List<TrainingItem> _trainings = [];
+  final List<TrainingSubmission> _trainingSubmissions = [];
+  final Map<String, Set<String>> _trainingProgress = {};
+
+  List<TrainingItem> get trainings => List.unmodifiable(_trainings);
+
+  List<TrainingSubmission> get trainingSubmissions =>
+      List.unmodifiable(_trainingSubmissions);
+
+  Set<String> completedModulesFor(String trainingId) =>
+      Set.unmodifiable(_trainingProgress[trainingId] ?? const <String>{});
+
+  double progressForTraining(TrainingItem item) {
+    final modules = item.effectiveModules;
+    if (modules.isEmpty) return item.progress;
+    final done = completedModulesFor(item.id)
+        .where((id) => modules.any((m) => m.id == id))
+        .length;
+    if (done > 0) return (done / modules.length).clamp(0.0, 1.0);
+    return seedDemo ? item.progress : 0.0;
+  }
+
+  TrainingSubmission? mySubmissionFor(String trainingId, String moduleId) {
+    final uid = _currentUser?.id;
+    if (uid == null) return null;
+    for (final s in _trainingSubmissions) {
+      if (s.trainingId == trainingId &&
+          s.moduleId == moduleId &&
+          s.userId == uid) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  List<TrainingSubmission> submissionsForTraining(String trainingId) => [
+    for (final s in _trainingSubmissions)
+      if (s.trainingId == trainingId) s,
+  ];
+
+  int pendingSubmissionsCountFor(String trainingId) => _trainingSubmissions
+      .where(
+        (s) =>
+            s.trainingId == trainingId &&
+            s.status == TrainingSubmissionStatus.submitted,
+      )
+      .length;
+
+  /// Tambah kelas pelatihan (khusus admin & staff).
+  TrainingItem? postTraining(TrainingItem item) {
+    if (!(_currentUser?.canModerate ?? false)) return null;
+    final modules = item.effectiveModules;
+    final created = TrainingItem(
+      id: item.id.isNotEmpty ? item.id : _nextId('tr'),
+      category: item.category,
+      title: item.title,
+      bannerHeadline: item.bannerHeadline.isNotEmpty
+          ? item.bannerHeadline
+          : item.title,
+      instructor: item.instructor,
+      duration: item.duration,
+      badgeLabel: item.badgeLabel,
+      darkBanner: item.darkBanner,
+      progress: item.progress,
+      lessonsCount: modules.isNotEmpty ? modules.length : item.lessonsCount,
+      summary: item.summary,
+      syllabus: modules.isNotEmpty
+          ? [for (final m in modules) m.title]
+          : item.syllabus,
+      modules: modules,
+      flyerData: item.flyerData,
+    );
+    _trainings.insert(0, created);
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.createTraining(token, created).catchError((_) => null));
+    }
+    return created;
+  }
+
+  void updateTraining(TrainingItem updated) {
+    if (!(_currentUser?.canModerate ?? false)) return;
+    final index = _trainings.indexWhere((t) => t.id == updated.id);
+    if (index < 0) return;
+    final modules = updated.effectiveModules;
+    final normalized = TrainingItem(
+      id: updated.id,
+      category: updated.category,
+      title: updated.title,
+      bannerHeadline: updated.bannerHeadline.isNotEmpty
+          ? updated.bannerHeadline
+          : updated.title,
+      instructor: updated.instructor,
+      duration: updated.duration,
+      badgeLabel: updated.badgeLabel,
+      darkBanner: updated.darkBanner,
+      progress: updated.progress,
+      lessonsCount: modules.isNotEmpty ? modules.length : updated.lessonsCount,
+      summary: updated.summary,
+      syllabus: modules.isNotEmpty
+          ? [for (final m in modules) m.title]
+          : updated.syllabus,
+      modules: modules,
+      flyerData: updated.flyerData,
+    );
+    _trainings[index] = normalized;
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.updateTraining(token, normalized).catchError((_) => null));
+    }
+  }
+
+  void deleteTraining(String trainingId) {
+    if (!(_currentUser?.canModerate ?? false)) return;
+    _trainings.removeWhere((t) => t.id == trainingId);
+    _trainingSubmissions.removeWhere((s) => s.trainingId == trainingId);
+    _trainingProgress.remove(trainingId);
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.deleteTraining(token, trainingId).catchError((_) => false));
+    }
+  }
+
+  Future<bool> toggleModuleCompleted(
+    String trainingId,
+    String moduleId, {
+    required bool completed,
+  }) async {
+    final user = _currentUser;
+    if (user == null) return false;
+    final set = _trainingProgress.putIfAbsent(trainingId, () => <String>{});
+    if (completed) {
+      set.add(moduleId);
+    } else {
+      set.remove(moduleId);
+    }
+    notifyListeners();
+
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      final serverSet = await api.setTrainingModuleCompleted(
+        token,
+        trainingId,
+        moduleId,
+        completed: completed,
+      );
+      if (serverSet != null && !_disposed) {
+        _trainingProgress[trainingId] = serverSet;
+        notifyListeners();
+      }
+    }
+    return true;
+  }
+
+  Future<String?> submitTrainingTask({
+    required String trainingId,
+    required String moduleId,
+    required String note,
+    required String linkUrl,
+    String fileName = '',
+    String mimeType = '',
+    int sizeBytes = 0,
+    String fileData = '',
+    bool keepExistingFile = false,
+  }) async {
+    final user = _currentUser;
+    if (user == null || !user.isActive) {
+      return 'Akun harus masuk & terverifikasi untuk mengumpulkan tugas.';
+    }
+    if (note.trim().isEmpty &&
+        linkUrl.trim().isEmpty &&
+        fileData.isEmpty &&
+        !keepExistingFile) {
+      return 'Isi catatan, tautan, atau unggah berkas tugas terlebih dahulu.';
+    }
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      final res = await api.submitTrainingTask(
+        token,
+        trainingId: trainingId,
+        moduleId: moduleId,
+        note: note,
+        linkUrl: linkUrl,
+        fileName: fileName,
+        mimeType: mimeType,
+        sizeBytes: sizeBytes,
+        fileData: fileData,
+        keepExistingFile: keepExistingFile,
+      );
+      if (res.error != null || res.submission == null) {
+        return res.error == 'file_too_large'
+            ? 'Ukuran berkas melebihi batas maksimal 1,5 MB.'
+            : 'Gagal mengirim tugas ke server.';
+      }
+      _upsertLocalSubmission(res.submission!);
+      return null;
+    }
+
+    final existing = mySubmissionFor(trainingId, moduleId);
+    _upsertLocalSubmission(
+      TrainingSubmission(
+        id: existing?.id ?? _nextId('sub'),
+        trainingId: trainingId,
+        moduleId: moduleId,
+        userId: user.id,
+        userName: user.name,
+        userEmail: user.email,
+        note: note.trim(),
+        linkUrl: linkUrl.trim(),
+        fileName: fileData.isNotEmpty
+            ? fileName
+            : (keepExistingFile ? existing?.fileName ?? '' : ''),
+        mimeType: fileData.isNotEmpty
+            ? mimeType
+            : (keepExistingFile ? existing?.mimeType ?? '' : ''),
+        sizeBytes: fileData.isNotEmpty
+            ? sizeBytes
+            : (keepExistingFile ? existing?.sizeBytes ?? 0 : 0),
+        fileData: fileData.isNotEmpty
+            ? fileData
+            : (keepExistingFile ? existing?.fileData ?? '' : ''),
+        hasFile: fileData.isNotEmpty || (keepExistingFile && (existing?.hasAttachment ?? false)),
+        status: TrainingSubmissionStatus.submitted,
+        submittedAt: DateTime.now().toIso8601String(),
+      ),
+    );
+    return null;
+  }
+
+  void _upsertLocalSubmission(TrainingSubmission item) {
+    final idx = _trainingSubmissions.indexWhere(
+      (s) =>
+          s.id == item.id ||
+          (s.trainingId == item.trainingId &&
+              s.moduleId == item.moduleId &&
+              s.userId == item.userId),
+    );
+    if (idx >= 0) {
+      _trainingSubmissions[idx] = item;
+    } else {
+      _trainingSubmissions.insert(0, item);
+    }
+    notifyListeners();
+  }
+
+  Future<TrainingSubmission?> loadSubmissionFile(
+    String trainingId,
+    TrainingSubmission sub,
+  ) async {
+    if (sub.fileData.isNotEmpty) return sub;
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) return null;
+    return api.fetchSubmissionFile(token, trainingId, sub.id);
+  }
+
+  Future<bool> gradeTrainingSubmission({
+    required String trainingId,
+    required String submissionId,
+    required TrainingSubmissionStatus status,
+    int? score,
+    required String feedback,
+  }) async {
+    final mod = _currentUser;
+    if (mod == null || !mod.canModerate) return false;
+    final idx = _trainingSubmissions.indexWhere(
+      (s) => s.trainingId == trainingId && s.id == submissionId,
+    );
+    if (idx < 0) return false;
+    final prev = _trainingSubmissions[idx];
+
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      final updated = await api.gradeTrainingSubmission(
+        token,
+        trainingId: trainingId,
+        submissionId: submissionId,
+        status: status,
+        score: score,
+        feedback: feedback,
+      );
+      if (updated == null) return false;
+      _trainingSubmissions[idx] = updated;
+    } else {
+      _trainingSubmissions[idx] = TrainingSubmission(
+        id: prev.id,
+        trainingId: prev.trainingId,
+        moduleId: prev.moduleId,
+        userId: prev.userId,
+        userName: prev.userName,
+        userEmail: prev.userEmail,
+        note: prev.note,
+        linkUrl: prev.linkUrl,
+        fileName: prev.fileName,
+        mimeType: prev.mimeType,
+        sizeBytes: prev.sizeBytes,
+        fileData: prev.fileData,
+        hasFile: prev.hasFile,
+        status: status,
+        score: score,
+        feedback: feedback.trim(),
+        submittedAt: prev.submittedAt,
+        gradedAt: DateTime.now().toIso8601String(),
+        gradedBy: mod.name,
+      );
+    }
+
+    if (status == TrainingSubmissionStatus.passed && prev.userId == mod.id) {
+      _trainingProgress.putIfAbsent(trainingId, () => <String>{}).add(prev.moduleId);
+    }
+    notifyListeners();
+    return true;
   }
 
   // ------------------------------------------------------- Feed Beranda
@@ -691,6 +1155,38 @@ class PortalStore extends ChangeNotifier {
     PostCategory category, {
     List<PostMedia> media = const [],
   }) {
+    final post = _insertLocalPost(content, category, media: media);
+    if (post == null) return null;
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(_syncCreatedPost(api, token, post.id, post));
+    }
+    return post;
+  }
+
+  Future<({FeedPost? post, String? error})> publishPost(
+    String content,
+    PostCategory category, {
+    List<PostMedia> media = const [],
+  }) async {
+    final post = _insertLocalPost(content, category, media: media);
+    if (post == null) {
+      return (post: null, error: 'Postingan tidak valid atau melebihi batas.');
+    }
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) {
+      return (post: post, error: null);
+    }
+    return _syncCreatedPost(api, token, post.id, post);
+  }
+
+  FeedPost? _insertLocalPost(
+    String content,
+    PostCategory category, {
+    List<PostMedia> media = const [],
+  }) {
     final user = _currentUser;
     final text = content.trim();
     if (user == null || (text.isEmpty && media.isEmpty)) return null;
@@ -707,12 +1203,45 @@ class PortalStore extends ChangeNotifier {
     );
     _posts.insert(0, post);
     notifyListeners();
-    final api = userApi;
-    final token = _authToken;
-    if (api != null && token != null) {
-      unawaited(api.createPost(token, post).catchError((_) {}));
-    }
     return post;
+  }
+
+  Future<({FeedPost? post, String? error})> _syncCreatedPost(
+    UserApiService api,
+    String token,
+    String localId,
+    FeedPost draft,
+  ) async {
+    try {
+      final res = await api.createPostWithResult(token, draft);
+      if (res.error != null) {
+        _posts.removeWhere((p) => p.id == localId);
+        notifyListeners();
+        return (post: null, error: res.error);
+      }
+      final serverPost = res.post;
+      if (serverPost == null) return (post: draft, error: null);
+      _updatePost(
+        localId,
+        (local) => FeedPost(
+          id: serverPost.id,
+          authorId: local.authorId,
+          authorName: local.authorName,
+          content: local.content,
+          createdAgo: serverPost.createdAgo,
+          category: local.category,
+          likedBy: local.likedBy,
+          comments: local.comments,
+          media: local.media,
+        ),
+      );
+      return (post: serverPost, error: null);
+    } on Object {
+      return (
+        post: null,
+        error: 'Koneksi ke server terputus saat mengirim postingan.',
+      );
+    }
   }
 
   void toggleLike(String postId) {
@@ -745,13 +1274,14 @@ class PortalStore extends ChangeNotifier {
     final user = _currentUser;
     final body = text.trim();
     if (user == null || body.isEmpty || !user.canParticipate) return;
+    final commentId = _nextId('c');
     _updatePost(
       postId,
       (post) => post.copyWith(
         comments: [
           ...post.comments,
           FeedComment(
-            id: _nextId('c'),
+            id: commentId,
             authorId: user.id,
             authorName: user.name,
             text: body,
@@ -763,7 +1293,7 @@ class PortalStore extends ChangeNotifier {
     final api = userApi;
     final token = _authToken;
     if (api != null && token != null) {
-      unawaited(api.addComment(token, postId, body).catchError((_) {}));
+      unawaited(_syncAddedComment(api, token, postId, commentId, body));
     }
     final post = findPost(postId);
     if (post != null) {
@@ -825,7 +1355,7 @@ class PortalStore extends ChangeNotifier {
   /// Laporan yang masih menunggu, dikelompokkan per postingan (khusus admin;
   /// staff & anggota mendapat daftar kosong).
   Map<String, List<PostReport>> get pendingReportsByPost {
-    if (!(_currentUser?.isAdmin ?? false)) return const {};
+    if (!(_currentUser?.canModerate ?? false)) return const {};
     final result = <String, List<PostReport>>{};
     for (final r in _reports) {
       if (r.status != ReportStatus.pending || findPost(r.postId) == null) {
@@ -836,9 +1366,9 @@ class PortalStore extends ChangeNotifier {
     return result;
   }
 
-  /// Admin menilai laporan tidak beralasan; postingan tetap tayang.
+  /// Pengelola menilai laporan tidak beralasan; postingan tetap tayang.
   void dismissReports(String postId) {
-    if (!(_currentUser?.isAdmin ?? false)) return;
+    if (!(_currentUser?.canModerate ?? false)) return;
     _resolveReports(postId, ReportStatus.dismissed);
     final api = userApi;
     final token = _authToken;
@@ -970,6 +1500,32 @@ class PortalStore extends ChangeNotifier {
             user.id == post.authorId);
   }
 
+  Future<void> _syncAddedComment(
+    UserApiService api,
+    String token,
+    String postId,
+    String localCommentId,
+    String text,
+  ) async {
+    try {
+      final serverPost = await api.addComment(token, postId, text);
+      if (serverPost == null || serverPost.comments.isEmpty) return;
+      final serverComment = serverPost.comments.last;
+      _updatePost(postId, (post) {
+        final hasLocal = post.comments.any((c) => c.id == localCommentId);
+        if (!hasLocal) return post;
+        return post.copyWith(
+          comments: [
+            for (final c in post.comments)
+              c.id == localCommentId ? serverComment : c,
+          ],
+        );
+      });
+    } on Object {
+      // Abaikan jika server sementara tidak terjangkau.
+    }
+  }
+
   void deleteComment(String postId, String commentId) {
     final post = findPost(postId);
     final comment = post?.comments.where((c) => c.id == commentId).firstOrNull;
@@ -982,6 +1538,11 @@ class PortalStore extends ChangeNotifier {
         comments: p.comments.where((c) => c.id != commentId).toList(),
       ),
     );
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.deleteComment(token, postId, commentId).catchError((_) {}));
+    }
   }
 
   void _updatePost(String postId, FeedPost Function(FeedPost) change) {
@@ -1013,6 +1574,7 @@ class PortalStore extends ChangeNotifier {
     for (final user in _users) {
       if (user.id == userId) return user;
     }
+    if (_currentUser?.id == userId) return _currentUser;
     return null;
   }
 
@@ -1032,13 +1594,15 @@ class PortalStore extends ChangeNotifier {
     return null;
   }
 
-  /// Admin mengubah data anggota, termasuk memberi/mencabut peran staff.
-  /// Admin tidak bisa mengubah peran akunnya sendiri.
+  /// Admin & staff mengubah data anggota, termasuk memberi/mencabut peran staff.
+  /// Pengelola tidak bisa mengubah peran dirinya sendiri atau akun admin.
   void updateUser(PortalUser updated) {
     final me = _currentUser;
     final current = userById(updated.id);
-    if (me == null || !me.isAdmin || current == null) return;
+    if (me == null || !me.canModerate || current == null) return;
     if (current.id == me.id && updated.role != current.role) return;
+    if (current.isAdmin && !me.isAdmin) return;
+    if (updated.role == UserRole.admin && !me.isAdmin) return;
     _replaceUser(updated);
     final api = userApi;
     final token = _authToken;
@@ -1064,11 +1628,11 @@ class PortalStore extends ChangeNotifier {
   }
 
   void _replaceUser(PortalUser updated) {
-    final index = _users.indexWhere((u) => u.id == updated.id);
-    if (index < 0) return;
-    _users[index] = updated;
-    _usersRevision++;
     if (_currentUser?.id == updated.id) _currentUser = updated;
+    final index = _users.indexWhere((u) => u.id == updated.id);
+    if (index >= 0) {
+      _users[index] = updated;
+    }
     notifyListeners();
   }
 
@@ -1101,7 +1665,6 @@ class PortalStore extends ChangeNotifier {
       summary: draft.summary.trim(),
     );
     _users.add(user);
-    _usersRevision++;
     if (password != null && password.isNotEmpty) {
       _passwords[user.id] = password;
     }
@@ -1114,23 +1677,7 @@ class PortalStore extends ChangeNotifier {
     final me = _currentUser;
     if (me == null || me.id != updated.id) return;
     // Peran & status tidak bisa diubah sendiri.
-    final locked = me.role == UserRole.anggota && me.isVerified;
-    final next = updated.copyWith(
-      role: me.role,
-      status: me.status,
-      isVerified: me.isVerified,
-      name: locked ? me.name : updated.name,
-      nim: locked ? me.nim : updated.nim,
-      gender: locked ? me.gender : updated.gender,
-      birthPlace: locked ? me.birthPlace : updated.birthPlace,
-      birthDate: locked ? me.birthDate : updated.birthDate,
-      city: locked ? me.city : updated.city,
-      graduationOrigin: locked ? me.graduationOrigin : updated.graduationOrigin,
-      university: locked ? me.university : updated.university,
-      educationLevel: locked ? me.educationLevel : updated.educationLevel,
-      major: locked ? me.major : updated.major,
-      graduationYear: locked ? me.graduationYear : updated.graduationYear,
-    );
+    final next = updated.copyWith(role: me.role, status: me.status);
     _replaceUser(next);
     final api = userApi;
     final token = _authToken;
@@ -1139,160 +1686,100 @@ class PortalStore extends ChangeNotifier {
     }
   }
 
-  /// Anggota mengubah foto dan profil tambahan; data identitas/pendidikan
-  /// telah dikunci di [updateMyProfile] setelah staff memverifikasi akun.
-  void updateCurrentUserAvatar(Uint8List? bytes) {
-    final me = _currentUser;
-    if (me == null || me.canModerate) return;
-    updateMyProfile(
-      me.copyWith(avatarBytes: bytes, clearAvatarBytes: bytes == null),
-    );
-  }
+  // ----------------------------------------- Pelamar (admin/staff)
 
-  void updateCurrentUserProfile({
-    required String name,
-    required String nim,
-    required String graduationOrigin,
-    required String bio,
-    required List<String> skills,
-    required List<WorkExperience> workExperiences,
-    required SocialLinks socialLinks,
-  }) {
-    final me = _currentUser;
-    if (me == null || me.canModerate) return;
-    updateMyProfile(
-      me.copyWith(
-        name: name,
-        nim: nim,
-        graduationOrigin: graduationOrigin,
-        bio: bio,
-        skills: skills.join(', '),
-        workExperiences: workExperiences,
-        socialLinks: socialLinks,
-      ),
-    );
-  }
-
-  void upsertProfileDocument({
-    required DocumentType type,
-    required String fileName,
-    required String title,
-    required Uint8List? bytes,
-    required int sizeBytes,
-  }) {
-    final me = _currentUser;
-    if (me == null || me.canModerate) return;
-    final documents = [...me.documents];
-    if (!type.allowMultiple) {
-      documents.removeWhere((document) => document.type == type);
+  /// Ambil semua pelamar lintas anggota (hanya admin/staff, perlu server).
+  Future<List<JobApplicant>> fetchApplicants() async {
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) return const [];
+    if (!(_currentUser?.canModerate ?? false)) return const [];
+    try {
+      return await api.fetchApplications(token);
+    } on Object {
+      return const [];
     }
-    documents.add(
-      ProfileDocument(
-        id: _nextId('doc'),
-        type: type,
-        fileName: fileName,
-        title: title,
-        bytes: bytes,
-        sizeBytes: sizeBytes,
-        uploadedAt: 'Baru saja',
-      ),
-    );
-    updateMyProfile(me.copyWith(documents: documents));
   }
 
-  void removeProfileDocument(String documentId) {
-    final me = _currentUser;
-    if (me == null || me.canModerate) return;
-    updateMyProfile(
-      me.copyWith(
-        documents: me.documents
-            .where((document) => document.id != documentId)
-            .toList(),
-      ),
-    );
-  }
-
-  List<SupportMessage> supportMessagesFor(
-    SupportChannel channel, {
-    String? userId,
-  }) {
-    final ownerId = userId ?? _currentUser?.id;
-    if (ownerId == null) return const [];
-    return List.unmodifiable(
-      _supportMessages.where(
-        (message) => message.channel == channel && message.userId == ownerId,
-      ),
-    );
-  }
-
-  List<SupportThread> supportThreadsFor(SupportChannel channel) {
-    final lastByMember = <String, SupportMessage>{};
-    for (final message in _supportMessages) {
-      if (message.channel == channel) lastByMember[message.userId] = message;
+  /// Ubah status lamaran seorang anggota. Mengembalikan `true` bila berhasil.
+  Future<bool> updateApplicationStatus({
+    required String userId,
+    required String jobId,
+    required String status,
+  }) async {
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null || !(_currentUser?.canModerate ?? false)) {
+      return false;
     }
-    final threads = <SupportThread>[];
-    for (final entry in lastByMember.entries) {
-      final member = _users.where((user) => user.id == entry.key).firstOrNull;
-      if (member == null) continue;
-      threads.add(
-        SupportThread(
-          userId: member.id,
-          userName: member.name,
-          lastMessage: entry.value,
-        ),
+    try {
+      final ok = await api.setApplicationStatus(
+        token,
+        userId: userId,
+        jobId: jobId,
+        status: status,
       );
+      if (ok) notifyListeners();
+      return ok;
+    } on Object {
+      return false;
     }
-    threads.sort(
-      (a, b) => b.lastMessage.sentAt.compareTo(a.lastMessage.sentAt),
-    );
-    return List.unmodifiable(threads);
   }
 
-  void sendSupportMessage({
-    required SupportChannel channel,
-    required String text,
-  }) {
-    final sender = _currentUser;
-    final body = text.trim();
-    if (sender == null || sender.canModerate || body.isEmpty) return;
-    _supportMessages.add(
-      SupportMessage(
-        id: _nextId('support'),
-        userId: sender.id,
-        channel: channel,
-        senderName: sender.name,
-        text: body,
-        isFromTeam: false,
-        sentAt: DateTime.now(),
-      ),
-    );
-    notifyListeners();
+  Future<String?> saveMyDocuments(List<UserDocument> docs) async {
+    final me = _currentUser;
+    if (me == null) return 'Silakan masuk dahulu.';
+    final prev = me;
+    final next = me.copyWith(documents: List.unmodifiable(docs));
+    _replaceUser(next);
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) return null;
+    try {
+      final res = await api.saveMyDocuments(token, docs);
+      if (res.error != null) {
+        _replaceUser(prev);
+        return res.error;
+      }
+      if (res.user != null) {
+        final localDataById = {
+          for (final d in docs)
+            if (d.data.isNotEmpty) d.id: d.data,
+        };
+        final hydrated = res.user!.copyWith(
+          documents: [
+            for (final d in res.user!.documents)
+              d.data.isEmpty && localDataById.containsKey(d.id)
+                  ? d.copyWith(data: localDataById[d.id])
+                  : d,
+          ],
+        );
+        _replaceUser(hydrated);
+      }
+      return null;
+    } on Object {
+      _replaceUser(prev);
+      return 'Gagal terhubung ke server saat menyimpan dokumen.';
+    }
   }
 
-  void replySupportMessage({
-    required SupportChannel channel,
-    required String targetUserId,
-    required String text,
-  }) {
-    final sender = _currentUser;
-    final body = text.trim();
-    final canReply =
-        sender != null &&
-        ((channel == SupportChannel.staff && sender.isStaff) ||
-            (channel == SupportChannel.admin && sender.isAdmin));
-    if (!canReply || body.isEmpty) return;
-    _supportMessages.add(
-      SupportMessage(
-        id: _nextId('support'),
-        userId: targetUserId,
-        channel: channel,
-        senderName: sender.name,
-        text: body,
-        isFromTeam: true,
-        sentAt: DateTime.now(),
-      ),
-    );
-    notifyListeners();
+  Future<UserDocument?> loadDocumentFile(
+    String userId,
+    UserDocument doc,
+  ) async {
+    if (doc.data.isNotEmpty) return doc;
+    final local = userById(userId)?.documents
+        .where((d) => d.id == doc.id && d.data.isNotEmpty)
+        .firstOrNull;
+    if (local != null) return local;
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) return null;
+    try {
+      return await api.fetchUserDocument(token, userId, doc.id);
+    } on Object {
+      return null;
+    }
   }
 
   // -------------------------------------------------- Pengaturan akun
@@ -1360,53 +1847,111 @@ class PortalStore extends ChangeNotifier {
     return null;
   }
 
-  /// Hapus akun sendiri beserta postingan, komentar, suka, laporan, dan
-  /// notifikasinya. Admin tidak bisa menghapus akunnya sendiri dari sini.
-  void deleteMyAccount() {
-    final me = _currentUser;
-    if (me == null || me.isAdmin) return;
-    _users.removeWhere((u) => u.id == me.id);
-    _usersRevision++;
-    _posts.removeWhere((p) => p.authorId == me.id);
+  void _removeUserLocally(String userId) {
+    _users.removeWhere((u) => u.id == userId);
+    _posts.removeWhere((p) => p.authorId == userId);
     for (var i = 0; i < _posts.length; i++) {
       final p = _posts[i];
       _posts[i] = p.copyWith(
-        likedBy: {...p.likedBy}..remove(me.id),
-        comments: p.comments.where((c) => c.authorId != me.id).toList(),
+        likedBy: {...p.likedBy}..remove(userId),
+        comments: p.comments.where((c) => c.authorId != userId).toList(),
       );
     }
     _reports.removeWhere(
-      (r) => r.reporterId == me.id || findPost(r.postId) == null,
+      (r) => r.reporterId == userId || findPost(r.postId) == null,
     );
-    _notifications.removeWhere((n) => n.userId == me.id);
+    _notifications.removeWhere((n) => n.userId == userId);
+  }
+
+  /// Hapus akun sendiri setelah verifikasi 2 langkah (konfirmasi + OTP WA).
+  Future<({bool ok, String? error})> deleteMyAccount() async {
+    final me = _currentUser;
+    if (me == null || me.isAdmin) {
+      return (ok: false, error: 'Akun admin tidak dapat dihapus dari sini.');
+    }
     final api = userApi;
     final token = _authToken;
     if (api != null && token != null) {
-      unawaited(api.deleteSelf(token));
+      try {
+        final res = await api.deleteSelf(token, otpProof: _takeOtpProof());
+        if (!res.ok) {
+          return (
+            ok: false,
+            error: switch (res.error) {
+              'otp_required' => 'Verifikasi OTP WhatsApp diperlukan.',
+              _ => 'Gagal menghapus akun.',
+            },
+          );
+        }
+      } on Object {
+        return (
+          ok: false,
+          error: 'Server tidak dapat dihubungi. Coba beberapa saat lagi.',
+        );
+      }
     }
+    _removeUserLocally(me.id);
     signOut();
+    return (ok: true, error: null);
   }
 
-  /// Staff boleh memverifikasi pendaftar; mengubah ke dibatasi/diblokir
-  /// (atau membuka kembali) hanya admin.
+  /// Admin menghapus akun anggota/staff setelah verifikasi 2 langkah (konfirmasi + OTP WA).
+  Future<({bool ok, String? error})> deleteMemberByAdmin(
+    String targetUserId,
+  ) async {
+    final me = _currentUser;
+    final target = userById(targetUserId);
+    if (me == null || !me.canModerate || target == null) {
+      return (ok: false, error: 'Tidak memiliki izin.');
+    }
+    if (target.id == me.id || target.isAdmin) {
+      return (ok: false, error: 'Akun admin tidak dapat dihapus.');
+    }
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      try {
+        final res = await api.deleteUserByAdmin(
+          token,
+          targetUserId,
+          otpProof: _takeOtpProof(),
+        );
+        if (!res.ok) {
+          return (
+            ok: false,
+            error: switch (res.error) {
+              'otp_required' => 'Verifikasi OTP WhatsApp diperlukan.',
+              _ => 'Gagal menghapus akun.',
+            },
+          );
+        }
+      } on Object {
+        return (
+          ok: false,
+          error: 'Server tidak dapat dihubungi. Coba beberapa saat lagi.',
+        );
+      }
+    }
+    _removeUserLocally(targetUserId);
+    notifyListeners();
+    return (ok: true, error: null);
+  }
+
+  /// Admin & staff memiliki akses penuh untuk memverifikasi, membatasi,
+  /// memblokir, maupun memulihkan akun non-admin.
   bool canSetStatus(PortalUser target, AccountStatus status) {
     final user = _currentUser;
     if (user == null || !user.canModerate || target.id == user.id) {
       return false;
     }
-    if (target.canModerate && !user.isAdmin) return false;
-    if (user.isAdmin) return true;
-    return target.status == AccountStatus.pending &&
-        status == AccountStatus.active;
+    if (target.isAdmin) return false;
+    return true;
   }
 
   void setAccountStatus(String userId, AccountStatus status) {
     final target = userById(userId);
     if (target == null || !canSetStatus(target, status)) return;
-    final updated = target.copyWith(
-      status: status,
-      isVerified: status == AccountStatus.active ? true : target.isVerified,
-    );
+    final updated = target.copyWith(status: status);
     _replaceUser(updated);
     final api = userApi;
     final token = _authToken;
@@ -1436,8 +1981,8 @@ class PortalStore extends ChangeNotifier {
     required UserRole role,
     required String password,
   }) async {
-    if (!(_currentUser?.isAdmin ?? false)) {
-      return (user: null, error: 'Hanya admin yang bisa menambah akun.');
+    if (!(_currentUser?.canModerate ?? false)) {
+      return (user: null, error: 'Hanya pengelola yang bisa menambah akun.');
     }
     final cleanEmail = email.trim().toLowerCase();
     final cleanPhone = normalizePhone(whatsapp);
@@ -1471,7 +2016,6 @@ class PortalStore extends ChangeNotifier {
         );
         if (res.user != null) {
           _users.add(res.user!);
-          _usersRevision++;
           _passwords[res.user!.id] = password;
           notifyListeners();
           return (user: res.user, error: null);
@@ -1491,7 +2035,6 @@ class PortalStore extends ChangeNotifier {
     }
 
     _users.add(draft);
-    _usersRevision++;
     _passwords[draft.id] = password;
     notifyListeners();
     return (user: draft, error: null);
@@ -1519,7 +2062,6 @@ class PortalStore extends ChangeNotifier {
         university: user.university,
       );
       _users.add(created);
-      _usersRevision++;
       imported.add(created);
       added++;
     }
@@ -1546,6 +2088,7 @@ class JobDraft {
     required this.description,
     required this.requirements,
     required this.benefits,
+    this.flyerData = '',
   });
 
   final String title;
@@ -1558,6 +2101,9 @@ class JobDraft {
   final String description;
   final List<String> requirements;
   final List<String> benefits;
+
+  /// Flyer/desain lowongan (base64 gambar terkompres), opsional.
+  final String flyerData;
 
   JobItem toJob({required String id, required String postedAgo}) {
     final partner = company.partner;
@@ -1580,16 +2126,18 @@ class JobDraft {
       badgeType: partner?.isOfficialPartner ?? false
           ? JobBadgeType.officialPartner
           : JobBadgeType.alumniReferral,
-      badgeLabel: partner?.isOfficialPartner ?? false
-          ? 'Mitra Resmi Aspirasi'
+      badgeLabel: partner != null
+          ? partner.badgeLabel
           : 'Alumni Referral',
       logoText: partner?.logoText ?? (initials.isEmpty ? '?' : initials),
       logoSubtext: partner?.logoSubtext ?? '',
       logoColor: partner?.logoColor ?? AppColors.accent,
+      logoImage: partner?.logoImage ?? '',
       description: description.trim(),
       requirements: requirements,
       benefits: benefits,
       verified: partner != null,
+      flyerData: flyerData,
     );
   }
 }

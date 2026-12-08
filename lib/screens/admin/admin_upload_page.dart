@@ -215,9 +215,11 @@ class _AdminUploadPageState extends State<AdminUploadPage> {
               key: const Key('admin-add-role'),
               initialValue: _role,
               decoration: _decoration('Role akun *'),
+              // Admin tidak bisa dibuat dari sini; admin diatur di .env server.
               items: [
                 for (final role in UserRole.values)
-                  DropdownMenuItem(value: role, child: Text(role.label)),
+                  if (role != UserRole.admin)
+                    DropdownMenuItem(value: role, child: Text(role.label)),
               ],
               onChanged: (value) {
                 if (value != null) setState(() => _role = value);

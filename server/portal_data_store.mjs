@@ -200,6 +200,153 @@ export const DEMO_NOTIFICATIONS = [
   },
 ];
 
+export const DEMO_TRAININGS = [
+  {
+    id: 'tr-1',
+    category: 'Pemasaran Digital',
+    title: 'Digital Marketing: Dari Dasar hingga Siap Kerja',
+    bannerHeadline: 'Think digital.\nGrow your future.',
+    instructor: 'Nadia Siregar · Growth Lead',
+    duration: '6 Modul · 4j 20m',
+    badgeLabel: 'Gratis',
+    darkBanner: true,
+    progress: 0.45,
+    lessonsCount: 6,
+    summary:
+      'Pelajari fondasi pemasaran digital mulai dari riset audiens, penyusunan funnel, hingga membaca laporan performa kampanye untuk kebutuhan industri.',
+    syllabus: [
+      '1. Pengenalan Digital Funnel & Customer Journey',
+      '2. Copywriting yang Menggerakkan Aksi',
+      '3. Struktur Kampanye Meta & Google Ads',
+      '4. Membaca Metrik CTR, CPC, dan Konversi',
+      '5. Studi Kasus Brand Lokal Sumatera Utara',
+      '6. Proyek Akhir & Evaluasi Portofolio',
+    ],
+  },
+  {
+    id: 'tr-2',
+    category: 'Produktivitas',
+    title: 'Upgrade Skill Excel & Analisis Data Kantor',
+    bannerHeadline: 'Upgrade skill\nExcel atau Data.',
+    instructor: 'Bagus Pratama · Senior Ops',
+    duration: '8 Modul · 5j 10m',
+    badgeLabel: 'Gratis',
+    darkBanner: false,
+    progress: 0.2,
+    lessonsCount: 8,
+    summary:
+      'Kuasai rumus wajib dunia kerja, pembersihan data cepat, Pivot Table dinamis, dan penyajian dashboard laporan siap presentasi.',
+    syllabus: [
+      '1. Pembersihan Data & Format Tabel Rapi',
+      '2. Rumus Logika: IF, IFS, COUNTIFS, SUMIFS',
+      '3. XLOOKUP & VLOOKUP untuk Rekonsiliasi Data',
+      '4. Pivot Table & Slicer Interaktif',
+      '5. Visualisasi Grafik Laporan Eksekutif',
+      '6. Simulasi Tes Kerja Staff Admin & Analyst',
+    ],
+  },
+  {
+    id: 'tr-3',
+    category: 'Persiapan Karier',
+    title: 'Strategi CV ATS & Simulasi Wawancara HRD',
+    bannerHeadline: 'Stand out.\nAce interviews.',
+    instructor: 'Maya Nasution · HRBP',
+    duration: '5 Modul · 2j 45m',
+    badgeLabel: 'Bersertifikat',
+    darkBanner: true,
+    progress: 1.0,
+    lessonsCount: 5,
+    summary:
+      'Susun CV yang lolos screening ATS dan latih jawaban wawancara berbasis metode STAR langsung dari praktisi HRD.',
+    syllabus: [
+      '1. Cara Kerja Sistem ATS di Perusahaan Besar',
+      '2. Menulis Pencapaian dengan Angka & Dampak',
+      '3. Teknik Menjawab Pertanyaan HRD dengan STAR',
+      '4. Negosiasi Gaji untuk Fresh Graduate',
+      '5. Ujian Akhir & Penerbitan Sertifikat',
+    ],
+  },
+];
+
+export const DEMO_COMPANIES = [
+  {
+    id: 'pt-bank-sumut',
+    name: 'PT Bank Sumut',
+    industry: 'Perbankan & Layanan Keuangan',
+    location: 'Medan, Sumatera Utara',
+    address: 'Jl. Imam Bonjol No. 18, Medan Kota, Sumatera Utara',
+    employeeCount: '-',
+    foundedYear: '1961',
+    website: 'banksumut.co.id',
+    about:
+      'PT Bank Pembangunan Daerah Sumatera Utara (Bank Sumut) merupakan bank daerah terkemuka yang mendorong transformasi layanan perbankan digital, pembiayaan UMKM, dan pengembangan talenta muda di Sumatera Utara.',
+    alumniCount: 38,
+    isOfficialPartner: true,
+    badgeLabel: 'Mitra Resmi Aspirasi',
+    mouNumber: '',
+    logoText: '»',
+    logoSubtext: 'banksumut',
+    logoColor: 0xff1d4ed8,
+  },
+  {
+    id: 'pt-musim-mas',
+    name: 'PT Musim Mas',
+    industry: 'Agribisnis & Manufaktur Terintegrasi',
+    location: 'Medan, Sumatera Utara',
+    address: 'Jl. KL. Yos Sudarso Km 7.8, Tanjung Mulia, Medan',
+    employeeCount: '-',
+    foundedYear: '1972',
+    website: 'musimmas.com',
+    about:
+      'PT Musim Mas adalah perusahaan agribisnis terintegrasi dengan jaringan operasional global yang berpusat di Medan, berfokus pada hilirisasi berkelanjutan, logistik, dan efisiensi rantai pasok.',
+    alumniCount: 54,
+    isOfficialPartner: true,
+    badgeLabel: 'Alumni Referral',
+    mouNumber: '',
+    logoText: 'M',
+    logoSubtext: 'MUSIM MAS',
+    logoColor: 0xff059669,
+  },
+  {
+    id: 'ruang-karya-digital',
+    name: 'Ruang Karya Digital',
+    industry: 'Teknologi & Produk Digital',
+    location: 'Jakarta Selatan / Remote',
+    address: 'Jl. Kemang Raya No. 42, Jakarta Selatan',
+    employeeCount: '-',
+    foundedYear: '2019',
+    website: 'ruangkarya.id',
+    about:
+      'Studio dan perusahaan produk digital yang membangun solusi SaaS edukasi dan platform produktivitas bagi perusahaan serta perguruan tinggi di Indonesia.',
+    alumniCount: 19,
+    isOfficialPartner: false,
+    badgeLabel: 'Alumni Referral',
+    mouNumber: '',
+    logoText: 'RK',
+    logoSubtext: 'DIGITAL',
+    logoColor: 0xff0f766e,
+  },
+  {
+    id: 'pt-pelindo',
+    name: 'PT Pelindo Multi Terminal',
+    industry: 'Logistik & Kepelabuhanan',
+    location: 'Medan, Sumatera Utara',
+    address: 'Jl. Pelabuhan II No. 1, Belawan, Medan',
+    employeeCount: '-',
+    foundedYear: '2021',
+    website: 'pelindomultiterminal.co.id',
+    about:
+      'Subholding BUMN kepelabuhanan yang mengelola terminal non-petikemas di seluruh Indonesia dengan fokus digitalisasi operasi pelabuhan dan analisis kinerja rantai logistik.',
+    alumniCount: 27,
+    isOfficialPartner: true,
+    badgeLabel: 'Mitra Resmi Aspirasi',
+    mouNumber: '',
+    logoText: 'P',
+    logoSubtext: 'PELINDO',
+    logoColor: 0xff0d253f,
+  },
+];
+
 export const DEFAULT_JOBS = [];
 export const DEFAULT_POSTS = [];
 export const DEFAULT_REPORTS = [];
@@ -209,18 +356,51 @@ const DUMMY_JOB_IDS = new Map(DEMO_JOBS.map((j) => [j.id, j.title]));
 const DUMMY_POST_IDS = new Map(DEMO_POSTS.map((p) => [p.id, p.authorId]));
 const DUMMY_REPORT_IDS = new Set(DEMO_REPORTS.map((r) => r.id));
 const DUMMY_NOTIF_IDS = new Set(DEMO_NOTIFICATIONS.map((n) => n.id));
+const DUMMY_TRAINING_IDS = new Map(DEMO_TRAININGS.map((t) => [t.id, t.title]));
+const DUMMY_COMPANY_IDS = new Map(DEMO_COMPANIES.map((c) => [c.id, c.name]));
+
+export const MAX_POST_LENGTH = 1500;
+export const MAX_COMMENT_LENGTH = 500;
+export const MAX_POST_MEDIA = 4;
+// Flyer lowongan/pelatihan: gambar base64 terkompres (~700KB biner -> ~950K char).
+export const MAX_FLYER_CHARS = 1_000_000;
+export const MAX_POSTS_PER_USER = 200;
+export const MAX_POSTS_PER_WINDOW = 10;
+export const POST_WINDOW_MS = 10 * 60 * 1000;
+export const MAX_COMMENTS_PER_WINDOW = 30;
+export const COMMENT_WINDOW_MS = 5 * 60 * 1000;
 
 export class PortalDataStore {
-  constructor({ dataFile = '', seedDemo = false } = {}) {
+  constructor({ dataFile = '', seedDemo = false, now = () => Date.now() } = {}) {
     this.dataFile = dataFile;
     this.seedDemo = seedDemo;
+    this.now = now;
     this.jobs = [];
+    this.companies = [];
+    this.trainings = [];
     this.posts = [];
     this.reports = [];
     this.notifications = [];
     this.savedByUser = {};
     this.applicationsByUser = {};
+    this.trainingSubmissions = [];
+    this.trainingProgressByUser = {};
+    this.postHits = new Map();
+    this.commentHits = new Map();
     this._load();
+  }
+
+  _allowQuota(bucket, userId, limit, windowMs) {
+    const t = this.now();
+    const recent = (bucket.get(userId) ?? []).filter((ts) => t - ts < windowMs);
+    if (recent.length >= limit) {
+      bucket.set(userId, recent);
+      return false;
+    }
+    recent.push(t);
+    bucket.set(userId, recent);
+    if (bucket.size > 10_000) bucket.clear();
+    return true;
   }
 
   _load() {
@@ -231,6 +411,20 @@ export class PortalDataStore {
           let changed = false;
           this.jobs = parsed.jobs.filter((j) => {
             if (!this.seedDemo && DUMMY_JOB_IDS.get(j?.id) === j?.title) {
+              changed = true;
+              return false;
+            }
+            return true;
+          });
+          this.companies = (Array.isArray(parsed.companies) ? parsed.companies : []).filter((c) => {
+            if (!this.seedDemo && DUMMY_COMPANY_IDS.get(c?.id) === c?.name) {
+              changed = true;
+              return false;
+            }
+            return true;
+          });
+          this.trainings = (Array.isArray(parsed.trainings) ? parsed.trainings : []).filter((t) => {
+            if (!this.seedDemo && DUMMY_TRAINING_IDS.get(t?.id) === t?.title) {
               changed = true;
               return false;
             }
@@ -261,6 +455,14 @@ export class PortalDataStore {
           });
           this.savedByUser = { ...(parsed.savedByUser ?? {}) };
           this.applicationsByUser = { ...(parsed.applicationsByUser ?? {}) };
+          this.trainingSubmissions = Array.isArray(parsed.trainingSubmissions)
+            ? parsed.trainingSubmissions
+            : [];
+          this.trainingProgressByUser =
+            parsed.trainingProgressByUser &&
+            typeof parsed.trainingProgressByUser === 'object'
+              ? { ...parsed.trainingProgressByUser }
+              : {};
           if (!this.seedDemo) {
             if (this.savedByUser['u-andi']) {
               delete this.savedByUser['u-andi'];
@@ -271,6 +473,7 @@ export class PortalDataStore {
               changed = true;
             }
           }
+          if (this._pruneOrphanedJobRefs()) changed = true;
           if (changed) this._save();
           return;
         }
@@ -280,6 +483,8 @@ export class PortalDataStore {
     }
     if (this.seedDemo) {
       this.jobs = structuredClone(DEMO_JOBS);
+      this.companies = structuredClone(DEMO_COMPANIES);
+      this.trainings = structuredClone(DEMO_TRAININGS);
       this.posts = structuredClone(DEMO_POSTS);
       this.reports = structuredClone(DEMO_REPORTS);
       this.notifications = structuredClone(DEMO_NOTIFICATIONS);
@@ -296,11 +501,15 @@ export class PortalDataStore {
       };
     } else {
       this.jobs = [];
+      this.companies = [];
+      this.trainings = [];
       this.posts = [];
       this.reports = [];
       this.notifications = [];
       this.savedByUser = {};
       this.applicationsByUser = {};
+      this.trainingSubmissions = [];
+      this.trainingProgressByUser = {};
     }
     this._save();
   }
@@ -315,11 +524,15 @@ export class PortalDataStore {
       JSON.stringify(
         {
           jobs: this.jobs,
+          companies: this.companies,
+          trainings: this.trainings,
           posts: this.posts,
           reports: this.reports,
           notifications: this.notifications,
           savedByUser: this.savedByUser,
           applicationsByUser: this.applicationsByUser,
+          trainingSubmissions: this.trainingSubmissions,
+          trainingProgressByUser: this.trainingProgressByUser,
         },
         null,
         2,
@@ -329,25 +542,41 @@ export class PortalDataStore {
     renameSync(tmp, this.dataFile);
   }
 
+  _publicSubmission(s) {
+    if (!s || typeof s !== 'object') return s;
+    const { fileData, ...rest } = s;
+    return {
+      ...rest,
+      hasFile: Boolean(fileData || s.hasFile),
+    };
+  }
+
   snapshotFor(actor) {
     const uid = actor?.id;
-    const isAdmin = actor?.role === 'admin';
-    const adminApplications = isAdmin
-      ? Object.entries(this.applicationsByUser).flatMap(([userId, applications]) =>
-          applications.map((application) => ({
-            ...application,
-            userId,
-          })),
-        )
-      : [];
+    const isMod = actor?.role === 'admin' || actor?.role === 'staff';
+    const visibleSubmissions = isMod
+      ? this.trainingSubmissions.map((s) => this._publicSubmission(s))
+      : uid
+        ? this.trainingSubmissions
+            .filter((s) => s.userId === uid)
+            .map((s) => this._publicSubmission(s))
+        : [];
+    const liveJobIds = new Set(this.jobs.map((j) => j.id));
     return {
       jobs: this.jobs,
+      companies: this.companies,
+      trainings: this.trainings,
       posts: this.posts,
-      reports: isAdmin ? this.reports : [],
+      reports: isMod ? this.reports : [],
       notifications: uid ? this.notifications.filter((n) => n.userId === uid) : [],
-      savedJobIds: uid ? (this.savedByUser[uid] ?? []) : [],
-      applications: uid ? (this.applicationsByUser[uid] ?? []) : [],
-      adminApplications,
+      savedJobIds: uid
+        ? (this.savedByUser[uid] ?? []).filter((id) => liveJobIds.has(id))
+        : [],
+      applications: uid
+        ? (this.applicationsByUser[uid] ?? []).filter((a) => liveJobIds.has(a?.job?.id))
+        : [],
+      trainingSubmissions: visibleSubmissions,
+      trainingProgress: uid ? (this.trainingProgressByUser[uid] ?? {}) : {},
     };
   }
 
@@ -359,43 +588,510 @@ export class PortalDataStore {
       type,
       message,
       createdAgo: 'Baru saja',
+      createdAtMs: this.now(),
       isRead: false,
       ...extra,
     });
   }
 
+  /** Kirim satu notifikasi ke banyak anggota sekaligus (mis. lowongan baru). */
+  notifyMembers(userIds, type, message, extra = {}) {
+    if (!Array.isArray(userIds)) return;
+    for (const uid of userIds) this._notify(uid, type, message, extra);
+    if (userIds.length > 0) this._save();
+  }
+
   addJob(actor, job) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     const created = {
       ...job,
+      flyerData:
+        typeof job.flyerData === 'string'
+          ? job.flyerData.slice(0, MAX_FLYER_CHARS)
+          : '',
       id: job.id || `job-${Date.now()}-${randomBytes(2).toString('hex')}`,
       postedAgo: 'Baru saja',
+      postedAtMs: this.now(),
     };
     this.jobs.unshift(created);
     this._save();
     return { job: created };
   }
 
+  _sanitizeCompany(raw = {}, fallback = {}) {
+    const name = String(raw.name ?? fallback.name ?? '').trim().slice(0, 120);
+    const industry =
+      String(raw.industry ?? fallback.industry ?? 'Umum').trim().slice(0, 100) || 'Umum';
+    const location = String(raw.location ?? fallback.location ?? '').trim().slice(0, 120);
+    const address = String(raw.address ?? fallback.address ?? location).trim().slice(0, 300);
+    const employeeCount =
+      String(raw.employeeCount ?? fallback.employeeCount ?? '-').trim().slice(0, 40) || '-';
+    const foundedYear =
+      String(raw.foundedYear ?? fallback.foundedYear ?? '-').trim().slice(0, 20) || '-';
+    const website =
+      String(raw.website ?? fallback.website ?? '-').trim().slice(0, 180) || '-';
+    const about = String(raw.about ?? fallback.about ?? '').trim().slice(0, 2000);
+    const alumniRaw = Number(raw.alumniCount ?? fallback.alumniCount ?? 0);
+    const alumniCount = Number.isFinite(alumniRaw) ? Math.max(0, Math.round(alumniRaw)) : 0;
+    const isOfficialPartner =
+      typeof raw.isOfficialPartner === 'boolean'
+        ? raw.isOfficialPartner
+        : Boolean(fallback.isOfficialPartner ?? true);
+    const badgeLabel =
+      String(
+        raw.badgeLabel ??
+          fallback.badgeLabel ??
+          (isOfficialPartner ? 'Mitra Resmi MoU' : 'Alumni Referral'),
+      )
+        .trim()
+        .slice(0, 60) || (isOfficialPartner ? 'Mitra Resmi MoU' : 'Alumni Referral');
+    const mouNumber = String(raw.mouNumber ?? fallback.mouNumber ?? '').trim().slice(0, 120);
+    const words = name
+      .split(/\s+/)
+      .filter((w) => w && w.toUpperCase() !== 'PT' && w.toUpperCase() !== 'CV');
+    const autoInitials = words
+      .slice(0, 2)
+      .map((w) => w[0].toUpperCase())
+      .join('') || (name ? name[0].toUpperCase() : 'PT');
+    const logoText = String(raw.logoText ?? fallback.logoText ?? autoInitials).trim().slice(0, 6) || autoInitials;
+    const logoSubtext =
+      String(raw.logoSubtext ?? fallback.logoSubtext ?? (words[0] || name).toUpperCase())
+        .trim()
+        .slice(0, 18);
+    const colorRaw = Number(raw.logoColor ?? fallback.logoColor ?? 0xffc62828);
+    const logoColor = Number.isFinite(colorRaw) ? (colorRaw >>> 0) : 0xffc62828;
+    const rawLogoImg =
+      typeof raw.logoImage === 'string'
+        ? raw.logoImage.trim()
+        : typeof fallback.logoImage === 'string'
+          ? fallback.logoImage.trim()
+          : '';
+    const logoImage =
+      rawLogoImg.startsWith('data:image/') && rawLogoImg.length <= 400_000
+        ? rawLogoImg
+        : '';
+    return {
+      name,
+      industry,
+      location,
+      address,
+      employeeCount,
+      foundedYear,
+      website,
+      about,
+      alumniCount,
+      isOfficialPartner,
+      badgeLabel,
+      mouNumber,
+      logoText,
+      logoSubtext,
+      logoColor,
+      logoImage,
+    };
+  }
+
+  addCompany(actor, company) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const clean = this._sanitizeCompany(company);
+    if (!clean.name) return { error: 'invalid_company' };
+    const created = {
+      ...clean,
+      id:
+        typeof company?.id === 'string' && company.id.trim()
+          ? company.id.trim()
+          : `pt-${Date.now()}-${randomBytes(2).toString('hex')}`,
+    };
+    this.companies.unshift(created);
+    this._save();
+    return { company: created };
+  }
+
+  updateCompany(actor, companyId, patch) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const idx = this.companies.findIndex((c) => c.id === companyId);
+    if (idx < 0) return { error: 'not_found' };
+    const clean = this._sanitizeCompany(patch, this.companies[idx]);
+    if (!clean.name) return { error: 'invalid_company' };
+    const updated = { ...this.companies[idx], ...clean, id: companyId };
+    this.companies[idx] = updated;
+    this.jobs = this.jobs.map((j) =>
+      j.companyId === companyId
+        ? {
+            ...j,
+            company: updated.name,
+            badgeLabel: updated.badgeLabel,
+            logoText: updated.logoText,
+            logoSubtext: updated.logoSubtext,
+            logoColor: updated.logoColor,
+            logoImage: updated.logoImage,
+          }
+        : j,
+    );
+    this._save();
+    return { company: updated };
+  }
+
+  deleteCompany(actor, companyId) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const before = this.companies.length;
+    this.companies = this.companies.filter((c) => c.id !== companyId);
+    if (this.companies.length === before) return { error: 'not_found' };
+    this._save();
+    return { ok: true };
+  }
+
   updateJob(actor, jobId, patch) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     const idx = this.jobs.findIndex((j) => j.id === jobId);
     if (idx < 0) return { error: 'not_found' };
-    this.jobs[idx] = { ...this.jobs[idx], ...patch, id: jobId };
+    const safePatch = { ...patch };
+    if ('flyerData' in safePatch) {
+      safePatch.flyerData =
+        typeof safePatch.flyerData === 'string'
+          ? safePatch.flyerData.slice(0, MAX_FLYER_CHARS)
+          : '';
+    }
+    this.jobs[idx] = { ...this.jobs[idx], ...safePatch, id: jobId };
     this._save();
     return { job: this.jobs[idx] };
   }
 
+  _pruneOrphanedJobRefs() {
+    const liveJobIds = new Set(this.jobs.map((j) => j.id));
+    let changed = false;
+    for (const [uid, apps] of Object.entries(this.applicationsByUser)) {
+      const kept = (Array.isArray(apps) ? apps : []).filter((a) =>
+        liveJobIds.has(a?.job?.id),
+      );
+      if (kept.length !== (apps?.length ?? 0)) {
+        changed = true;
+        if (kept.length > 0) this.applicationsByUser[uid] = kept;
+        else delete this.applicationsByUser[uid];
+      }
+    }
+    for (const [uid, saved] of Object.entries(this.savedByUser)) {
+      const kept = (Array.isArray(saved) ? saved : []).filter((id) =>
+        liveJobIds.has(id),
+      );
+      if (kept.length !== (saved?.length ?? 0)) {
+        changed = true;
+        if (kept.length > 0) this.savedByUser[uid] = kept;
+        else delete this.savedByUser[uid];
+      }
+    }
+    return changed;
+  }
+
   deleteJob(actor, jobId) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     this.jobs = this.jobs.filter((j) => j.id !== jobId);
+    this._pruneOrphanedJobRefs();
+    this.notifications = this.notifications.filter((n) => n.jobId !== jobId);
     this._save();
     return { ok: true };
+  }
+
+  _sanitizeModules(rawModules, syllabusFallback = []) {
+    if (Array.isArray(rawModules)) {
+      return rawModules
+        .filter((m) => m && typeof m === 'object' && String(m.title ?? '').trim())
+        .slice(0, 50)
+        .map((m, idx) => ({
+          id:
+            String(m.id ?? '').trim() ||
+            `mod-${idx + 1}-${randomBytes(2).toString('hex')}`,
+          title: String(m.title ?? '').trim().slice(0, 140),
+          description: String(m.description ?? '').trim().slice(0, 800),
+          materialUrl: String(m.materialUrl ?? '').trim().slice(0, 500),
+          materialContent: String(m.materialContent ?? '').trim().slice(0, 8000),
+          hasTask: Boolean(m.hasTask),
+          taskPrompt: String(m.taskPrompt ?? '').trim().slice(0, 1200),
+        }));
+    }
+    return syllabusFallback.slice(0, 50).map((title, idx) => ({
+      id: `mod-${idx + 1}`,
+      title,
+      description: '',
+      materialUrl: '',
+      materialContent: '',
+      hasTask: false,
+      taskPrompt: '',
+    }));
+  }
+
+  _sanitizeTraining(raw = {}, fallback = {}) {
+    const title = String(raw.title ?? fallback.title ?? '').trim().slice(0, 140);
+    const category =
+      String(raw.category ?? fallback.category ?? 'Umum').trim().slice(0, 60) || 'Umum';
+    const bannerHeadline =
+      String(raw.bannerHeadline ?? fallback.bannerHeadline ?? title).trim().slice(0, 140) || title;
+    const instructor = String(raw.instructor ?? fallback.instructor ?? '').trim().slice(0, 100);
+    const duration = String(raw.duration ?? fallback.duration ?? '').trim().slice(0, 60);
+    const badgeLabel =
+      String(raw.badgeLabel ?? fallback.badgeLabel ?? 'Gratis').trim().slice(0, 40) || 'Gratis';
+    const summary = String(raw.summary ?? fallback.summary ?? '').trim().slice(0, 2000);
+    const syllabusRaw = Array.isArray(raw.syllabus)
+      ? raw.syllabus
+      : Array.isArray(fallback.syllabus)
+        ? fallback.syllabus
+        : [];
+    const syllabusClean = syllabusRaw
+      .map((s) => String(s ?? '').trim())
+      .filter(Boolean)
+      .slice(0, 50);
+    const rawModulesInput = Array.isArray(raw.modules)
+      ? raw.modules
+      : Array.isArray(fallback.modules)
+        ? fallback.modules
+        : null;
+    const modules = this._sanitizeModules(rawModulesInput, syllabusClean);
+    const syllabus = modules.length > 0 ? modules.map((m) => m.title) : syllabusClean;
+    const darkBanner =
+      typeof raw.darkBanner === 'boolean' ? raw.darkBanner : Boolean(fallback.darkBanner ?? true);
+    const parsedCount = Number(raw.lessonsCount ?? fallback.lessonsCount);
+    const lessonsCount =
+      modules.length > 0
+        ? modules.length
+        : Number.isFinite(parsedCount) && parsedCount > 0
+          ? Math.min(100, Math.round(parsedCount))
+          : syllabus.length;
+    const progressRaw = Number(raw.progress ?? fallback.progress ?? 0);
+    const progress = Number.isFinite(progressRaw) ? Math.min(1, Math.max(0, progressRaw)) : 0;
+    const flyerRaw =
+      typeof raw.flyerData === 'string'
+        ? raw.flyerData
+        : typeof fallback.flyerData === 'string'
+          ? fallback.flyerData
+          : '';
+    const flyerData = flyerRaw.slice(0, MAX_FLYER_CHARS);
+    return {
+      title,
+      category,
+      bannerHeadline,
+      instructor,
+      duration,
+      badgeLabel,
+      darkBanner,
+      progress,
+      lessonsCount,
+      summary,
+      syllabus,
+      modules,
+      flyerData,
+    };
+  }
+
+  addTraining(actor, training) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const clean = this._sanitizeTraining(training);
+    if (!clean.title) return { error: 'invalid_training' };
+    const created = {
+      ...clean,
+      id:
+        typeof training?.id === 'string' && training.id.trim()
+          ? training.id.trim()
+          : `tr-${Date.now()}-${randomBytes(2).toString('hex')}`,
+    };
+    this.trainings.unshift(created);
+    this._save();
+    return { training: created };
+  }
+
+  updateTraining(actor, trainingId, patch) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const idx = this.trainings.findIndex((t) => t.id === trainingId);
+    if (idx < 0) return { error: 'not_found' };
+    const clean = this._sanitizeTraining(patch, this.trainings[idx]);
+    if (!clean.title) return { error: 'invalid_training' };
+    this.trainings[idx] = { ...this.trainings[idx], ...clean, id: trainingId };
+    this._save();
+    return { training: this.trainings[idx] };
+  }
+
+  deleteTraining(actor, trainingId) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const before = this.trainings.length;
+    this.trainings = this.trainings.filter((t) => t.id !== trainingId);
+    if (this.trainings.length === before) return { error: 'not_found' };
+    this.trainingSubmissions = this.trainingSubmissions.filter(
+      (s) => s.trainingId !== trainingId,
+    );
+    for (const uid of Object.keys(this.trainingProgressByUser)) {
+      if (this.trainingProgressByUser[uid]?.[trainingId]) {
+        delete this.trainingProgressByUser[uid][trainingId];
+      }
+    }
+    this._save();
+    return { ok: true };
+  }
+
+  completeTrainingModule(actor, trainingId, moduleId, completed = true) {
+    if (!actor) return { error: 'unauthorized' };
+    const training = this.trainings.find((t) => t.id === trainingId);
+    if (!training) return { error: 'not_found' };
+    if (!moduleId) return { error: 'invalid_module' };
+    const userProg = { ...(this.trainingProgressByUser[actor.id] ?? {}) };
+    const set = new Set(userProg[trainingId] ?? []);
+    if (completed) set.add(moduleId);
+    else set.delete(moduleId);
+    userProg[trainingId] = [...set];
+    this.trainingProgressByUser[actor.id] = userProg;
+    this._save();
+    return { completedModuleIds: userProg[trainingId] };
+  }
+
+  submitTrainingTask(actor, trainingId, moduleId, payload = {}) {
+    if (!actor || actor.status !== 'active') return { error: 'forbidden' };
+    const training = this.trainings.find((t) => t.id === trainingId);
+    if (!training) return { error: 'not_found' };
+    if (!moduleId) return { error: 'invalid_module' };
+
+    const note = String(payload.note ?? '').trim().slice(0, 3000);
+    const linkUrl = String(payload.linkUrl ?? '').trim().slice(0, 500);
+    const fileName = String(payload.fileName ?? '').trim().slice(0, 140);
+    const mimeType = String(payload.mimeType ?? '').trim().slice(0, 120);
+    const sizeBytes = Number(payload.sizeBytes ?? 0);
+    const rawFileData = typeof payload.fileData === 'string' ? payload.fileData.trim() : '';
+    if (rawFileData.length > 2_200_000) return { error: 'file_too_large' };
+
+    const existingIdx = this.trainingSubmissions.findIndex(
+      (s) => s.trainingId === trainingId && s.moduleId === moduleId && s.userId === actor.id,
+    );
+    const prev = existingIdx >= 0 ? this.trainingSubmissions[existingIdx] : null;
+    const fileData = rawFileData || (payload.keepExistingFile && prev ? prev.fileData : '');
+
+    if (!note && !linkUrl && !fileData) {
+      return { error: 'empty_submission' };
+    }
+
+    const entry = {
+      id: prev?.id || `sub-${Date.now()}-${randomBytes(2).toString('hex')}`,
+      trainingId,
+      moduleId,
+      userId: actor.id,
+      userName: actor.name,
+      userEmail: actor.email || '',
+      note,
+      linkUrl,
+      fileName: fileData ? fileName || prev?.fileName || 'tugas' : '',
+      mimeType: fileData ? mimeType || prev?.mimeType || 'application/octet-stream' : '',
+      sizeBytes: fileData
+        ? Number.isFinite(sizeBytes) && sizeBytes > 0
+          ? Math.round(sizeBytes)
+          : prev?.sizeBytes ?? 0
+        : 0,
+      fileData,
+      status: 'submitted',
+      score: null,
+      feedback: '',
+      submittedAt: new Date(this.now()).toISOString(),
+      gradedAt: '',
+      gradedBy: '',
+    };
+
+    if (existingIdx >= 0) {
+      this.trainingSubmissions[existingIdx] = entry;
+    } else {
+      this.trainingSubmissions.unshift(entry);
+    }
+    this._save();
+    return { submission: this._publicSubmission(entry) };
+  }
+
+  getSubmissionFile(actor, trainingId, submissionId) {
+    if (!actor) return { error: 'unauthorized' };
+    const sub = this.trainingSubmissions.find(
+      (s) => s.trainingId === trainingId && s.id === submissionId,
+    );
+    if (!sub) return { error: 'not_found' };
+    const isMod = actor.role === 'admin' || actor.role === 'staff';
+    if (!isMod && sub.userId !== actor.id) return { error: 'forbidden' };
+    return {
+      submission: {
+        ...this._publicSubmission(sub),
+        fileData: sub.fileData || '',
+      },
+    };
+  }
+
+  gradeTrainingSubmission(actor, trainingId, submissionId, payload = {}) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const idx = this.trainingSubmissions.findIndex(
+      (s) => s.trainingId === trainingId && s.id === submissionId,
+    );
+    if (idx < 0) return { error: 'not_found' };
+
+    const status = ['submitted', 'revision', 'passed'].includes(payload.status)
+      ? payload.status
+      : 'passed';
+    const rawScore = payload.score;
+    const score =
+      rawScore === null || rawScore === undefined || rawScore === ''
+        ? null
+        : Math.max(0, Math.min(100, Math.round(Number(rawScore))));
+    if (score !== null && !Number.isFinite(score)) return { error: 'invalid_score' };
+    const feedback = String(payload.feedback ?? '').trim().slice(0, 1500);
+
+    const prev = this.trainingSubmissions[idx];
+    const updated = {
+      ...prev,
+      status,
+      score,
+      feedback,
+      gradedAt: new Date(this.now()).toISOString(),
+      gradedBy: actor.name,
+    };
+    this.trainingSubmissions[idx] = updated;
+
+    if (status === 'passed') {
+      const userProg = { ...(this.trainingProgressByUser[prev.userId] ?? {}) };
+      const set = new Set(userProg[trainingId] ?? []);
+      set.add(prev.moduleId);
+      userProg[trainingId] = [...set];
+      this.trainingProgressByUser[prev.userId] = userProg;
+    }
+
+    const trainingTitle =
+      this.trainings.find((t) => t.id === trainingId)?.title || 'kelas pelatihan';
+    const statusLabel =
+      status === 'passed' ? 'Lulus' : status === 'revision' ? 'Perlu revisi' : 'Dinilai';
+    const scorePart = score !== null ? ` (Nilai: ${score})` : '';
+    this._notify(
+      prev.userId,
+      'training',
+      `Tugas pada "${trainingTitle}" berstatus ${statusLabel}${scorePart}.`,
+      { trainingId, moduleId: prev.moduleId },
+    );
+
+    this._save();
+    return { submission: this._publicSubmission(updated) };
   }
 
   toggleSave(actor, jobId) {
     if (!actor) return { error: 'unauthorized' };
     const list = new Set(this.savedByUser[actor.id] ?? []);
-    if (!list.add(jobId)) list.delete(jobId);
+    if (list.has(jobId)) list.delete(jobId);
+    else list.add(jobId);
     this.savedByUser[actor.id] = [...list];
     this._save();
     return { savedJobIds: this.savedByUser[actor.id] };
@@ -413,89 +1109,100 @@ export class PortalDataStore {
       job,
       status: 'Terkirim',
       appliedAt: 'Baru saja',
+      appliedAtMs: this.now(),
       stepIndex: 0,
-      appliedAtEpoch: Date.now(),
     };
     this.applicationsByUser[actor.id] = [entry, ...apps];
     this._save();
     return { application: entry };
   }
 
-  withdrawApplication(actor, jobId) {
-    if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
-    const applications = this.applicationsByUser[actor.id] ?? [];
-    const index = applications.findIndex((application) => application.job?.id === jobId);
-    if (index < 0) return { error: 'not_found' };
-    const submittedAt = Number(applications[index].appliedAtEpoch ?? 0);
-    if (submittedAt && Date.now() - submittedAt >= 24 * 60 * 60 * 1000) {
-      return { error: 'withdrawal_window_closed' };
+  /** Semua lamaran lintas anggota (untuk admin/staff). */
+  allApplications() {
+    const liveJobIds = new Set(this.jobs.map((j) => j.id));
+    const out = [];
+    for (const [userId, apps] of Object.entries(this.applicationsByUser)) {
+      for (const a of apps) {
+        if (!liveJobIds.has(a.job?.id)) continue;
+        out.push({
+          userId,
+          jobId: a.job?.id ?? '',
+          jobTitle: a.job?.title ?? '',
+          company: a.job?.company ?? '',
+          status: a.status ?? 'Terkirim',
+          appliedAt: a.appliedAt ?? '',
+          appliedAtMs: a.appliedAtMs ?? 0,
+        });
+      }
     }
-    applications.splice(index, 1);
-    this.applicationsByUser[actor.id] = [...applications];
-    this._save();
-    return { ok: true };
+    return out;
   }
 
-  updateMyApplicationStatus(actor, jobId, status) {
-    if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
-    const applications = this.applicationsByUser[actor.id] ?? [];
-    const index = applications.findIndex((application) => application.job?.id === jobId);
-    if (index < 0) return { error: 'not_found' };
-    const current = applications[index];
-    if (status === 'Wawancara') {
-      if (Number(current.stepIndex ?? 0) < 1) return { error: 'invalid_status' };
-      applications[index] = { ...current, status: 'Wawancara', stepIndex: 2 };
-    } else if (status === 'Diterima' || status === 'Tidak diterima') {
-      if (Number(current.stepIndex ?? 0) < 2) return { error: 'invalid_status' };
-      applications[index] = { ...current, status, stepIndex: 3 };
-    } else {
-      return { error: 'invalid_status' };
-    }
-    this.applicationsByUser[actor.id] = [...applications];
-    this._save();
-    return { application: applications[index] };
-  }
-
-  updateApplicationStatus(actor, userId, jobId, status, stepIndex) {
-    if (!actor || actor.role !== 'admin' || actor.status !== 'active') {
+  /** Admin/staff mengubah status lamaran seorang anggota; anggota diberi tahu. */
+  setApplicationStatus(actor, userId, jobId, status) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
       return { error: 'forbidden' };
     }
-    const applications = this.applicationsByUser[userId] ?? [];
-    const index = applications.findIndex((application) => application.job?.id === jobId);
-    if (index < 0) return { error: 'not_found' };
-    const current = applications[index];
-    if (Number(current.stepIndex ?? 0) >= 2) {
-      return { error: 'interview_locked' };
+    const clean = String(status || '').trim().slice(0, 40);
+    if (!clean) return { error: 'invalid_fields' };
+    const apps = this.applicationsByUser[String(userId || '')];
+    if (!apps) return { error: 'not_found' };
+    const idx = apps.findIndex((a) => a.job?.id === jobId);
+    if (idx < 0) return { error: 'not_found' };
+    if (apps[idx].status !== clean) {
+      apps[idx] = { ...apps[idx], status: clean };
+      this._notify(
+        String(userId),
+        'moderation',
+        `Status lamaranmu untuk "${apps[idx].job?.title ?? 'lowongan'}" ` +
+          `diperbarui: ${clean}.`,
+        { jobId },
+      );
+      this._save();
     }
-    const allowed = new Map([
-      ['Terkirim', 0],
-      ['Review HR', 1],
-    ]);
-    if (!allowed.has(status)) return { error: 'invalid_status' };
-    applications[index] = {
-      ...current,
-      status,
-      stepIndex: allowed.get(status),
-    };
-    this.applicationsByUser[userId] = [...applications];
-    this._save();
-    return { application: applications[index] };
+    return { ok: true, application: apps[idx] };
   }
 
   createPost(actor, { content, category, media = [] }) {
     if (!actor || actor.status !== 'active') return { error: 'forbidden' };
     const text = String(content ?? '').trim();
-    if (!text && media.length === 0) return { error: 'invalid_fields' };
+    const mediaList = Array.isArray(media) ? media : [];
+    if (!text && mediaList.length === 0) return { error: 'invalid_fields' };
+    if (text.length > MAX_POST_LENGTH) return { error: 'too_long' };
+    if (mediaList.length > MAX_POST_MEDIA) return { error: 'too_many_media' };
+    const safeMedia = [];
+    for (const item of mediaList) {
+      if (!item || typeof item !== 'object') continue;
+      const type = item.type === 'video' ? 'video' : 'image';
+      const entry = { type };
+      if (typeof item.assetPath === 'string' && item.assetPath.length <= 200) {
+        entry.assetPath = item.assetPath;
+      }
+      if (type === 'image' && typeof item.data === 'string' && item.data.length > 0) {
+        if (item.data.length > 950_000) return { error: 'media_too_large' };
+        entry.data = item.data;
+      }
+      if (entry.assetPath || entry.data) safeMedia.push(entry);
+    }
+    if (!text && safeMedia.length === 0) return { error: 'invalid_fields' };
+    if (actor.role !== 'admin' && actor.role !== 'staff') {
+      const ownCount = this.posts.filter((p) => p.authorId === actor.id).length;
+      if (ownCount >= MAX_POSTS_PER_USER) return { error: 'quota_exceeded' };
+      if (!this._allowQuota(this.postHits, actor.id, MAX_POSTS_PER_WINDOW, POST_WINDOW_MS)) {
+        return { error: 'rate_limited' };
+      }
+    }
     const post = {
       id: `post-${Date.now()}-${randomBytes(2).toString('hex')}`,
       authorId: actor.id,
       authorName: actor.name,
       category: actor.role === 'admin' || actor.role === 'staff' ? 'pengumuman' : (category || 'berbagi'),
       createdAgo: 'Baru saja',
+      createdAtMs: this.now(),
       content: text,
       likedBy: [],
       comments: [],
-      media: Array.isArray(media) ? media : [],
+      media: safeMedia,
     };
     this.posts.unshift(post);
     this._save();
@@ -531,8 +1238,9 @@ export class PortalDataStore {
     const idx = this.posts.findIndex((p) => p.id === postId);
     if (idx < 0) return { error: 'not_found' };
     const likes = new Set(this.posts[idx].likedBy ?? []);
-    const liked = likes.add(actor.id);
-    if (!liked) likes.delete(actor.id);
+    const liked = !likes.has(actor.id);
+    if (liked) likes.add(actor.id);
+    else likes.delete(actor.id);
     this.posts[idx] = { ...this.posts[idx], likedBy: [...likes] };
     if (liked && this.posts[idx].authorId !== actor.id) {
       this._notify(this.posts[idx].authorId, 'like', `${actor.name} menyukai postinganmu.`, { postId });
@@ -545,6 +1253,14 @@ export class PortalDataStore {
     if (!actor || actor.status !== 'active') return { error: 'forbidden' };
     const body = String(text ?? '').trim();
     if (!body) return { error: 'invalid_fields' };
+    if (body.length > MAX_COMMENT_LENGTH) return { error: 'too_long' };
+    if (
+      actor.role !== 'admin' &&
+      actor.role !== 'staff' &&
+      !this._allowQuota(this.commentHits, actor.id, MAX_COMMENTS_PER_WINDOW, COMMENT_WINDOW_MS)
+    ) {
+      return { error: 'rate_limited' };
+    }
     const idx = this.posts.findIndex((p) => p.id === postId);
     if (idx < 0) return { error: 'not_found' };
     const comment = {
@@ -553,6 +1269,7 @@ export class PortalDataStore {
       authorName: actor.name,
       text: body,
       createdAgo: 'Baru saja',
+      createdAtMs: this.now(),
     };
     const comments = [...(this.posts[idx].comments ?? []), comment];
     this.posts[idx] = { ...this.posts[idx], comments };
@@ -565,6 +1282,28 @@ export class PortalDataStore {
         { postId },
       );
     }
+    this._save();
+    return { post: this.posts[idx] };
+  }
+
+  deleteComment(actor, postId, commentId) {
+    if (!actor) return { error: 'unauthorized' };
+    const idx = this.posts.findIndex((p) => p.id === postId);
+    if (idx < 0) return { error: 'not_found' };
+    const post = this.posts[idx];
+    const comments = post.comments ?? [];
+    const comment = comments.find((c) => c.id === commentId);
+    if (!comment) return { error: 'not_found' };
+    const canDelete =
+      actor.role === 'admin' ||
+      actor.role === 'staff' ||
+      comment.authorId === actor.id ||
+      post.authorId === actor.id;
+    if (!canDelete) return { error: 'forbidden' };
+    this.posts[idx] = {
+      ...post,
+      comments: comments.filter((c) => c.id !== commentId),
+    };
     this._save();
     return { post: this.posts[idx] };
   }
@@ -594,7 +1333,9 @@ export class PortalDataStore {
   }
 
   dismissReports(actor, postId) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     for (let i = 0; i < this.reports.length; i++) {
       if (this.reports[i].postId === postId && this.reports[i].status === 'pending') {
         this.reports[i] = { ...this.reports[i], status: 'dismissed' };
@@ -613,5 +1354,49 @@ export class PortalDataStore {
     }
     this._save();
     return { ok: true };
+  }
+
+  removeUserData(userId) {
+    if (!userId) return;
+    let changed = false;
+    const prevPostsLen = this.posts.length;
+    this.posts = this.posts
+      .filter((p) => p.authorId !== userId)
+      .map((p) => {
+        const likedBy = (p.likedBy ?? []).filter((id) => id !== userId);
+        const comments = (p.comments ?? []).filter((c) => c.authorId !== userId);
+        if (likedBy.length !== (p.likedBy ?? []).length || comments.length !== (p.comments ?? []).length) {
+          changed = true;
+          return { ...p, likedBy, comments };
+        }
+        return p;
+      });
+    if (this.posts.length !== prevPostsLen) changed = true;
+
+    const livePostIds = new Set(this.posts.map((p) => p.id));
+    const prevReportsLen = this.reports.length;
+    this.reports = this.reports.filter((r) => r.reporterId !== userId && livePostIds.has(r.postId));
+    if (this.reports.length !== prevReportsLen) changed = true;
+
+    const prevNotifLen = this.notifications.length;
+    this.notifications = this.notifications.filter((n) => n.userId !== userId);
+    if (this.notifications.length !== prevNotifLen) changed = true;
+
+    if (this.savedByUser[userId]) {
+      delete this.savedByUser[userId];
+      changed = true;
+    }
+    if (this.applicationsByUser[userId]) {
+      delete this.applicationsByUser[userId];
+      changed = true;
+    }
+    const prevSubsLen = this.trainingSubmissions.length;
+    this.trainingSubmissions = this.trainingSubmissions.filter((s) => s.userId !== userId);
+    if (this.trainingSubmissions.length !== prevSubsLen) changed = true;
+    if (this.trainingProgressByUser[userId]) {
+      delete this.trainingProgressByUser[userId];
+      changed = true;
+    }
+    if (changed) this._save();
   }
 }

@@ -236,7 +236,7 @@ test('mode hosting: web/ + /api di satu port, SPA fallback, tanpa traversal', as
   const { join } = await import('node:path');
   const web = mkdtempSync(join(tmpdir(), 'pamas-web-'));
   writeFileSync(join(web, 'index.html'), '<title>PAMAS</title>');
-  writeFileSync(join(web, 'main.dart.js'), 'console.log(1)');
+  writeFileSync(join(web, 'main.dart.js'), 'console.log(1);'.repeat(120));
   mkdirSync(join(web, 'assets'));
   writeFileSync(join(web, 'assets', 'a.json'), '{}');
 
@@ -250,8 +250,14 @@ test('mode hosting: web/ + /api di satu port, SPA fallback, tanpa traversal', as
     assert.match(res.headers.get('content-type'), /text\/html/);
     assert.match(await res.text(), /PAMAS/);
 
-    res = await fetch(`${base}/main.dart.js`);
+    res = await fetch(`${base}/main.dart.js`, { headers: { 'accept-encoding': 'br, gzip' } });
+    assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type'), /javascript/);
+    assert.equal(res.headers.get('content-encoding'), 'br');
+    const etag = res.headers.get('etag');
+    assert.ok(etag);
+    const cachedRes = await fetch(`${base}/main.dart.js`, { headers: { 'if-none-match': etag } });
+    assert.equal(cachedRes.status, 304);
 
     res = await fetch(`${base}/assets/a.json`);
     assert.match(res.headers.get('cache-control'), /max-age/);
@@ -363,12 +369,9 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
     await once(s, 'listening');
     const url = `http://127.0.0.1:${s.address().port}`;
     try {
-      // Tanpa login: hanya anggota publik aktif, kontak disembunyikan.
+      // Tanpa login: direktori anggota terkunci (anti-scrape).
       let res = await fetch(`${url}/api/users`);
-      assert.equal(res.status, 200);
-      let list = (await res.json()).users;
-      assert.equal(list.some((u) => u.id === 'u-admin'), false);
-      assert.equal(list.find((u) => u.id === 'u-andi').email, undefined);
+      assert.equal(res.status, 401);
 
       const login = (body) =>
         fetch(`${url}/api/auth/login`, {
@@ -415,6 +418,13 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
       const { token: adminToken, user: adminUser } = await res.json();
       assert.equal(adminUser.role, 'admin');
       assert.equal(adminUser.passwordHash, undefined);
+
+      // Daftar /api/users untuk admin/staff tidak menampilkan akun admin.
+      res = await fetch(`${url}/api/users`, {
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+      assert.equal(res.status, 200);
+      assert.equal((await res.json()).users.some((u) => u.role === 'admin'), false);
 
       // Admin menjadikan Andi sebagai staff.
       res = await fetch(`${url}/api/users/u-andi`, {
@@ -726,11 +736,13 @@ test('bot: satu permintaan satu kode; kirim ulang lewat aplikasi; tutup setelah 
     assert.equal(res.status, 200);
     assert.match(await bot(andi), /Belum ada permintaan kode/);
 
-    // Daftar: nomor yang sudah terdaftar ditolak; lupa password: nomor harus terdaftar.
+    // /api/otp/request TIDAK membocorkan apakah nomor terdaftar (anti
+    // enumeration): register untuk nomor yang sudah ada & reset untuk nomor
+    // yang belum ada sama-sama membalas 200 generik.
     res = await post('/api/otp/request', { phone: andi, purpose: 'register' });
-    assert.equal(res.status, 409);
+    assert.equal(res.status, 200);
     res = await post('/api/otp/request', { phone: '6281399998888', purpose: 'reset' });
-    assert.equal(res.status, 404);
+    assert.equal(res.status, 200);
     res = await post('/api/otp/request', { phone: andi, purpose: 'apa' });
     assert.equal(res.status, 400);
   } finally {
@@ -909,4 +921,1293 @@ test('file data akun hanya bisa dibaca pemiliknya (0600)', async () => {
   const store = new UserStore({ dataFile, initialUsers: DEMO_USERS });
   store.issueSession('u-andi');
   assert.equal(statSync(dataFile).mode & 0o777, 0o600);
+});
+
+test('hapus akun: butuh konfirmasi + OTP WA tanpa minta kata sandi untuk hapus sendiri maupun oleh admin', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+  await withServer(async () => {
+    let clock = 1_700_000_000_000;
+    const store = new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock });
+    const userStore = new UserStore({ initialUsers: DEMO_USERS });
+    const portalStore = new PortalDataStore({ seedDemo: true });
+    const s = createApp(CONFIG, { store, userStore, portalStore, now: () => clock });
+    s.listen(0, '127.0.0.1');
+    await once(s, 'listening');
+    const url = `http://127.0.0.1:${s.address().port}`;
+    try {
+      const loginAndi = await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233');
+      assert.equal(loginAndi.status, 200);
+      const andiToken = (await loginAndi.json()).token;
+      clock += 35_000;
+
+      // Minta OTP tanpa token ditolak.
+      let res = await fetch(`${url}/api/otp/request`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: '6281234567890', purpose: 'delete' }),
+      });
+      assert.equal(res.status, 401);
+
+      // DELETE /api/me tanpa OTP ditolak.
+      res = await fetch(`${url}/api/me`, {
+        method: 'DELETE',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${andiToken}`,
+        },
+        body: JSON.stringify({}),
+      });
+      assert.equal(res.status, 401);
+      assert.equal((await res.json()).error, 'otp_required');
+
+      // Minta & verifikasi OTP hapus akun tanpa kata sandi.
+      res = await fetch(`${url}/api/otp/request`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${andiToken}`,
+        },
+        body: JSON.stringify({ phone: '6281234567890', purpose: 'delete' }),
+      });
+      assert.equal(res.status, 200);
+      await fetch(`${url}/api/whatsapp/incoming`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
+        body: JSON.stringify({ from: '6281234567890', text: 'PAMAS' }),
+      });
+      res = await fetch(`${url}/api/otp/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: '6281234567890', code: '112233' }),
+      });
+      const andiDeleteProof = res.headers.get('x-otp-proof');
+      assert.ok(andiDeleteProof);
+
+      res = await fetch(`${url}/api/me`, {
+        method: 'DELETE',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${andiToken}`,
+        },
+        body: JSON.stringify({ otpProof: andiDeleteProof }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal(userStore.findById('u-andi'), null);
+      assert.equal(portalStore.posts.some((p) => p.authorId === 'u-andi'), false);
+
+      // Admin menghapus Sari wajib OTP WhatsApp admin (tanpa kata sandi).
+      const loginAdmin = await loginTwoStep(url, 'admin.pamas@gmail.com', 'pamas123', '112233');
+      assert.equal(loginAdmin.status, 200);
+      const adminToken = (await loginAdmin.json()).token;
+      clock += 35_000;
+
+      res = await fetch(`${url}/api/users/u-sari`, {
+        method: 'DELETE',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({}),
+      });
+      assert.equal(res.status, 401);
+      assert.equal((await res.json()).error, 'otp_required');
+
+      await fetch(`${url}/api/whatsapp/incoming`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
+        body: JSON.stringify({ from: '6281200000001', text: 'PAMAS' }),
+      });
+      res = await fetch(`${url}/api/otp/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: '6281200000001', code: '112233' }),
+      });
+      const adminDeleteProof = res.headers.get('x-otp-proof');
+      assert.ok(adminDeleteProof);
+
+      res = await fetch(`${url}/api/users/u-sari`, {
+        method: 'DELETE',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ otpProof: adminDeleteProof }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal(userStore.findById('u-sari'), null);
+    } finally {
+      s.close();
+    }
+  });
+});
+
+test('visibleUsersFor: anonim hanya kartu dasar; anggota lihat profil publik lengkap', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const users = new UserStore({ initialUsers: DEMO_USERS });
+  const anon = users.visibleUsersFor(null);
+  assert.ok(anon.length > 0);
+  for (const u of anon) {
+    // Kartu dasar saja: tanpa CV (anti-scrape publik) dan tanpa kontak.
+    assert.deepEqual(
+      Object.keys(u).sort(),
+      ['id', 'name', 'role', 'status', 'university', 'showInSearch'].sort(),
+    );
+    assert.equal(u.email, undefined);
+    assert.equal(u.whatsapp, undefined);
+    assert.equal(u.skills, undefined);
+    assert.equal(u.experience, undefined);
+  }
+  // Anggota yang login melihat CV publik (tetap tanpa email/nomor).
+  const asMember = users.visibleUsersFor({ id: 'x', role: 'anggota', status: 'active' });
+  const withCv = asMember.find((u) => u.skills !== undefined);
+  assert.ok(withCv, 'anggota melihat field skills/pengalaman');
+  assert.equal(withCv.email, undefined);
+  assert.equal(withCv.whatsapp, undefined);
+});
+
+test('clientIp: X-Forwarded-For palsu tidak melewati batas percobaan (pakai X-Real-IP)', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const s = createApp(
+    { ...CONFIG, trustProxy: true },
+    { store: new OtpStore({ secret: SECRET, random: () => 1 }), userStore },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  const attempt = (n) =>
+    fetch(`${url}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-real-ip': '203.0.113.9', // di-set proxy tepercaya; sama tiap kali
+        'x-forwarded-for': `10.0.0.${n}`, // dipalsukan penyerang, berganti-ganti
+      },
+      body: JSON.stringify({ contact: 'andi@example.com', password: 'salah' }),
+    });
+  try {
+    // loginLimiter = 20 / 5 menit per IP. Meski XFF berganti tiap request,
+    // IP efektif tetap X-Real-IP yang sama, jadi percobaan ke-21 diblokir.
+    let sawRateLimited = false;
+    for (let i = 1; i <= 21; i++) {
+      const res = await attempt(i);
+      if (res.status === 429) {
+        sawRateLimited = true;
+        break;
+      }
+      assert.equal(res.status, 401); // kredensial salah, tapi dihitung
+    }
+    assert.ok(sawRateLimited, 'rotasi X-Forwarded-For tidak boleh melewati rate limit');
+  } finally {
+    s.close();
+  }
+});
+
+test('keamanan tambahan: header CSP/X-Frame-Options, anti-enumeration reset, batas postingan & rate-limit ganti sandi', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+
+  const webRoot = mkdtempSync(join(tmpdir(), 'pamas-sec-web-'));
+  writeFileSync(join(webRoot, 'index.html'), '<html><body>ok</body></html>');
+
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const portalStore = new PortalDataStore({ seedDemo: true, now: () => clock });
+  const s = createApp(
+    { ...CONFIG, webRoot, trustProxy: true },
+    { store: new OtpStore({ secret: SECRET, random: () => 223344, now: () => clock }), userStore, portalStore, now: () => clock },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    // 1. Header anti-clickjacking & CSP pada halaman web dan API.
+    let res = await fetch(`${url}/`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-frame-options'), 'DENY');
+    const csp = res.headers.get('content-security-policy') || '';
+    assert.match(csp, /frame-ancestors 'none'/);
+    assert.match(csp, /connect-src[^;]*\bblob:/);
+
+    res = await fetch(`${url}/api/health`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-frame-options'), 'DENY');
+
+    // 2. /api/otp/request reset memberi respons identik untuk nomor terdaftar vs tidak terdaftar.
+    const rKnown = await fetch(`${url}/api/otp/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone: '081234567890', purpose: 'reset' }),
+    });
+    const rUnknown = await fetch(`${url}/api/otp/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone: '081999888777', purpose: 'reset' }),
+    });
+    assert.equal(rKnown.status, 200);
+    assert.equal(rUnknown.status, 200);
+    assert.deepEqual(await rKnown.json(), await rUnknown.json());
+
+    // 3. Login Andi -> cek batas postingan, komentar, dan rate-limit ganti password.
+    const loginAndi = await loginTwoStep(url, 'andi@example.com', 'pamas123', '223344');
+    assert.equal(loginAndi.status, 200);
+    const andiToken = (await loginAndi.json()).token;
+
+    // Panjang postingan > 1500 karakter ditolak.
+    res = await fetch(`${url}/api/posts`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${andiToken}` },
+      body: JSON.stringify({ content: 'a'.repeat(1501), category: 'berbagi' }),
+    });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, 'too_long');
+
+    // Kuota postingan per jendela (10 / 10 menit): postingan ke-11 kena 429.
+    for (let i = 0; i < 10; i++) {
+      res = await fetch(`${url}/api/posts`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${andiToken}` },
+        body: JSON.stringify({ content: `Postingan ke-${i}`, category: 'berbagi' }),
+      });
+      assert.equal(res.status, 201);
+    }
+    res = await fetch(`${url}/api/posts`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${andiToken}` },
+      body: JSON.stringify({ content: 'Spam ke-11', category: 'berbagi' }),
+    });
+    assert.equal(res.status, 429);
+
+    // Rate-limit pengecekan sandi lama di PATCH /api/me (ganti IP tetap terblokir per akun).
+    let blockedChangePwd = false;
+    for (let i = 1; i <= 12; i++) {
+      res = await fetch(`${url}/api/me`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${andiToken}`,
+          'cf-connecting-ip': `198.51.100.${i}`,
+        },
+        body: JSON.stringify({ currentPassword: 'salah', password: 'SandiBaru123' }),
+      });
+      if (res.status === 429) {
+        blockedChangePwd = true;
+        break;
+      }
+      assert.equal(res.status, 403);
+    }
+    assert.ok(blockedChangePwd, 'ganti password lewat /api/me harus punya rate limit');
+  } finally {
+    s.close();
+    rmSync(webRoot, { recursive: true, force: true });
+  }
+});
+
+test('staff punya akses penuh setara admin kecuali terhadap akun admin', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const portalStore = new PortalDataStore({ seedDemo: true, now: () => clock });
+  const s = createApp(
+    CONFIG,
+    {
+      store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }),
+      userStore,
+      portalStore,
+      now: () => clock,
+    },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const loginStaff = await loginTwoStep(url, 'nadia.staff@gmail.com', 'pamas123', '112233');
+    assert.equal(loginStaff.status, 200);
+    const staffToken = (await loginStaff.json()).token;
+    clock += 35_000;
+
+    // 1. Staff melihat laporan postingan di /api/portal.
+    let res = await fetch(`${url}/api/portal`, {
+      headers: { authorization: `Bearer ${staffToken}` },
+    });
+    assert.equal(res.status, 200);
+    const portalData = await res.json();
+    assert.ok(portalData.reports.length > 0, 'staff harus melihat laporan postingan');
+
+    // 2. Staff bisa membuat dan menghapus lowongan resmi.
+    res = await fetch(`${url}/api/jobs`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        title: 'Analis Cabang Medan',
+        company: 'PT PAMAS',
+        location: 'Medan',
+        employmentType: 'Full-time',
+        deadline: '2026-12-31',
+        description: 'Lowongan resmi yang dibuat staff.',
+      }),
+    });
+    assert.equal(res.status, 201);
+    const createdJob = (await res.json()).job;
+    assert.ok(createdJob?.id);
+
+    res = await fetch(`${url}/api/jobs/${createdJob.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${staffToken}` },
+    });
+    assert.equal(res.status, 200);
+
+    // 3. Staff bisa membatasi akun anggota & mengangkat menjadi staff.
+    res = await fetch(`${url}/api/users/u-andi`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ status: 'restricted', role: 'staff' }),
+    });
+    assert.equal(res.status, 200);
+    assert.equal(userStore.findById('u-andi').status, 'restricted');
+    assert.equal(userStore.findById('u-andi').role, 'staff');
+
+    // 4. Staff tidak boleh mengubah/memblokir admin atau mengangkat anggota jadi admin.
+    res = await fetch(`${url}/api/users/u-admin`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ status: 'banned' }),
+    });
+    assert.equal(res.status, 403);
+
+    res = await fetch(`${url}/api/users/u-andi`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ role: 'admin' }),
+    });
+    assert.equal(res.status, 403);
+
+    // 5. Staff bisa menghapus anggota biasa dengan OTP WhatsApp, tetap dilarang menghapus admin.
+    const staffWa = userStore.findById('u-staff').whatsapp;
+    res = await fetch(`${url}/api/otp/request`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ phone: staffWa, purpose: 'delete' }),
+    });
+    assert.equal(res.status, 200);
+    await fetch(`${url}/api/whatsapp/incoming`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
+      body: JSON.stringify({ from: staffWa, text: 'PAMAS' }),
+    });
+    res = await fetch(`${url}/api/otp/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone: staffWa, code: '112233' }),
+    });
+    assert.equal(res.status, 200);
+    const staffDeleteProof = res.headers.get('x-otp-proof');
+    assert.ok(staffDeleteProof);
+
+    res = await fetch(`${url}/api/users/u-sari`, {
+      method: 'DELETE',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ otpProof: staffDeleteProof }),
+    });
+    assert.equal(res.status, 200);
+    assert.equal(userStore.findById('u-sari'), null);
+
+    // Pakai bukti OTP baru agar benar-benar menguji penolakan role terhadap admin.
+    clock += 35_000;
+    res = await fetch(`${url}/api/otp/request`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ phone: staffWa, purpose: 'delete' }),
+    });
+    assert.equal(res.status, 200);
+    await fetch(`${url}/api/whatsapp/incoming`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-bot-webhook-secret': SECRET },
+      body: JSON.stringify({ from: staffWa, text: 'PAMAS' }),
+    });
+    res = await fetch(`${url}/api/otp/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone: staffWa, code: '112233' }),
+    });
+    assert.equal(res.status, 200);
+    const staffDeleteProof2 = res.headers.get('x-otp-proof');
+    assert.ok(staffDeleteProof2);
+
+    res = await fetch(`${url}/api/users/u-admin`, {
+      method: 'DELETE',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({ otpProof: staffDeleteProof2 }),
+    });
+    assert.equal(res.status, 403);
+    assert.ok(userStore.findById('u-admin'));
+  } finally {
+    s.close();
+  }
+});
+
+test('toggleSave, toggleLike dapat dibatalkan (unsave/unlike) dan deleteComment tersimpan di server', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const portalStore = new PortalDataStore({ seedDemo: true, now: () => clock });
+  const s = createApp(
+    CONFIG,
+    {
+      store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }),
+      userStore,
+      portalStore,
+      now: () => clock,
+    },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const loginAndi = await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233');
+    assert.equal(loginAndi.status, 200);
+    const andiToken = (await loginAndi.json()).token;
+
+    clock += 35_000;
+    const loginSari = await loginTwoStep(url, 'sari.lubis@gmail.com', 'pamas123', '112233');
+    assert.equal(loginSari.status, 200);
+    const sariToken = (await loginSari.json()).token;
+
+    // 1. toggleSave: job-1 sudah tersimpan untuk Andi -> klik pertama menghapus, kedua menyimpan lagi.
+    let res = await fetch(`${url}/api/jobs/job-1/save`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).savedJobIds.includes('job-1'), false);
+
+    res = await fetch(`${url}/api/jobs/job-1/save`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).savedJobIds.includes('job-1'), true);
+
+    // 2. toggleLike: like lalu unlike pada post-2.
+    res = await fetch(`${url}/api/posts/post-2/like`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).post.likedBy.includes('u-andi'), true);
+
+    const notifAfterLike = portalStore.notifications.filter((n) => n.postId === 'post-2').length;
+    res = await fetch(`${url}/api/posts/post-2/like`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).post.likedBy.includes('u-andi'), false);
+    assert.equal(
+      portalStore.notifications.filter((n) => n.postId === 'post-2').length,
+      notifAfterLike,
+      'unlike tidak boleh mengirim notifikasi like baru',
+    );
+
+    // 3. addComment lalu deleteComment: orang lain ditolak 403, penulis bisa hapus, hilang saat fetch ulang.
+    res = await fetch(`${url}/api/posts/post-2/comments`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({ text: 'Komentar sementara' }),
+    });
+    assert.equal(res.status, 201);
+    const createdComment = (await res.json()).post.comments.at(-1);
+    assert.equal(createdComment.text, 'Komentar sementara');
+
+    res = await fetch(`${url}/api/posts/post-2/comments/${createdComment.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${sariToken}` },
+    });
+    assert.equal(res.status, 403);
+
+    res = await fetch(`${url}/api/posts/post-2/comments/${createdComment.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 200);
+    const remaining = (await res.json()).post.comments;
+    assert.equal(remaining.some((c) => c.id === createdComment.id), false);
+
+    res = await fetch(`${url}/api/posts/post-2/comments/${createdComment.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 404);
+  } finally {
+    s.close();
+  }
+});
+
+test('web statis: gzip untuk aset teks/js bila klien menerima; mentah bila tidak', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { gzipSync } = await import('node:zlib');
+  const web = mkdtempSync(join(tmpdir(), 'pamas-gz-'));
+  writeFileSync(join(web, 'index.html'), '<title>PAMAS</title>');
+  const bigJs = 'const x=' + JSON.stringify('a'.repeat(5000)) + ';console.log(x);';
+  writeFileSync(join(web, 'main.dart.js'), bigJs);
+  // PNG (biner, tidak dikompres ulang).
+  writeFileSync(join(web, 'logo.png'), Buffer.alloc(4096, 7));
+
+  const server = createApp({ ...CONFIG, webRoot: web });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    // Dengan gzip: header content-encoding gzip, Vary, dan isi (auto-unzip) utuh.
+    let res = await fetch(`${base}/main.dart.js`, { headers: { 'accept-encoding': 'gzip' } });
+    assert.equal(res.headers.get('content-encoding'), 'gzip');
+    assert.match(res.headers.get('vary') || '', /Accept-Encoding/i);
+    assert.equal(await res.text(), bigJs);
+
+    // gzip memang jauh lebih kecil dari mentah.
+    assert.ok(gzipSync(bigJs).length < Buffer.byteLength(bigJs) / 2);
+
+    // Tanpa gzip -> mentah.
+    res = await fetch(`${base}/main.dart.js`, { headers: { 'accept-encoding': 'identity' } });
+    assert.equal(res.headers.get('content-encoding'), null);
+    assert.equal(await res.text(), bigJs);
+
+    // PNG tidak dikompres meski klien menerima gzip.
+    res = await fetch(`${base}/logo.png`, { headers: { 'accept-encoding': 'gzip' } });
+    assert.equal(res.headers.get('content-encoding'), null);
+  } finally {
+    server.close();
+  }
+});
+
+test('realtime SSE /api/events mengirim sinyal pembaruan saat ada postingan baru', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const portalStore = new PortalDataStore({ seedDemo: true, now: () => clock });
+  const s = createApp(
+    CONFIG,
+    {
+      store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }),
+      userStore,
+      portalStore,
+      now: () => clock,
+    },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  const ac = new AbortController();
+  try {
+    const loginAndi = await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233');
+    assert.equal(loginAndi.status, 200);
+    const andiToken = (await loginAndi.json()).token;
+
+    const sseRes = await fetch(`${url}/api/events`, { signal: ac.signal });
+    assert.equal(sseRes.status, 200);
+    assert.match(sseRes.headers.get('content-type') || '', /text\/event-stream/);
+    assert.match(sseRes.headers.get('cache-control') || '', /no-cache/);
+
+    const reader = sseRes.body.getReader();
+    const decoder = new TextDecoder();
+    // Baca salam awal `: connected`.
+    const first = await reader.read();
+    assert.match(decoder.decode(first.value), /: connected/);
+
+    const v0 = await (await fetch(`${url}/api/version`)).json();
+
+    // Buat postingan foto terkompres → stream menerima `portal` & `/api/version` naik.
+    const postRes = await fetch(`${url}/api/posts`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({
+        content: '',
+        category: 'berbagi',
+        media: [{ type: 'image', data: 'AQID' }],
+      }),
+    });
+    assert.equal(postRes.status, 201);
+    const createdPost = (await postRes.json()).post;
+    assert.equal(createdPost.media[0].data, 'AQID');
+
+    const v1 = await (await fetch(`${url}/api/version`)).json();
+    assert.equal(v1.portalVersion, v0.portalVersion + 1);
+
+    const next = await reader.read();
+    assert.match(decoder.decode(next.value), /"scope":"portal"/);
+  } finally {
+    ac.abort();
+    s.close();
+  }
+});
+
+test('#1 createUserByAdmin tidak pernah membuat admin (hanya anggota/staff)', async () => {
+  const { UserStore } = await import('./user_store.mjs');
+  const users = new UserStore({ initialUsers: [] });
+  const admin = { id: 'a', role: 'admin' };
+  const base = { email: 'x@kampus.id', whatsapp: '081200000001', password: 'KataSandi123', name: 'X' };
+  // Minta role admin -> turun jadi anggota.
+  let r = users.createUserByAdmin(admin, { ...base, role: 'admin' });
+  assert.equal(r.user.role, 'anggota');
+  // Minta staff -> staff.
+  r = users.createUserByAdmin(admin, { ...base, email: 'y@kampus.id', whatsapp: '081200000002', role: 'staff' });
+  assert.equal(r.user.role, 'staff');
+});
+
+test('#3 sanitizeUserRecord menyimpan portofolio yang valid, membuang yang kosong', async () => {
+  const { sanitizeUserRecord } = await import('./user_store.mjs');
+  const rec = sanitizeUserRecord({
+    name: 'A', email: 'a@b.id', whatsapp: '6281234567890',
+    portfolio: [
+      { title: 'Proyek X', url: 'https://x.dev' },
+      { title: '', url: '' },
+      { title: 'Hanya judul' },
+      'bukan objek',
+    ],
+  });
+  assert.deepEqual(rec.portfolio, [
+    { title: 'Proyek X', url: 'https://x.dev' },
+    { title: 'Hanya judul', url: '' },
+  ]);
+});
+
+test('#4 pelamar: allApplications, ubah status (admin saja) + notifikasi anggota', async () => {
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+  const portal = new PortalDataStore({});
+  portal.jobs = [{ id: 'job-1', title: 'Developer', company: 'PT X' }];
+  portal.applyJob({ id: 'u-andi', status: 'active', role: 'anggota' }, 'job-1');
+
+  const all = portal.allApplications();
+  assert.equal(all.length, 1);
+  assert.equal(all[0].userId, 'u-andi');
+  assert.equal(all[0].jobId, 'job-1');
+  assert.equal(all[0].status, 'Terkirim');
+
+  // Anggota tidak boleh ubah status.
+  assert.equal(
+    portal.setApplicationStatus({ id: 'u-andi', role: 'anggota' }, 'u-andi', 'job-1', 'Diterima').error,
+    'forbidden',
+  );
+  // Admin boleh; status berubah & anggota dapat notifikasi.
+  const r = portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-1', 'Diterima');
+  assert.equal(r.ok, true);
+  const snap = portal.snapshotFor({ id: 'u-andi' });
+  assert.equal(snap.applications[0].status, 'Diterima');
+  assert.ok(snap.notifications.some((n) => /Diterima/.test(n.message)));
+  // Staff juga boleh.
+  assert.equal(
+    portal.setApplicationStatus({ id: 's', role: 'staff' }, 'u-andi', 'job-1', 'Wawancara').ok,
+    true,
+  );
+  // Lamaran tak ada -> not_found.
+  assert.equal(
+    portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-999', 'Diterima').error,
+    'not_found',
+  );
+});
+
+test('#4 endpoint /api/applications & status butuh admin/staff (tanpa token -> 403)', async () => {
+  await withServer(async (base) => {
+    let res = await fetch(`${base}/api/applications`);
+    assert.equal(res.status, 403);
+    res = await fetch(`${base}/api/applications/status`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ userId: 'u-andi', jobId: 'job-1', status: 'Diterima' }),
+    });
+    assert.equal(res.status, 403);
+  });
+});
+
+test('broadcast tidak error saat ada klien SSE & status disiarkan (now default)', async () => {
+  // Meniru produksi: createApp tanpa `now`. Dulu broadcastEvent memanggil
+  // now() yang undefined -> mutasi tersimpan tapi route balas 500 ("Gagal"
+  // padahal tersimpan). Pastikan mutasi balas 200 dan event 'portal' terkirim.
+  const { UserStore, DEMO_USERS } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+  const users = new UserStore({ initialUsers: DEMO_USERS.map((u) => ({ ...u })) });
+  const portal = new PortalDataStore({});
+  portal.jobs = [{ id: 'job-1', title: 'Dev', company: 'X' }];
+  portal.applyJob({ id: 'u-andi', status: 'active', role: 'anggota' }, 'job-1');
+  const adminToken = users.issueSession('u-admin').token;
+
+  const server = createApp(CONFIG, { userStore: users, portalStore: portal });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const ctrl = new AbortController();
+    const ev = await fetch(`${base}/api/events`, {
+      headers: { accept: 'text/event-stream' },
+      signal: ctrl.signal,
+    });
+    const reader = ev.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    const waitPortal = (async () => {
+      while (!buf.includes('"scope":"portal"')) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+      }
+    })();
+    await new Promise((r) => setTimeout(r, 50));
+
+    const res = await fetch(`${base}/api/applications/status`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ userId: 'u-andi', jobId: 'job-1', status: 'Ditinjau' }),
+    });
+    assert.equal(res.status, 200); // bukan 500
+    await Promise.race([
+      waitPortal,
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout SSE')), 1500)),
+    ]);
+    assert.match(buf, /"scope":"portal"/);
+    ctrl.abort();
+  } finally {
+    server.close();
+  }
+});
+
+test('upload CV, portofolio & sertifikat lewat /api/me dan unduh lewat /api/users/:id/documents/:docId', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const s = createApp(
+    CONFIG,
+    { store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }), userStore, now: () => clock },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const loginAndi = await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233');
+    assert.equal(loginAndi.status, 200);
+    const andiToken = (await loginAndi.json()).token;
+
+    clock += 35_000;
+    const loginSari = await loginTwoStep(url, 'sari.lubis@gmail.com', 'pamas123', '112233');
+    assert.equal(loginSari.status, 200);
+    const sariToken = (await loginSari.json()).token;
+
+    // 1. Upload CV (PDF base64) + Portofolio (URL) + Sertifikat (gambar base64).
+    let res = await fetch(`${url}/api/me`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({
+        documents: [
+          {
+            id: 'doc-cv-1',
+            kind: 'cv',
+            title: 'CV Andi 2026',
+            fileName: 'cv_andi.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 4,
+            data: 'JVBERi0=',
+          },
+          {
+            id: 'doc-pf-1',
+            kind: 'portfolio',
+            title: 'Portofolio Web',
+            url: 'https://example.com/portfolio',
+          },
+          {
+            id: 'doc-cert-1',
+            kind: 'certificate',
+            title: 'Sertifikat Flutter',
+            fileName: 'cert.jpg',
+            mimeType: 'image/jpeg',
+            sizeBytes: 3,
+            data: 'AQID',
+          },
+        ],
+      }),
+    });
+    assert.equal(res.status, 200);
+    const updated = (await res.json()).user;
+    assert.equal(updated.documents.length, 3);
+    assert.equal(updated.documents[0].hasData, true);
+    assert.equal(updated.documents[0].data, undefined, 'list metadata tidak memuat payload berat');
+
+    // 2. Patch berikutnya tanpa mengirim ulang data tetap mempertahankan berkas lama.
+    res = await fetch(`${url}/api/me`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({
+        documents: [
+          { id: 'doc-cv-1', kind: 'cv', title: 'CV Andi Terbaru', fileName: 'cv_andi.pdf', mimeType: 'application/pdf', hasData: true },
+          { id: 'doc-pf-1', kind: 'portfolio', title: 'Portofolio Web', url: 'https://example.com/portfolio' },
+        ],
+      }),
+    });
+    assert.equal(res.status, 200);
+
+    // 3. Tamu ditolak; anggota terautentikasi bisa mengambil isi berkas.
+    res = await fetch(`${url}/api/users/u-andi/documents/doc-cv-1`);
+    assert.equal(res.status, 401);
+
+    res = await fetch(`${url}/api/users/u-andi/documents/doc-cv-1`, {
+      headers: { authorization: `Bearer ${sariToken}` },
+    });
+    assert.equal(res.status, 200);
+    const fetchedDoc = (await res.json()).document;
+    assert.equal(fetchedDoc.title, 'CV Andi Terbaru');
+    assert.equal(fetchedDoc.data, 'JVBERi0=');
+  } finally {
+    s.close();
+  }
+});
+
+test('CRUD kelas pelatihan oleh admin & staff dan sinkronisasi ke /api/portal', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const s = createApp(
+    CONFIG,
+    { store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }), userStore, now: () => clock },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const loginAndi = await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233');
+    const andiToken = (await loginAndi.json()).token;
+
+    clock += 35_000;
+    const loginStaff = await loginTwoStep(url, 'nadia.staff@gmail.com', 'pamas123', '112233');
+    assert.equal(loginStaff.status, 200);
+    const staffToken = (await loginStaff.json()).token;
+
+    clock += 35_000;
+    const loginAdmin = await loginTwoStep(url, 'admin.pamas@gmail.com', 'pamas123', '112233');
+    assert.equal(loginAdmin.status, 200);
+    const adminToken = (await loginAdmin.json()).token;
+
+    // 1. Anggota biasa ditolak membuat pelatihan.
+    let res = await fetch(`${url}/api/trainings`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({ title: 'Kelas Ilegal' }),
+    });
+    assert.equal(res.status, 403);
+
+    // 2. Staff bisa membuat pelatihan dan muncul di /api/portal.
+    res = await fetch(`${url}/api/trainings`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        title: 'Kelas Flutter Lanjutan',
+        category: 'Teknologi',
+        instructor: 'Nadia Putri',
+        duration: '4 Modul · 3j',
+        badgeLabel: 'Gratis',
+        darkBanner: true,
+        summary: 'Belajar state management & API.',
+        syllabus: ['1. Arsitektur', '2. HTTP Client'],
+      }),
+    });
+    assert.equal(res.status, 201);
+    const created = (await res.json()).training;
+    assert.equal(created.title, 'Kelas Flutter Lanjutan');
+    assert.equal(created.lessonsCount, 2);
+
+    res = await fetch(`${url}/api/portal`);
+    assert.equal(res.status, 200);
+    const portalAfterCreate = await res.json();
+    assert.equal(portalAfterCreate.trainings.some((t) => t.id === created.id), true);
+
+    // 3. Admin bisa mengubah dan menghapus pelatihan.
+    res = await fetch(`${url}/api/trainings/${created.id}`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ title: 'Kelas Flutter Pro', badgeLabel: 'Bersertifikat' }),
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).training.title, 'Kelas Flutter Pro');
+
+    res = await fetch(`${url}/api/trainings/${created.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(res.status, 200);
+
+    res = await fetch(`${url}/api/portal`);
+    const portalAfterDelete = await res.json();
+    assert.equal(portalAfterDelete.trainings.some((t) => t.id === created.id), false);
+  } finally {
+    s.close();
+  }
+});
+
+test('modul pelatihan, submission tugas anggota, dan penilaian oleh admin/staff', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const s = createApp(
+    CONFIG,
+    { store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }), userStore, now: () => clock },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const andiToken = (await (await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233')).json()).token;
+    clock += 35_000;
+    const staffToken = (await (await loginTwoStep(url, 'nadia.staff@gmail.com', 'pamas123', '112233')).json()).token;
+
+    // 1. Staff membuat kelas dengan modul materi & modul tugas submission.
+    let res = await fetch(`${url}/api/trainings`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        title: 'Bootcamp Coding PAMAS',
+        modules: [
+          {
+            id: 'm1',
+            title: 'Modul 1: Variabel & Fungsi',
+            description: 'Dasar logika',
+            materialContent: 'Pelajari sintaks dasar.',
+            hasTask: false,
+          },
+          {
+            id: 'm2',
+            title: 'Modul 2: Proyek Mini',
+            hasTask: true,
+            taskPrompt: 'Buat program kecil lalu unggah link/PDF.',
+          },
+        ],
+      }),
+    });
+    assert.equal(res.status, 201);
+    const tr = (await res.json()).training;
+    assert.equal(tr.modules.length, 2);
+
+    // 2. Anggota menandai Modul 1 selesai & mengirim submission Modul 2.
+    res = await fetch(`${url}/api/trainings/${tr.id}/modules/m1/complete`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({ completed: true }),
+    });
+    assert.equal(res.status, 200);
+    assert.deepEqual((await res.json()).completedModuleIds, ['m1']);
+
+    res = await fetch(`${url}/api/trainings/${tr.id}/modules/m2/submissions`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({
+        note: 'Sudah saya kerjakan semua.',
+        linkUrl: 'https://github.com/andi/tugas',
+        fileName: 'laporan.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 4,
+        fileData: 'JVBERi0=',
+      }),
+    });
+    assert.equal(res.status, 201);
+    const sub = (await res.json()).submission;
+    assert.equal(sub.hasFile, true);
+    assert.equal(sub.fileData, undefined);
+    assert.equal(sub.status, 'submitted');
+
+    // 3. Anggota tidak boleh menilai tugas; staff dapat mengambil file & menilai.
+    res = await fetch(`${url}/api/trainings/${tr.id}/submissions/${sub.id}/grade`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({ status: 'passed', score: 100 }),
+    });
+    assert.equal(res.status, 403);
+
+    res = await fetch(`${url}/api/trainings/${tr.id}/submissions/${sub.id}/file`, {
+      headers: { authorization: `Bearer ${staffToken}` },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).submission.fileData, 'JVBERi0=');
+
+    res = await fetch(`${url}/api/trainings/${tr.id}/submissions/${sub.id}/grade`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        status: 'passed',
+        score: 94,
+        feedback: 'Kode rapi dan berfungsi baik.',
+      }),
+    });
+    assert.equal(res.status, 200);
+    const graded = (await res.json()).submission;
+    assert.equal(graded.status, 'passed');
+    assert.equal(graded.score, 94);
+
+    // 4. Progres Andi otomatis 2 modul selesai + notifikasi penilaian terkirim.
+    res = await fetch(`${url}/api/portal`, {
+      headers: { authorization: `Bearer ${andiToken}` },
+    });
+    assert.equal(res.status, 200);
+    const portalAndi = await res.json();
+    assert.deepEqual(portalAndi.trainingProgress[tr.id].sort(), ['m1', 'm2']);
+    assert.equal(
+      portalAndi.notifications.some((n) => n.type === 'training' && n.message.includes('94')),
+      true,
+    );
+  } finally {
+    s.close();
+  }
+});
+
+test('lowongan/pelatihan baru -> notifikasi prioritas ke anggota + flyer tersimpan', async () => {
+  const { UserStore, DEMO_USERS } = await import('./user_store.mjs');
+  const users = new UserStore({ initialUsers: DEMO_USERS.map((u) => ({ ...u })) });
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+  const portal = new PortalDataStore({});
+  const staffToken = users.issueSession('u-staff').token;
+
+  const server = createApp(CONFIG, { userStore: users, portalStore: portal });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const auth = { 'content-type': 'application/json', authorization: `Bearer ${staffToken}` };
+  try {
+    const jobRes = await fetch(`${base}/api/jobs`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ title: 'IT DEVELOPER', company: 'SNADIGITALTECH', flyerData: 'QUJD' }),
+    });
+    assert.equal(jobRes.status, 201);
+    const { job } = await jobRes.json();
+    assert.equal(job.flyerData, 'QUJD');
+
+    const andi = portal.snapshotFor({ id: 'u-andi' });
+    assert.ok(
+      andi.notifications.some(
+        (n) => n.type === 'announcement' && /IT DEVELOPER/.test(n.message),
+      ),
+    );
+
+    const trRes = await fetch(`${base}/api/trainings`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ title: 'Flutter Dasar', flyerData: 'WFla' }),
+    });
+    assert.equal(trRes.status, 201);
+    const sari = portal.snapshotFor({ id: 'u-sari' });
+    assert.ok(
+      sari.notifications.some(
+        (n) => n.type === 'announcement' && /Flutter Dasar/.test(n.message),
+      ),
+    );
+  } finally {
+    server.close();
+  }
+});
+
+test('CRUD perusahaan mitra (MoU) oleh admin/staff & sinkronisasi ke /api/portal serta lowongan', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const s = createApp(
+    CONFIG,
+    { store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }), userStore, now: () => clock },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const andiToken = (await (await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233')).json()).token;
+    clock += 35_000;
+    const staffToken = (await (await loginTwoStep(url, 'nadia.staff@gmail.com', 'pamas123', '112233')).json()).token;
+
+    // 1. Anggota biasa ditolak membuat perusahaan mitra.
+    let res = await fetch(`${url}/api/companies`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({ name: 'PT Ilegal' }),
+    });
+    assert.equal(res.status, 403);
+
+    // 2. Staff menambah perusahaan mitra baru (MoU) -> muncul di /api/portal.
+    res = await fetch(`${url}/api/companies`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        name: 'PT Sinar Sumatera Tech',
+        industry: 'Teknologi Informasi',
+        location: 'Medan, Sumatera Utara',
+        mouNumber: 'MoU-07/PAMAS/2026',
+        badgeLabel: 'Mitra Resmi MoU',
+        isOfficialPartner: true,
+        alumniCount: 12,
+      }),
+    });
+    assert.equal(res.status, 201);
+    const created = (await res.json()).company;
+    assert.equal(created.mouNumber, 'MoU-07/PAMAS/2026');
+
+    res = await fetch(`${url}/api/jobs`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        companyId: created.id,
+        company: created.name,
+        title: 'Backend Engineer',
+        location: created.location,
+        workType: 'Full-time',
+        workMode: 'Hybrid',
+        badgeLabel: created.badgeLabel,
+        logoText: created.logoText,
+        logoSubtext: created.logoSubtext,
+        logoColor: created.logoColor,
+        description: 'Membangun API.',
+      }),
+    });
+    assert.equal(res.status, 201);
+
+    // 3. Edit perusahaan otomatis memperbarui nama/badge/logo di lowongannya.
+    res = await fetch(`${url}/api/companies/${created.id}`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        name: 'PT Sinar Digital Nusantara',
+        mouNumber: 'MoU-07-REV/PAMAS/2026',
+        logoImage: 'data:image/jpeg;base64,AAAA',
+      }),
+    });
+    assert.equal(res.status, 200);
+    const updated = (await res.json()).company;
+    assert.equal(updated.name, 'PT Sinar Digital Nusantara');
+    assert.equal(updated.logoImage, 'data:image/jpeg;base64,AAAA');
+
+    res = await fetch(`${url}/api/portal`);
+    const snap = await res.json();
+    assert.equal(snap.companies.some((c) => c.id === created.id && c.mouNumber === 'MoU-07-REV/PAMAS/2026'), true);
+    assert.equal(
+      snap.jobs.some(
+        (j) =>
+          j.companyId === created.id &&
+          j.company === 'PT Sinar Digital Nusantara' &&
+          j.logoImage === 'data:image/jpeg;base64,AAAA',
+      ),
+      true,
+    );
+
+    // 4. Hapus perusahaan berhasil & hilang dari /api/portal.
+    res = await fetch(`${url}/api/companies/${created.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${staffToken}` },
+    });
+    assert.equal(res.status, 200);
+
+    res = await fetch(`${url}/api/portal`);
+    const snapAfter = await res.json();
+    assert.equal(snapAfter.companies.some((c) => c.id === created.id), false);
+  } finally {
+    s.close();
+  }
+});
+
+test('deleteJob menghapus lamaran, bookmark, dan notifikasi terkait agar tidak tertinggal di Lamaran Saya', async () => {
+  const { UserStore, DEMO_USERS } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+  const users = new UserStore({ initialUsers: DEMO_USERS.map((u) => ({ ...u })) });
+  const portal = new PortalDataStore({ seedDemo: true });
+  const admin = { id: 'u-admin', role: 'admin', status: 'active' };
+  const andi = { id: 'u-andi', role: 'anggota', status: 'active' };
+
+  // Simulasikan ada lamaran + tersimpan untuk job-2, lalu job-2 dihapus oleh admin.
+  assert.equal(portal.snapshotFor(andi).applications.some((a) => a.job.id === 'job-2'), true);
+  assert.equal(portal.snapshotFor(andi).savedJobIds.includes('job-1'), true);
+
+  portal.deleteJob(admin, 'job-2');
+  assert.equal(portal.snapshotFor(andi).applications.some((a) => a.job.id === 'job-2'), false);
+  assert.equal(portal.allApplications().some((a) => a.jobId === 'job-2'), false);
+
+  portal.deleteJob(admin, 'job-1');
+  assert.equal(portal.snapshotFor(andi).savedJobIds.includes('job-1'), false);
+  assert.ok(users);
 });

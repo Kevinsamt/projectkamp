@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/state/portal_store.dart';
@@ -385,30 +385,18 @@ class _Hero extends StatelessWidget {
         ),
         const SizedBox(height: 28),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: portalCardDecoration(),
-          child: wide
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _LiveMetric(label: 'Lowongan aktif', value: '$jobsCount'),
-                    Container(
-                      width: 1,
-                      height: 26,
-                      margin: const EdgeInsets.symmetric(horizontal: 20),
-                      color: AppColors.divider,
-                    ),
-                    _LiveMetric(label: 'Kabar Pasukan', value: '$postsCount'),
-                  ],
-                )
-              : Wrap(
-                  spacing: 16,
-                  runSpacing: 10,
-                  children: [
-                    _LiveMetric(label: 'Lowongan aktif', value: '$jobsCount'),
-                    _LiveMetric(label: 'Kabar Pasukan', value: '$postsCount'),
-                  ],
-                ),
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _LiveMetric(label: 'Lowongan aktif', value: '$jobsCount'),
+              Container(width: 1, height: 24, color: AppColors.divider),
+              _LiveMetric(label: 'Kabar Pasukan', value: '$postsCount'),
+            ],
+          ),
         ),
       ],
     );
@@ -512,6 +500,7 @@ class _JobRow extends StatelessWidget {
               logoText: job.logoText,
               logoSubtext: job.logoSubtext,
               logoColor: job.logoColor,
+              logoImage: job.logoImage,
               size: 40,
             ),
             const SizedBox(width: 12),
@@ -674,18 +663,15 @@ class _HowToJoin extends StatelessWidget {
 
   static const _steps = [
     (
-      '01',
       'Daftar akun anggota',
       'Isi data diri dan riwayat pendidikan dengan nomor WhatsApp atau Gmail aktif.',
     ),
     (
-      '02',
       'Verifikasi oleh staff PAMAS',
-      'Staff memastikan setiap pendaftar adalah bagian dari jaringan alumni & mahasiswa.',
+      'Staff memastikan setiap pendaftar adalah bagian dari jaringan alumni dan mahasiswa.',
     ),
     (
-      '03',
-      'Lamar kerja & berbagi kabar',
+      'Lamar kerja dan berbagi kabar',
       'Kirim lamaran ke mitra resmi, simpan lowongan, dan ikuti diskusi di Beranda.',
     ),
   ];
@@ -697,47 +683,26 @@ class _HowToJoin extends StatelessWidget {
       children: [
         const _SectionHeader(
           'Cara bergabung',
-          subtitle: 'Tiga langkah singkat untuk mulai berpartisipasi.',
+          subtitle:
+              'Pendaftaran dibuka untuk alumni dan mahasiswa PAMAS, lalu '
+              'diverifikasi staff sebelum bisa melamar.',
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 4),
         for (var i = 0; i < _steps.length; i++) ...[
-          if (i > 0) const SizedBox(height: 14),
-          Row(
+          if (i == 0)
+            const SizedBox(height: 14)
+          else
+            const Divider(height: 28, color: AppColors.divider),
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.control),
-                  border: Border.all(color: AppColors.border),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  _steps[i].$1,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.brand,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_steps[i].$2, style: headingStyle(15)),
-                    const SizedBox(height: 2),
-                    Text(_steps[i].$3, style: bodyMutedStyle(size: 13.5)),
-                  ],
-                ),
-              ),
+              Text(_steps[i].$1, style: headingStyle(15)),
+              const SizedBox(height: 3),
+              Text(_steps[i].$2, style: bodyMutedStyle(size: 13.5)),
             ],
           ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
         FilledButton(
           key: const Key('landing-sign-in'),
           onPressed: onSignIn,

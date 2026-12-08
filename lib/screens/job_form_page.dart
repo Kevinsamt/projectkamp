@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/admin/admin_companies_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/flyer_picker.dart';
 
 const jobWorkTypes = ['Full-time', 'Part-time', 'Kontrak', 'Magang'];
 const jobWorkModes = ['On-site', 'Hybrid', 'Remote'];
@@ -41,6 +43,7 @@ class _JobFormPageState extends State<JobFormPage> {
   late String _companyId = widget.initialCompanyId ?? _customCompany;
   late String _workType = widget.initial?.workType ?? jobWorkTypes.first;
   late String _workMode = widget.initial?.workMode ?? jobWorkModes.first;
+  late String _flyerData = widget.initial?.flyerData ?? '';
   bool _initializedCompany = false;
 
   @override
@@ -48,10 +51,9 @@ class _JobFormPageState extends State<JobFormPage> {
     super.didChangeDependencies();
     if (_initializedCompany) return;
     _initializedCompany = true;
-    if (widget.initialCompanyId == null &&
-        PortalScope.read(context).seedDemo &&
-        sampleCompanies.isNotEmpty) {
-      _companyId = sampleCompanies.first.id;
+    final companies = PortalScope.read(context).companies;
+    if (widget.initialCompanyId == null && companies.isNotEmpty) {
+      _companyId = companies.first.id;
     }
   }
 
@@ -91,22 +93,27 @@ class _JobFormPageState extends State<JobFormPage> {
           description: _description.text.trim(),
           requirements: _lines(_requirements),
           benefits: _lines(_benefits),
+          flyerData: _flyerData,
         ),
       );
       return;
     }
+    final partner = _companyId == _customCompany
+        ? null
+        : PortalScope.read(context).companyById(_companyId);
     Navigator.of(context).pop(
       JobDraft(
         title: _title.text,
-        company: _companyId == _customCompany
+        company: partner == null
             ? CompanyChoice.custom(_customName.text)
-            : CompanyChoice.partner(findCompanyById(_companyId)!),
+            : CompanyChoice.partner(partner),
         location: _location.text,
         workType: _workType,
         workMode: _workMode,
         description: _description.text,
         requirements: _lines(_requirements),
         benefits: _lines(_benefits),
+        flyerData: _flyerData,
       ),
     );
   }
@@ -145,6 +152,20 @@ class _JobFormPageState extends State<JobFormPage> {
   @override
   Widget build(BuildContext context) {
     final title = _isEdit ? 'Edit Lowongan' : 'Unggah Lowongan';
+    final store = PortalScope.of(context);
+    final companies = store.companies;
+    final selectedValue =
+        (_companyId == _customCompany ||
+            companies.any((c) => c.id == _companyId))
+        ? _companyId
+        : (companies.isNotEmpty ? companies.first.id : _customCompany);
+
+    Future<void> addNewPartner() async {
+      final created = await openAdminCreateCompany(context);
+      if (created != null && mounted) {
+        setState(() => _companyId = created.id);
+      }
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -177,22 +198,24 @@ class _JobFormPageState extends State<JobFormPage> {
                 decoration: _decoration(''),
               )
             else ...[
-              if (PortalScope.of(context).seedDemo) ...[
+              if (companies.isNotEmpty) ...[
                 DropdownButtonFormField<String>(
-                  initialValue: _companyId,
+                  initialValue: selectedValue,
                   isExpanded: true,
                   decoration: _decoration(''),
                   items: [
-                    for (final c in sampleCompanies)
+                    for (final c in companies)
                       DropdownMenuItem(value: c.id, child: Text(c.name)),
                     const DropdownMenuItem(
                       value: _customCompany,
                       child: Text('Perusahaan lain (non-mitra)'),
                     ),
                   ],
-                  onChanged: (v) => setState(() => _companyId = v!),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _companyId = v);
+                  },
                 ),
-                if (_companyId == _customCompany) ...[
+                if (selectedValue == _customCompany) ...[
                   const SizedBox(height: 8),
                   TextFormField(
                     key: const Key('job-company-name'),
@@ -201,12 +224,22 @@ class _JobFormPageState extends State<JobFormPage> {
                     validator: (v) => _required(v, 'Nama perusahaan'),
                   ),
                 ],
-              ] else
+              ] else ...[
                 TextFormField(
                   key: const Key('job-company-name'),
                   controller: _customName,
                   decoration: _decoration('Nama perusahaan'),
                   validator: (v) => _required(v, 'Nama perusahaan'),
+                ),
+              ],
+              if (store.currentUser?.canModerate ?? false)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: addNewPartner,
+                    icon: const Icon(Icons.add_business_outlined, size: 16),
+                    label: const Text('Tambah perusahaan mitra (MoU) baru'),
+                  ),
                 ),
             ],
             _label('Lokasi'),
@@ -284,6 +317,12 @@ class _JobFormPageState extends State<JobFormPage> {
             Text(
               'Informasi gaji tidak ditampilkan di portal PAMAS.',
               style: bodyMutedStyle(size: 11.5, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 16),
+            FlyerPickerField(
+              initialData: _flyerData,
+              onChanged: (data) => _flyerData = data,
+              hint: 'Punya desain/flyer lowongan? Unggah di sini (opsional).',
             ),
             const SizedBox(height: 18),
             SizedBox(

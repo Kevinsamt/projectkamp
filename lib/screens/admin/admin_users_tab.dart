@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/account_settings_page.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
+import 'package:sambung_app/screens/documents_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
@@ -15,15 +17,16 @@ extension on _MemberFilter {
     _MemberFilter.all => 'Semua',
     _MemberFilter.restricted => 'Dibatasi',
     _MemberFilter.banned => 'Diblokir',
-    _MemberFilter.team => 'Staff & Admin',
+    _MemberFilter.team => 'Staff',
   };
 
   bool matches(PortalUser u) => switch (this) {
-    _MemberFilter.pending => u.status == AccountStatus.pending,
-    _MemberFilter.all => true,
-    _MemberFilter.restricted => u.status == AccountStatus.restricted,
-    _MemberFilter.banned => u.status == AccountStatus.banned,
-    _MemberFilter.team => u.canModerate,
+    _MemberFilter.pending => !u.isAdmin && u.status == AccountStatus.pending,
+    _MemberFilter.all => !u.isAdmin,
+    _MemberFilter.restricted =>
+      !u.isAdmin && u.status == AccountStatus.restricted,
+    _MemberFilter.banned => !u.isAdmin && u.status == AccountStatus.banned,
+    _MemberFilter.team => u.isStaff,
   };
 }
 
@@ -49,10 +52,10 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
-    final isAdmin = store.currentUser?.isAdmin ?? false;
+    final canModerate = store.currentUser?.canModerate ?? false;
     final q = _search.text.trim().toLowerCase();
     final users = store.users.where((u) {
-      if (!_filter.matches(u)) return false;
+      if (u.isAdmin || !_filter.matches(u)) return false;
       if (q.isEmpty) return true;
       return [
         u.name,
@@ -65,21 +68,22 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
     }).toList();
 
     final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
+    final horizontalPad = isDesktop ? 28.0 : 16.0;
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        PortalPageFrame(
-          maxWidth: 960,
-          padding: EdgeInsets.fromLTRB(
-            isDesktop ? 28 : 16,
-            isDesktop ? 24 : 18,
-            isDesktop ? 28 : 16,
-            28,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: PortalPageFrame(
+            maxWidth: 960,
+            padding: EdgeInsets.fromLTRB(
+              horizontalPad,
+              isDesktop ? 24 : 18,
+              horizontalPad,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               Row(
                 children: [
                   Expanded(child: Text('Anggota', style: headingStyle(24))),
@@ -100,7 +104,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                         color: AppColors.textSecondary,
                       ),
                     ),
-                  if (isAdmin)
+                  if (canModerate)
                     FilledButton.icon(
                       key: const Key('admin-open-add-member'),
                       onPressed: () => Navigator.of(context).push(
@@ -122,10 +126,9 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: portalCardDecoration(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextField(
+                child: Builder(
+                  builder: (context) {
+                    final searchField = TextField(
                       controller: _search,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
@@ -147,116 +150,184 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                           borderSide: const BorderSide(color: AppColors.border),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                    );
+                    final filterDropdown = Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(AppRadius.control),
+                        border: Border.all(color: AppColors.border),
+                      ),
                       child: Row(
                         children: [
-                          for (final f in _MemberFilter.values)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(
-                                  f == _MemberFilter.pending
-                                      ? '${f.label} (${store.users.where(f.matches).length})'
-                                      : f.label,
+                          const Icon(
+                            Icons.filter_list_rounded,
+                            size: 18,
+                            color: AppColors.textMuted,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<_MemberFilter>(
+                                key: const Key('admin-member-filter'),
+                                value: _filter,
+                                isExpanded: true,
+                                isDense: true,
+                                icon: const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 18,
+                                  color: AppColors.textSecondary,
                                 ),
-                                selected: _filter == f,
-                                showCheckmark: false,
-                                labelStyle: TextStyle(
-                                  color: _filter == f
-                                      ? Colors.white
-                                      : AppColors.textSecondary,
+                                style: const TextStyle(
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 12.5,
+                                  color: AppColors.textPrimary,
                                 ),
-                                onSelected: (_) => setState(() => _filter = f),
+                                dropdownColor: AppColors.surface,
+                                items: [
+                                  for (final f in _MemberFilter.values)
+                                    DropdownMenuItem<_MemberFilter>(
+                                      value: f,
+                                      child: Text(
+                                        f == _MemberFilter.pending
+                                            ? '${f.label} (${store.users.where(f.matches).length})'
+                                            : f.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                ],
+                                onChanged: (selected) {
+                                  if (selected != null) {
+                                    setState(() => _filter = selected);
+                                  }
+                                },
                               ),
                             ),
+                          ),
                         ],
                       ),
-                    ),
-                  ],
+                    );
+                    if (isDesktop) {
+                      return Row(
+                        children: [
+                          Expanded(child: searchField),
+                          const SizedBox(width: 10),
+                          SizedBox(width: 240, child: filterDropdown),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        searchField,
+                        const SizedBox(height: 10),
+                        filterDropdown,
+                      ],
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 14),
               if (users.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(28),
-                  decoration: portalCardDecoration(),
-                  child: Center(
-                    child: Text(
-                      'Tidak ada anggota di kategori ini.',
-                      style: bodyMutedStyle(size: 13),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 28),
+                  child: Container(
+                    padding: const EdgeInsets.all(28),
+                    decoration: portalCardDecoration(),
+                    child: Center(
+                      child: Text(
+                        'Tidak ada anggota di kategori ini.',
+                        style: bodyMutedStyle(size: 13),
+                      ),
                     ),
-                  ),
-                )
-              else
-                Material(
-                  color: AppColors.surface,
-                  clipBehavior: Clip.antiAlias,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    side: const BorderSide(color: AppColors.border),
-                  ),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < users.length; i++) ...[
-                        if (i > 0)
-                          const Divider(height: 1, color: AppColors.divider),
-                        ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 6,
-                          ),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  MemberReviewPage(userId: users[i].id),
-                            ),
-                          ),
-                          leading: InitialsAvatar(name: users[i].name),
-                          title: Text(
-                            users[i].name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14.5,
-                            ),
-                          ),
-                          subtitle: Text(
-                            [
-                              if (users[i].canModerate) users[i].role.label,
-                              if (users[i].university.isNotEmpty)
-                                users[i].university,
-                              if (users[i].education.isNotEmpty)
-                                users[i].education,
-                              if (users[i].email.isNotEmpty) users[i].email,
-                            ].join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: bodyMutedStyle(size: 12),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _StatusChip(status: users[i].status),
-                              const SizedBox(width: 6),
-                              const Icon(
-                                Icons.chevron_right_rounded,
-                                size: 18,
-                                color: AppColors.textMuted,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
                   ),
                 ),
             ],
           ),
         ),
+        ),
+        if (users.isNotEmpty)
+          SliverList.builder(
+            itemCount: users.length,
+            itemBuilder: (context, i) {
+              final isFirst = i == 0;
+              final isLast = i == users.length - 1;
+              final radius = BorderRadius.vertical(
+                top: isFirst ? const Radius.circular(AppRadius.card) : Radius.zero,
+                bottom: isLast ? const Radius.circular(AppRadius.card) : Radius.zero,
+              );
+              return PortalPageFrame(
+                maxWidth: 960,
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPad,
+                  0,
+                  horizontalPad,
+                  isLast ? 28 : 0,
+                ),
+                child: Material(
+                  color: AppColors.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: radius,
+                    side: const BorderSide(color: AppColors.border),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!isFirst)
+                        const Divider(height: 1, color: AppColors.divider),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
+                        ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => MemberReviewPage(userId: users[i].id),
+                          ),
+                        ),
+                        leading: InitialsAvatar(name: users[i].name),
+                        title: Text(
+                          users[i].name,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                        subtitle: Text(
+                          [
+                            if (users[i].canModerate) users[i].role.label,
+                            if (users[i].university.isNotEmpty)
+                              users[i].university,
+                            if (users[i].education.isNotEmpty)
+                              users[i].education,
+                            if (users[i].email.isNotEmpty) users[i].email,
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: bodyMutedStyle(size: 12),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _StatusChip(status: users[i].status),
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: AppColors.textMuted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
       ],
     );
   }
@@ -409,8 +480,8 @@ class MemberReviewPage extends StatelessWidget {
           icon: const Icon(Icons.verified_rounded, size: 18),
           label: const Text('Verifikasi akun'),
         ),
-      if (me.isAdmin && user.id != me.id) ...[
-        // Peran staff hanya diberikan / dicabut oleh admin.
+      if (me.canModerate && user.id != me.id && !user.isAdmin) ...[
+        // Admin & staff punya akses penuh untuk mengelola anggota/staff.
         if (user.role == UserRole.anggota &&
             user.status == AccountStatus.active)
           OutlinedButton.icon(
@@ -467,6 +538,19 @@ class MemberReviewPage extends StatelessWidget {
             icon: const Icon(Icons.gpp_bad_outlined, size: 18),
             label: const Text('Blokir akun'),
           ),
+        if (!user.isAdmin)
+          FilledButton.icon(
+            key: const Key('member-delete'),
+            onPressed: () async {
+              final deleted = await confirmAndDeleteMemberByAdmin(context, user);
+              if (deleted && context.mounted) {
+                Navigator.of(context).pop();
+              }
+            },
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            icon: const Icon(Icons.delete_forever_outlined, size: 18),
+            label: const Text('Hapus akun'),
+          ),
       ],
     ];
 
@@ -477,7 +561,7 @@ class MemberReviewPage extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         title: Text('Profil anggota', style: headingStyle(18)),
         actions: [
-          if (me.isAdmin)
+          if (me.canModerate && !user.isAdmin)
             IconButton(
               tooltip: 'Edit data',
               icon: const Icon(Icons.edit_outlined),
@@ -540,18 +624,17 @@ class MemberReviewPage extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           ProfileDetailsCard(user: user, showPrivate: true),
+          if (user.documents.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            UserDocumentsSection(
+              userId: user.id,
+              documents: user.documents,
+            ),
+          ],
           if (actions.isNotEmpty) ...[
             const SizedBox(height: 16),
             Wrap(spacing: 8, runSpacing: 8, children: actions),
           ],
-          if (!me.isAdmin && user.status != AccountStatus.pending)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Text(
-                'Pembatasan & pemblokiran akun hanya bisa dilakukan admin.',
-                style: bodyMutedStyle(size: 12),
-              ),
-            ),
         ],
       ),
     );

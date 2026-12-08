@@ -54,10 +54,79 @@ export function verifyPassword(password, storedHash) {
   }
 }
 
+const VALID_DOC_KINDS = new Set(['cv', 'portfolio', 'certificate']);
+const MAX_DOCS_PER_USER = 10;
+const MAX_DOC_DATA_CHARS = 2_100_000;
+
+function sanitizeDocuments(rawList, previousList = []) {
+  if (!Array.isArray(rawList)) return [];
+  const prevById = new Map(
+    (Array.isArray(previousList) ? previousList : [])
+      .filter((d) => d && typeof d.id === 'string')
+      .map((d) => [d.id, d]),
+  );
+  const out = [];
+  for (const item of rawList.slice(0, MAX_DOCS_PER_USER)) {
+    if (!item || typeof item !== 'object') continue;
+    const id = sanitizeString(item.id, 80) || `doc-${Date.now()}-${randomBytes(2).toString('hex')}`;
+    const kind = VALID_DOC_KINDS.has(item.kind) ? item.kind : 'cv';
+    const title = sanitizeString(item.title, 120);
+    const fileName = sanitizeString(item.fileName, 140);
+    const mimeType = sanitizeString(item.mimeType, 100);
+    const rawUrl = sanitizeString(item.url, 400);
+    const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+    const uploadedAt = sanitizeString(item.uploadedAt, 40);
+    let data = typeof item.data === 'string' ? item.data.trim() : '';
+    if (!data && item.hasData !== false) {
+      const prev = prevById.get(id);
+      if (prev && typeof prev.data === 'string') data = prev.data;
+    }
+    if (data.length > MAX_DOC_DATA_CHARS) {
+      data = '';
+    }
+    const rawSize = Number(item.sizeBytes);
+    const sizeBytes = Number.isFinite(rawSize) && rawSize > 0
+      ? Math.min(Math.trunc(rawSize), 1_600_000)
+      : (data ? Math.trunc((data.length * 3) / 4) : 0);
+    if (!title && !fileName && !url) continue;
+    if (!url && !data && !fileName) continue;
+    out.push({
+      id,
+      kind,
+      title: title || fileName || 'Dokumen',
+      ...(fileName ? { fileName } : {}),
+      ...(mimeType ? { mimeType } : {}),
+      ...(sizeBytes > 0 ? { sizeBytes } : {}),
+      ...(url ? { url } : {}),
+      ...(uploadedAt ? { uploadedAt } : {}),
+      ...(data ? { data } : {}),
+    });
+  }
+  return out;
+}
+
+function documentMetaList(docs) {
+  if (!Array.isArray(docs) || docs.length === 0) return undefined;
+  return docs.map((d) => ({
+    id: d.id,
+    kind: d.kind,
+    title: d.title,
+    ...(d.fileName ? { fileName: d.fileName } : {}),
+    ...(d.mimeType ? { mimeType: d.mimeType } : {}),
+    ...(d.sizeBytes ? { sizeBytes: d.sizeBytes } : {}),
+    ...(d.url ? { url: d.url } : {}),
+    ...(d.uploadedAt ? { uploadedAt: d.uploadedAt } : {}),
+    ...(d.data ? { hasData: true } : {}),
+  }));
+}
+
 export function safeUserView(user) {
   if (!user) return null;
   const copy = { ...user };
   delete copy.passwordHash;
+  const docs = documentMetaList(user.documents);
+  if (docs) copy.documents = docs;
+  else delete copy.documents;
   return copy;
 }
 
@@ -209,7 +278,6 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
     whatsapp: phone,
     role,
     status,
-    isVerified: raw.isVerified === true || status === 'active' || status === 'restricted',
     university: sanitizeString(raw.university, 140),
     city: sanitizeString(raw.city, 100),
     educationLevel: sanitizeString(raw.educationLevel, 30),
@@ -219,8 +287,6 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
     skills: sanitizeString(raw.skills, 250),
     workPreference: sanitizeString(raw.workPreference, 120),
     summary: sanitizeString(raw.summary, 400),
-    nim: sanitizeString(raw.nim, 40),
-    graduationOrigin: sanitizeString(raw.graduationOrigin, 140),
     notifyLikes: raw.notifyLikes !== false,
     notifyComments: raw.notifyComments !== false,
     showInSearch: raw.showInSearch !== false,
@@ -230,10 +296,40 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
   }
   if (raw.birthPlace) record.birthPlace = sanitizeString(raw.birthPlace, 100);
   if (raw.birthDate) record.birthDate = sanitizeString(raw.birthDate, 40);
+  if (Array.isArray(raw.portfolio)) {
+    record.portfolio = raw.portfolio
+      .filter((it) => it && typeof it === 'object')
+      .slice(0, 20)
+      .map((it) => ({
+        title: sanitizeString(it.title, 120),
+        url: sanitizeString(it.url, 300),
+      }))
+      .filter((it) => it.title || it.url);
+  }
+  if (Array.isArray(raw.documents) && raw.documents.length > 0) {
+    const docs = sanitizeDocuments(raw.documents);
+    if (docs.length > 0) record.documents = docs;
+  }
   if (typeof raw.passwordHash === 'string' && raw.passwordHash.startsWith('scrypt:')) {
     record.passwordHash = raw.passwordHash;
   }
   return record;
+}
+
+/**
+ * Tampilan untuk pengunjung yang BELUM login: hanya kartu dasar, agar nama
+ * penulis postingan tetap tampil tanpa membocorkan CV lengkap anggota ke
+ * publik (bisa di-scrape tanpa akun). CV lengkap butuh login.
+ */
+export function anonymousUserView(user) {
+  return {
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    status: user.status,
+    university: user.university || '',
+    showInSearch: user.showInSearch !== false,
+  };
 }
 
 export function publicUserView(user) {
@@ -251,8 +347,11 @@ export function publicUserView(user) {
     skills: user.skills || '',
     workPreference: user.workPreference || '',
     summary: user.summary || '',
+    portfolio: Array.isArray(user.portfolio) ? user.portfolio : [],
     showInSearch: user.showInSearch !== false,
   };
+  const docs = documentMetaList(user.documents);
+  if (docs) view.documents = docs;
   return view;
 }
 
@@ -479,6 +578,13 @@ export class UserStore {
     return this.users.find((u) => u.id === id) ?? null;
   }
 
+  /** ID semua anggota aktif (penerima notifikasi pengumuman). */
+  activeMemberIds() {
+    return this.users
+      .filter((u) => u.role === 'anggota' && u.status === 'active')
+      .map((u) => u.id);
+  }
+
   findByContact(channel, contact) {
     const raw = sanitizeString(contact, 160);
     if (!raw) return null;
@@ -528,16 +634,17 @@ export class UserStore {
 
   visibleUsersFor(actor) {
     if (actor && (actor.role === 'admin' || actor.role === 'staff')) {
-      return this.users.map(safeUserView);
+      return this.users.filter((u) => u.role !== 'admin').map(safeUserView);
     }
-    return this.users
-      .filter(
-        (u) =>
-          u.role === 'anggota' &&
-          (u.status === 'active' || u.status === 'restricted') &&
-          u.showInSearch !== false,
-      )
-      .map(publicUserView);
+    const visible = this.users.filter(
+      (u) =>
+        u.role === 'anggota' &&
+        (u.status === 'active' || u.status === 'restricted') &&
+        u.showInSearch !== false,
+    );
+    // Anggota yang sudah login melihat profil publik lengkap; pengunjung
+    // anonim hanya kartu dasar (lihat anonymousUserView).
+    return actor ? visible.map(publicUserView) : visible.map(anonymousUserView);
   }
 
   registerMember(draft) {
@@ -605,12 +712,14 @@ export class UserStore {
       if (!validPassword(patch.password)) return { error: 'weak_password' };
     }
     const nextPasswordHash = wantsNewPassword ? hashPassword(patch.password) : actor.passwordHash;
-    const identityLocked = actor.role === 'anggota' && actor.isVerified;
 
     const merged = sanitizeUserRecord(
       {
         ...actor,
         ...patch,
+        ...(patch.documents !== undefined
+          ? { documents: sanitizeDocuments(patch.documents, actor.documents) }
+          : {}),
         password: undefined,
         currentPassword: undefined,
         otpProof: undefined,
@@ -621,22 +730,6 @@ export class UserStore {
         // Peran dan status tidak pernah bisa diubah oleh pemilik akun sendiri.
         role: actor.role,
         status: actor.status,
-        isVerified: actor.isVerified,
-        ...(identityLocked
-          ? {
-              name: actor.name,
-              nim: actor.nim,
-              gender: actor.gender,
-              birthPlace: actor.birthPlace,
-              birthDate: actor.birthDate,
-              city: actor.city,
-              graduationOrigin: actor.graduationOrigin,
-              university: actor.university,
-              educationLevel: actor.educationLevel,
-              major: actor.major,
-              graduationYear: actor.graduationYear,
-            }
-          : {}),
       },
       actor.role,
       actor.status,
@@ -647,13 +740,40 @@ export class UserStore {
     return { user: safeUserView(merged) };
   }
 
+  getDocumentFor(actor, targetUserId, docId) {
+    if (!actor) return { error: 'unauthorized' };
+    const target = this.findById(targetUserId);
+    if (!target) return { error: 'not_found' };
+    const isSelf = actor.id === target.id;
+    const isMod = actor.role === 'admin' || actor.role === 'staff';
+    const isPublicMember =
+      target.role === 'anggota' && target.status !== 'banned' && target.showInSearch !== false;
+    if (!isSelf && !isMod && !isPublicMember) return { error: 'forbidden' };
+    const doc = (target.documents ?? []).find((d) => d.id === docId);
+    if (!doc) return { error: 'not_found' };
+    return { document: doc };
+  }
+
   deleteSelf(actor) {
     if (!actor) return { error: 'unauthorized' };
     if (actor.role === 'admin') return { error: 'forbidden' };
     this.users = this.users.filter((u) => u.id !== actor.id);
-    for (const [key, session] of this.sessions.entries()) {
-      if (session.userId === actor.id) this.sessions.delete(key);
+    this.revokeUserSessions(actor.id);
+    this._save();
+    return { ok: true };
+  }
+
+  deleteByAdmin(actor, targetId) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
     }
+    const target = this.findById(targetId);
+    if (!target) return { error: 'not_found' };
+    if (target.id === actor.id || target.role === 'admin') {
+      return { error: 'forbidden' };
+    }
+    this.users = this.users.filter((u) => u.id !== target.id);
+    this.revokeUserSessions(target.id);
     this._save();
     return { ok: true };
   }
@@ -666,23 +786,15 @@ export class UserStore {
     if (idx < 0) return { error: 'not_found' };
     const target = this.users[idx];
 
-    if (actor.role === 'staff') {
-      // Staff hanya boleh memverifikasi pendaftar (pending -> active) pada anggota.
-      if (
-        patch.role !== undefined && patch.role !== target.role ||
-        target.role !== 'anggota' ||
-        target.status !== 'pending' ||
-        patch.status !== 'active'
-      ) {
-        return { error: 'forbidden' };
-      }
-      const next = { ...target, status: 'active', isVerified: true };
-      this.users[idx] = next;
-      this._save();
-      return { user: safeUserView(next) };
+    if (target.role === 'admin' && actor.role !== 'admin') {
+      return { error: 'forbidden' };
+    }
+    if (patch.role === 'admin' && actor.role !== 'admin') {
+      return { error: 'forbidden' };
     }
 
-    // Admin penuh: boleh ubah role (kecuali diri sendiri), status, dan biodata.
+    // Staff & Admin: boleh ubah role (anggota/staff), status, dan biodata,
+    // kecuali mengubah peran/status dirinya sendiri atau akun admin lain.
     if (target.id === actor.id) {
       if (patch.role !== undefined && patch.role !== target.role) {
         return { error: 'forbidden' };
@@ -703,8 +815,6 @@ export class UserStore {
         passwordHash: target.passwordHash,
         role: nextRole,
         status: nextStatus,
-        isVerified:
-          target.isVerified || nextStatus === 'active' || nextStatus === 'restricted',
       },
       target.role,
       target.status,
@@ -715,7 +825,9 @@ export class UserStore {
   }
 
   importMembers(actor, items) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     if (!Array.isArray(items)) return { error: 'invalid_fields' };
     const added = [];
     for (const raw of items) {
@@ -741,7 +853,9 @@ export class UserStore {
   }
 
   createUserByAdmin(actor, draft) {
-    if (!actor || actor.role !== 'admin') return { error: 'forbidden' };
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
     const email = sanitizeString(draft.email, 160).toLowerCase();
     const phone = normalizePhone(draft.whatsapp);
     const password = typeof draft.password === 'string' ? draft.password : '';
@@ -751,7 +865,9 @@ export class UserStore {
     if (this.findByContact('email', email) || this.findByContact('whatsapp', phone)) {
       return { error: 'contact_taken' };
     }
-    const role = VALID_ROLES.has(draft.role) ? draft.role : 'anggota';
+    // Admin tidak dibuat lewat jalur ini (admin diatur di .env); hanya
+    // anggota atau staff.
+    const role = draft.role === 'staff' ? 'staff' : 'anggota';
     const user = sanitizeUserRecord(
       {
         ...draft,

@@ -40,9 +40,8 @@ dependencies:
   url_launcher: ^6.3.3
   shared_preferences: ^2.5.6
   flutter_secure_storage: ^11.2.0
-  file_picker: ^13.4.1
+  google_fonts: ^9.0.0
 
-  material_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -64,10 +63,6 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
-
-  # To add assets to your application, add an assets section, like this:
-  assets:
-    - assets/images/hero_alumni.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

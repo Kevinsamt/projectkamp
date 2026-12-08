@@ -13,7 +13,10 @@ class PortalSnapshot {
     required this.notifications,
     required this.savedJobIds,
     required this.applications,
-    required this.adminApplications,
+    this.companies = const [],
+    this.trainings = const [],
+    this.trainingSubmissions = const [],
+    this.trainingProgress = const {},
   });
 
   final List<JobItem> jobs;
@@ -22,38 +25,62 @@ class PortalSnapshot {
   final List<AppNotification> notifications;
   final Set<String> savedJobIds;
   final List<ApplicationItem> applications;
-  final List<ApplicationItem> adminApplications;
+  final List<CompanyInfo> companies;
+  final List<TrainingItem> trainings;
+  final List<TrainingSubmission> trainingSubmissions;
+  final Map<String, List<String>> trainingProgress;
 
-  factory PortalSnapshot.fromJson(Map<String, dynamic> json) => PortalSnapshot(
-    jobs: [
-      for (final j in (json['jobs'] as List<dynamic>?) ?? const [])
-        if (j is Map<String, dynamic>) JobItem.fromJson(j),
-    ],
-    posts: [
-      for (final p in (json['posts'] as List<dynamic>?) ?? const [])
-        if (p is Map<String, dynamic>) FeedPost.fromJson(p),
-    ],
-    reports: [
-      for (final r in (json['reports'] as List<dynamic>?) ?? const [])
-        if (r is Map<String, dynamic>) PostReport.fromJson(r),
-    ],
-    notifications: [
-      for (final n in (json['notifications'] as List<dynamic>?) ?? const [])
-        if (n is Map<String, dynamic>) AppNotification.fromJson(n),
-    ],
-    savedJobIds: {
-      for (final id in (json['savedJobIds'] as List<dynamic>?) ?? const [])
-        '$id',
-    },
-    applications: [
-      for (final a in (json['applications'] as List<dynamic>?) ?? const [])
-        if (a is Map<String, dynamic>) ApplicationItem.fromJson(a),
-    ],
-    adminApplications: [
-      for (final a in (json['adminApplications'] as List<dynamic>?) ?? const [])
-        if (a is Map<String, dynamic>) ApplicationItem.fromJson(a),
-    ],
-  );
+  factory PortalSnapshot.fromJson(Map<String, dynamic> json) {
+    final rawProgress = json['trainingProgress'];
+    final parsedProgress = <String, List<String>>{};
+    if (rawProgress is Map<String, dynamic>) {
+      for (final entry in rawProgress.entries) {
+        final list = entry.value;
+        if (list is List) {
+          parsedProgress[entry.key] = [for (final m in list) '$m'];
+        }
+      }
+    }
+    return PortalSnapshot(
+      jobs: [
+        for (final j in (json['jobs'] as List<dynamic>?) ?? const [])
+          if (j is Map<String, dynamic>) JobItem.fromJson(j),
+      ],
+      companies: [
+        for (final c in (json['companies'] as List<dynamic>?) ?? const [])
+          if (c is Map<String, dynamic>) CompanyInfo.fromJson(c),
+      ],
+      trainings: [
+        for (final t in (json['trainings'] as List<dynamic>?) ?? const [])
+          if (t is Map<String, dynamic>) TrainingItem.fromJson(t),
+      ],
+      trainingSubmissions: [
+        for (final s in (json['trainingSubmissions'] as List<dynamic>?) ?? const [])
+          if (s is Map<String, dynamic>) TrainingSubmission.fromJson(s),
+      ],
+      trainingProgress: parsedProgress,
+      posts: [
+        for (final p in (json['posts'] as List<dynamic>?) ?? const [])
+          if (p is Map<String, dynamic>) FeedPost.fromJson(p),
+      ],
+      reports: [
+        for (final r in (json['reports'] as List<dynamic>?) ?? const [])
+          if (r is Map<String, dynamic>) PostReport.fromJson(r),
+      ],
+      notifications: [
+        for (final n in (json['notifications'] as List<dynamic>?) ?? const [])
+          if (n is Map<String, dynamic>) AppNotification.fromJson(n),
+      ],
+      savedJobIds: {
+        for (final id in (json['savedJobIds'] as List<dynamic>?) ?? const [])
+          '$id',
+      },
+      applications: [
+        for (final a in (json['applications'] as List<dynamic>?) ?? const [])
+          if (a is Map<String, dynamic>) ApplicationItem.fromJson(a),
+      ],
+    );
+  }
 }
 
 /// Klien HTTP untuk sinkronisasi akun, sesi, role, dan data portal ke server PAMAS.
@@ -64,6 +91,8 @@ class UserApiService {
 
   final String _baseUrl;
   final http.Client _client;
+  String get baseUrl => _baseUrl;
+  http.Client get client => _client;
   static const _timeout = Duration(seconds: 12);
 
   /// Jenis klien untuk server: sesi web berlaku 24 jam, sesi aplikasi HP
@@ -105,25 +134,17 @@ class UserApiService {
     );
   }
 
-  Future<bool> updateApplicationStatus({
-    required String token,
-    required String userId,
-    required String jobId,
-    required String status,
-  }) async {
+  Future<({int portalVersion, int usersVersion})?> fetchVersion() async {
     final res = await _client
-        .patch(
-          Uri.parse(
-            '$_baseUrl/admin/applications/${Uri.encodeComponent(userId)}/${Uri.encodeComponent(jobId)}',
-          ),
-          headers: _headers(token),
-          body: jsonEncode({
-            'status': status,
-            'stepIndex': status == 'Review HR' ? 1 : 0,
-          }),
-        )
+        .get(Uri.parse('$_baseUrl/version'), headers: _headers())
         .timeout(_timeout);
-    return res.statusCode == 200;
+    if (res.statusCode != 200) return null;
+    final decoded = jsonDecode(res.body);
+    if (decoded is! Map<String, dynamic>) return null;
+    final p = decoded['portalVersion'];
+    final u = decoded['usersVersion'];
+    if (p is! num || u is! num) return null;
+    return (portalVersion: p.toInt(), usersVersion: u.toInt());
   }
 
   /// Satu pintu masuk: kata sandi dulu, lalu bukti OTP WhatsApp.
@@ -284,11 +305,106 @@ class UserApiService {
         : null;
   }
 
-  Future<bool> deleteSelf(String token) async {
+  Future<({PortalUser? user, String? error})> saveMyDocuments(
+    String token,
+    List<UserDocument> docs,
+  ) async {
     final res = await _client
-        .delete(Uri.parse('$_baseUrl/me'), headers: _headers(token))
+        .patch(
+          Uri.parse('$_baseUrl/me'),
+          headers: _headers(token),
+          body: jsonEncode({
+            'documents': [for (final d in docs) d.toJson()],
+          }),
+        )
         .timeout(_timeout);
-    return res.statusCode == 200;
+    if (res.statusCode == 200) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final rawUser = data['user'];
+      return (
+        user: rawUser is Map<String, dynamic>
+            ? PortalUser.fromJson(rawUser)
+            : null,
+        error: null,
+      );
+    }
+    if (res.statusCode == 413) {
+      return (user: null, error: 'Ukuran dokumen terlalu besar untuk dikirim.');
+    }
+    return (
+      user: null,
+      error: 'Gagal menyimpan dokumen (HTTP ${res.statusCode}).',
+    );
+  }
+
+  Future<UserDocument?> fetchUserDocument(
+    String token,
+    String userId,
+    String docId,
+  ) async {
+    final res = await _client
+        .get(
+          Uri.parse(
+            '$_baseUrl/users/${Uri.encodeComponent(userId)}/documents/${Uri.encodeComponent(docId)}',
+          ),
+          headers: _headers(token),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body);
+    if (data is! Map<String, dynamic>) return null;
+    final raw = data['document'];
+    return raw is Map<String, dynamic> ? UserDocument.fromJson(raw) : null;
+  }
+
+  Future<({bool ok, String? error, String? otpPhone})> deleteSelf(
+    String token, {
+    String? otpProof,
+  }) async {
+    final res = await _client
+        .delete(
+          Uri.parse('$_baseUrl/me'),
+          headers: _headers(token),
+          body: jsonEncode({'otpProof': ?otpProof}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 200) {
+      return (ok: true, error: null, otpPhone: null);
+    }
+    return _parseDeleteError(res);
+  }
+
+  Future<({bool ok, String? error, String? otpPhone})> deleteUserByAdmin(
+    String token,
+    String userId, {
+    String? otpProof,
+  }) async {
+    final res = await _client
+        .delete(
+          Uri.parse('$_baseUrl/users/${Uri.encodeComponent(userId)}'),
+          headers: _headers(token),
+          body: jsonEncode({'otpProof': ?otpProof}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 200) {
+      return (ok: true, error: null, otpPhone: null);
+    }
+    return _parseDeleteError(res);
+  }
+
+  ({bool ok, String? error, String? otpPhone}) _parseDeleteError(
+    http.Response res,
+  ) {
+    try {
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      return (
+        ok: false,
+        error: body['error'] as String?,
+        otpPhone: body['otpPhone'] as String?,
+      );
+    } on Object {
+      return (ok: false, error: 'http_${res.statusCode}', otpPhone: null);
+    }
   }
 
   Future<PortalUser?> updateUserByAdmin(
@@ -380,6 +496,195 @@ class UserApiService {
       )
       .timeout(_timeout);
 
+  Future<CompanyInfo?> createCompany(String token, CompanyInfo item) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/companies'),
+          headers: _headers(token),
+          body: jsonEncode(item.toJson()),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 201) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['company'];
+    return raw is Map<String, dynamic> ? CompanyInfo.fromJson(raw) : null;
+  }
+
+  Future<CompanyInfo?> updateCompany(String token, CompanyInfo item) async {
+    final res = await _client
+        .patch(
+          Uri.parse('$_baseUrl/companies/${Uri.encodeComponent(item.id)}'),
+          headers: _headers(token),
+          body: jsonEncode(item.toJson()),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['company'];
+    return raw is Map<String, dynamic> ? CompanyInfo.fromJson(raw) : null;
+  }
+
+  Future<bool> deleteCompany(String token, String companyId) async {
+    final res = await _client
+        .delete(
+          Uri.parse('$_baseUrl/companies/${Uri.encodeComponent(companyId)}'),
+          headers: _headers(token),
+        )
+        .timeout(_timeout);
+    return res.statusCode == 200;
+  }
+
+  Future<TrainingItem?> createTraining(String token, TrainingItem item) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/trainings'),
+          headers: _headers(token),
+          body: jsonEncode(item.toJson()),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 201) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['training'];
+    return raw is Map<String, dynamic> ? TrainingItem.fromJson(raw) : null;
+  }
+
+  Future<TrainingItem?> updateTraining(String token, TrainingItem item) async {
+    final res = await _client
+        .patch(
+          Uri.parse('$_baseUrl/trainings/${Uri.encodeComponent(item.id)}'),
+          headers: _headers(token),
+          body: jsonEncode(item.toJson()),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['training'];
+    return raw is Map<String, dynamic> ? TrainingItem.fromJson(raw) : null;
+  }
+
+  Future<bool> deleteTraining(String token, String trainingId) async {
+    final res = await _client
+        .delete(
+          Uri.parse('$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}'),
+          headers: _headers(token),
+        )
+        .timeout(_timeout);
+    return res.statusCode == 200;
+  }
+
+  Future<Set<String>?> setTrainingModuleCompleted(
+    String token,
+    String trainingId,
+    String moduleId, {
+    required bool completed,
+  }) async {
+    final res = await _client
+        .post(
+          Uri.parse(
+            '$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}'
+            '/modules/${Uri.encodeComponent(moduleId)}/complete',
+          ),
+          headers: _headers(token),
+          body: jsonEncode({'completed': completed}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = (data['completedModuleIds'] as List<dynamic>?) ?? const [];
+    return {for (final id in list) '$id'};
+  }
+
+  Future<({TrainingSubmission? submission, String? error})> submitTrainingTask(
+    String token, {
+    required String trainingId,
+    required String moduleId,
+    required String note,
+    required String linkUrl,
+    String fileName = '',
+    String mimeType = '',
+    int sizeBytes = 0,
+    String fileData = '',
+    bool keepExistingFile = false,
+  }) async {
+    final res = await _client
+        .post(
+          Uri.parse(
+            '$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}'
+            '/modules/${Uri.encodeComponent(moduleId)}/submissions',
+          ),
+          headers: _headers(token),
+          body: jsonEncode({
+            'note': note,
+            'linkUrl': linkUrl,
+            'fileName': fileName,
+            'mimeType': mimeType,
+            'sizeBytes': sizeBytes,
+            'fileData': fileData,
+            'keepExistingFile': keepExistingFile,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 201) {
+      return (submission: null, error: '${data['error'] ?? 'failed'}');
+    }
+    final raw = data['submission'];
+    return (
+      submission: raw is Map<String, dynamic>
+          ? TrainingSubmission.fromJson(raw)
+          : null,
+      error: null,
+    );
+  }
+
+  Future<TrainingSubmission?> fetchSubmissionFile(
+    String token,
+    String trainingId,
+    String submissionId,
+  ) async {
+    final res = await _client
+        .get(
+          Uri.parse(
+            '$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}'
+            '/submissions/${Uri.encodeComponent(submissionId)}/file',
+          ),
+          headers: _headers(token),
+        )
+        .timeout(const Duration(seconds: 25));
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['submission'];
+    return raw is Map<String, dynamic> ? TrainingSubmission.fromJson(raw) : null;
+  }
+
+  Future<TrainingSubmission?> gradeTrainingSubmission(
+    String token, {
+    required String trainingId,
+    required String submissionId,
+    required TrainingSubmissionStatus status,
+    int? score,
+    required String feedback,
+  }) async {
+    final res = await _client
+        .patch(
+          Uri.parse(
+            '$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}'
+            '/submissions/${Uri.encodeComponent(submissionId)}/grade',
+          ),
+          headers: _headers(token),
+          body: jsonEncode({
+            'status': status.apiName,
+            'score': score,
+            'feedback': feedback,
+          }),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['submission'];
+    return raw is Map<String, dynamic> ? TrainingSubmission.fromJson(raw) : null;
+  }
+
   Future<void> toggleSaveJob(String token, String jobId) => _client
       .post(
         Uri.parse('$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/save'),
@@ -394,51 +699,90 @@ class UserApiService {
       )
       .timeout(_timeout);
 
-  Future<({bool ok, String? error})> withdrawApplication(
-    String token,
-    String jobId,
-  ) async {
+  /// Semua pelamar lintas anggota (admin/staff).
+  Future<List<JobApplicant>> fetchApplications(String token) async {
     final res = await _client
-        .delete(
-          Uri.parse('$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/apply'),
-          headers: _headers(token),
-        )
+        .get(Uri.parse('$_baseUrl/applications'), headers: _headers(token))
         .timeout(_timeout);
+    if (res.statusCode != 200) return const [];
     final data = jsonDecode(res.body) as Map<String, dynamic>;
-    return (
-      ok: res.statusCode == 200,
-      error: res.statusCode == 200 ? null : '${data['error'] ?? 'failed'}',
-    );
+    final raw = (data['applications'] as List<dynamic>?) ?? const [];
+    return [
+      for (final a in raw)
+        if (a is Map<String, dynamic>) JobApplicant.fromJson(a),
+    ];
   }
 
-  Future<({bool ok, String? error})> updateMyApplicationStatus(
-    String token,
-    String jobId,
-    String status,
-  ) async {
+  /// Admin/staff mengubah status lamaran seorang anggota.
+  Future<bool> setApplicationStatus(
+    String token, {
+    required String userId,
+    required String jobId,
+    required String status,
+  }) async {
     final res = await _client
-        .patch(
-          Uri.parse(
-            '$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/application-status',
-          ),
+        .post(
+          Uri.parse('$_baseUrl/applications/status'),
           headers: _headers(token),
-          body: jsonEncode({'status': status}),
+          body: jsonEncode({
+            'userId': userId,
+            'jobId': jobId,
+            'status': status,
+          }),
         )
         .timeout(_timeout);
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    return (
-      ok: res.statusCode == 200,
-      error: res.statusCode == 200 ? null : '${data['error'] ?? 'failed'}',
-    );
+    return res.statusCode == 200;
   }
 
-  Future<void> createPost(String token, FeedPost post) => _client
-      .post(
-        Uri.parse('$_baseUrl/posts'),
-        headers: _headers(token),
-        body: jsonEncode(post.toJson()),
-      )
-      .timeout(_timeout);
+  FeedPost? _parsePostResponse(http.Response res, int expectedStatus) {
+    if (res.statusCode != expectedStatus) return null;
+    final decoded = jsonDecode(res.body);
+    if (decoded is! Map<String, dynamic>) return null;
+    final rawPost = decoded['post'];
+    return rawPost is Map<String, dynamic> ? FeedPost.fromJson(rawPost) : null;
+  }
+
+  Future<({FeedPost? post, String? error})> createPostWithResult(
+    String token,
+    FeedPost post,
+  ) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/posts'),
+          headers: _headers(token),
+          body: jsonEncode(post.toJson()),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 201) {
+      return (post: _parsePostResponse(res, 201), error: null);
+    }
+    String? code;
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map<String, dynamic> && decoded['error'] is String) {
+        code = decoded['error'] as String;
+      }
+    } on Object {
+      // Abaikan body non-JSON (mis. 413 dari proxy).
+    }
+    final msg = switch (res.statusCode) {
+      413 => 'Ukuran lampiran terlalu besar untuk dikirim.',
+      429 => 'Terlalu cepat mengirim postingan. Tunggu sebentar.',
+      403 => 'Akun tidak diizinkan membuat postingan.',
+      _ => switch (code) {
+        'media_too_large' => 'Ukuran foto masih terlalu besar.',
+        'too_many_media' => 'Jumlah lampiran melebihi batas.',
+        'quota_exceeded' => 'Batas jumlah postingan akun sudah penuh.',
+        'too_long' => 'Teks postingan terlalu panjang.',
+        'invalid_fields' => 'Isi teks atau foto yang valid sebelum memposting.',
+        _ => 'Gagal mempublikasikan postingan (HTTP ${res.statusCode}).',
+      },
+    };
+    return (post: null, error: msg);
+  }
+
+  Future<FeedPost?> createPost(String token, FeedPost post) async =>
+      (await createPostWithResult(token, post)).post;
 
   Future<void> deletePost(String token, String postId) => _client
       .delete(
@@ -454,11 +798,27 @@ class UserApiService {
       )
       .timeout(_timeout);
 
-  Future<void> addComment(String token, String postId, String text) => _client
-      .post(
-        Uri.parse('$_baseUrl/posts/${Uri.encodeComponent(postId)}/comments'),
+  Future<FeedPost?> addComment(String token, String postId, String text) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/posts/${Uri.encodeComponent(postId)}/comments'),
+          headers: _headers(token),
+          body: jsonEncode({'text': text}),
+        )
+        .timeout(_timeout);
+    return _parsePostResponse(res, 201);
+  }
+
+  Future<void> deleteComment(
+    String token,
+    String postId,
+    String commentId,
+  ) => _client
+      .delete(
+        Uri.parse(
+          '$_baseUrl/posts/${Uri.encodeComponent(postId)}/comments/${Uri.encodeComponent(commentId)}',
+        ),
         headers: _headers(token),
-        body: jsonEncode({'text': text}),
       )
       .timeout(_timeout);
 

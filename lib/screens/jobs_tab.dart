@@ -146,21 +146,24 @@ class _JobsTabState extends State<JobsTab> {
     }).toList();
 
     final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
+    final horizontalPad = isDesktop ? 24.0 : 16.0;
+    final maxWidth = isDesktop ? 1040.0 : 680.0;
+    final desktopRows = (filtered.length + 1) ~/ 2;
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        PortalPageFrame(
-          maxWidth: isDesktop ? 1040 : 680,
-          padding: EdgeInsets.fromLTRB(
-            isDesktop ? 24 : 16,
-            isDesktop ? 24 : 18,
-            isDesktop ? 24 : 16,
-            28,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: PortalPageFrame(
+            maxWidth: maxWidth,
+            padding: EdgeInsets.fromLTRB(
+              horizontalPad,
+              isDesktop ? 24 : 18,
+              horizontalPad,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               Row(
                 children: [
                   Expanded(
@@ -417,55 +420,66 @@ class _JobsTabState extends State<JobsTab> {
               ),
               const SizedBox(height: 18),
               if (filtered.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(28),
-                  decoration: portalCardDecoration(),
-                  child: Column(
-                    children: [
-                      const Icon(
-                        Icons.work_off_outlined,
-                        size: 36,
-                        color: AppColors.textMuted,
-                      ),
-                      const SizedBox(height: 10),
-                      Text('Lowongan tidak ditemukan', style: headingStyle(16)),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Coba kata kunci lain atau ubah filter pencarian.',
-                        textAlign: TextAlign.center,
-                        style: bodyMutedStyle(size: 12.5),
-                      ),
-                    ],
-                  ),
-                )
-              else if (isDesktop)
-                for (var i = 0; i < filtered.length; i += 2) ...[
-                  if (i > 0) const SizedBox(height: 14),
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 28),
+                  child: Container(
+                    padding: const EdgeInsets.all(28),
+                    decoration: portalCardDecoration(),
+                    child: Column(
                       children: [
-                        Expanded(
-                          child: _buildJobCard(filtered[i]),
+                        const Icon(
+                          Icons.work_off_outlined,
+                          size: 36,
+                          color: AppColors.textMuted,
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: i + 1 < filtered.length
-                              ? _buildJobCard(filtered[i + 1])
-                              : const SizedBox(),
+                        const SizedBox(height: 10),
+                        Text('Lowongan tidak ditemukan', style: headingStyle(16)),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Coba kata kunci lain atau ubah filter pencarian.',
+                          textAlign: TextAlign.center,
+                          style: bodyMutedStyle(size: 12.5),
                         ),
                       ],
                     ),
                   ),
-                ]
-              else
-                for (final job in filtered) ...[
-                  _buildJobCard(job),
-                  const SizedBox(height: 14),
-                ],
+                ),
             ],
           ),
         ),
+        ),
+        if (filtered.isNotEmpty)
+          SliverList.builder(
+            itemCount: isDesktop ? desktopRows : filtered.length,
+            itemBuilder: (context, index) {
+              final isLast =
+                  index == (isDesktop ? desktopRows : filtered.length) - 1;
+              final child = isDesktop
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _buildJobCard(filtered[index * 2])),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: index * 2 + 1 < filtered.length
+                              ? _buildJobCard(filtered[index * 2 + 1])
+                              : const SizedBox(),
+                        ),
+                      ],
+                    )
+                  : _buildJobCard(filtered[index]);
+              return PortalPageFrame(
+                maxWidth: maxWidth,
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPad,
+                  0,
+                  horizontalPad,
+                  isLast ? 28 : 14,
+                ),
+                child: child,
+              );
+            },
+          ),
       ],
     );
   }

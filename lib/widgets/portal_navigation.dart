@@ -3,6 +3,7 @@ import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/company_detail_page.dart';
 import 'package:sambung_app/screens/job_detail_page.dart';
 import 'package:sambung_app/screens/training_tab.dart';
+import 'package:sambung_app/state/portal_store.dart';
 
 void openJobDetailPage({
   required BuildContext context,
@@ -34,7 +35,7 @@ void openCompanyDetailPage({
   required ValueChanged<String> onToggleSave,
   required ValueChanged<JobItem> onApplyJob,
 }) {
-  final company = findCompanyById(companyId);
+  final company = PortalScope.read(context).companyById(companyId);
   if (company == null) return;
   Navigator.of(context).push(
     MaterialPageRoute<void>(

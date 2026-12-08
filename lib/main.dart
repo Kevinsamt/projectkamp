@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/about_pamas_page.dart';
 import 'package:sambung_app/screens/admin/admin_shell.dart';
 import 'package:sambung_app/screens/applications_tab.dart';
 import 'package:sambung_app/screens/home_tab.dart';
@@ -16,6 +18,11 @@ import 'package:sambung_app/widgets/portal_navigation.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Batasi cache dekode gambar agar tab browser/HP tidak boros RAM.
+  PaintingBinding.instance.imageCache
+    ..maximumSize = 100
+    ..maximumSizeBytes = 32 * 1024 * 1024;
   runApp(const SambungApp());
 }
 
@@ -34,10 +41,8 @@ class SambungApp extends StatefulWidget {
 }
 
 class _SambungAppState extends State<SambungApp> {
+  static final ThemeData _appTheme = _buildTheme();
   late final PortalStore _store = widget.store ?? PortalStore();
-
-  /// `null` = masih di halaman informasi (web), selain itu tab awal portal.
-  late PortalEntry? _entry = widget.showLanding ? null : PortalEntry.beranda;
 
   @override
   void dispose() {
@@ -49,37 +54,86 @@ class _SambungAppState extends State<SambungApp> {
   Widget build(BuildContext context) {
     return PortalScope(
       store: _store,
-      child: ListenableBuilder(
-        listenable: _store,
-        builder: (context, _) => _buildApp(_store.currentUser),
+      child: MaterialApp(
+        title: 'Pasukan Alumni · Career Connect',
+        debugShowCheckedModeBanner: false,
+        theme: _appTheme,
+        home: _RootView(store: _store, showLanding: widget.showLanding),
       ),
     );
   }
+}
 
-  Widget _buildApp(PortalUser? user) {
-    return MaterialApp(
-      title: 'Pasukan Alumni · Career Connect',
-      debugShowCheckedModeBanner: false,
-      theme: _buildTheme(),
-      darkTheme: _buildTheme(dark: true),
-      themeMode: _store.themeMode,
-      // Tanpa login langsung ke Beranda (mode tamu). Login hanya diminta
-      // saat melamar / aksi pribadi lain, lihat [ensureSignedIn].
-      home: user?.canModerate ?? false
-          ? AdminShell(key: ValueKey(user!.id), onLogout: _store.signOut)
-          : _entry == null
-          ? LandingPage(
-              key: const ValueKey('landing'),
-              onEnter: (entry) => setState(() => _entry = entry),
-            )
-          : PortalShell(
-              key: const ValueKey('portal'),
-              initialIndex: _entry == PortalEntry.lowongan ? 1 : 0,
-              onLogout: _store.signOut,
-              onShowInfo: widget.showLanding
-                  ? () => setState(() => _entry = null)
-                  : null,
-            ),
+/// Hanya membangun ulang root saat hak pengelola (Admin/Staff) atau
+/// halaman awal vs portal berubah, sehingga notifyListeners() biasa tidak
+/// membangun ulang [MaterialApp].
+class _RootView extends StatefulWidget {
+  const _RootView({required this.store, required this.showLanding});
+
+  final PortalStore store;
+  final bool showLanding;
+
+  @override
+  State<_RootView> createState() => _RootViewState();
+}
+
+class _RootViewState extends State<_RootView> {
+  late PortalEntry? _entry = widget.showLanding ? null : PortalEntry.beranda;
+  late String? _moderatorId = _currentModeratorId();
+
+  String? _currentModeratorId() {
+    final user = widget.store.currentUser;
+    return (user?.canModerate ?? false) ? user!.id : null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.store.addListener(_handleStoreChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant _RootView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.store != widget.store) {
+      oldWidget.store.removeListener(_handleStoreChange);
+      widget.store.addListener(_handleStoreChange);
+      _moderatorId = _currentModeratorId();
+    }
+  }
+
+  void _handleStoreChange() {
+    final nextId = _currentModeratorId();
+    if (nextId != _moderatorId && mounted) {
+      setState(() => _moderatorId = nextId);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.store.removeListener(_handleStoreChange);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final modId = _moderatorId;
+    if (modId != null) {
+      return AdminShell(key: ValueKey(modId), onLogout: widget.store.signOut);
+    }
+    if (_entry == null) {
+      return LandingPage(
+        key: const ValueKey('landing'),
+        onEnter: (entry) => setState(() => _entry = entry),
+      );
+    }
+    return PortalShell(
+      key: const ValueKey('portal'),
+      initialIndex: _entry == PortalEntry.lowongan ? 1 : 0,
+      onLogout: widget.store.signOut,
+      onShowInfo: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const AboutPamasPage()),
+      ),
     );
   }
 }
@@ -90,33 +144,35 @@ const _controlShape = RoundedRectangleBorder(
 
 /// Tema merah PAMAS: komponen bawaan (tombol, chip, input, progress, switch)
 /// otomatis memakai warna merek tanpa perlu diatur satu per satu.
-ThemeData _buildTheme({bool dark = false}) {
-  final palette = dark ? AppPalette.dark : AppPalette.light;
+ThemeData _buildTheme() {
   final scheme = ColorScheme.fromSeed(
-    brightness: dark ? Brightness.dark : Brightness.light,
-    seedColor: palette.primaryAction,
-    primary: palette.primaryAction,
+    seedColor: AppColors.brand,
+    primary: AppColors.brand,
     onPrimary: Colors.white,
-    secondary: palette.accent,
+    secondary: AppColors.accent,
+    tertiary: AppColors.teal,
+    onTertiary: Colors.white,
     error: AppColors.danger,
-    surface: palette.surface,
+    surface: AppColors.surface,
   );
+  // Tipografi Crimson Glass: judul Mulish (lewat headingStyle), isi Instrument
+  // Sans sebagai font dasar. Dari google_fonts, tanpa aset font lokal.
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    brightness: dark ? Brightness.dark : Brightness.light,
-    scaffoldBackgroundColor: palette.background,
-    fontFamily: 'Roboto',
-    appBarTheme: AppBarTheme(
-      backgroundColor: palette.surface,
+    scaffoldBackgroundColor: AppColors.background,
+    fontFamily: GoogleFonts.instrumentSans().fontFamily,
+    fontFamilyFallback: const ['Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
-      foregroundColor: palette.textPrimary,
-      iconTheme: IconThemeData(color: palette.accent),
+      foregroundColor: AppColors.textPrimary,
+      iconTheme: IconThemeData(color: AppColors.brand),
     ),
     // Tombol memakai sudut kontrol (8), bukan kapsul bawaan Material 3.
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: palette.primaryAction,
+        backgroundColor: AppColors.brand,
         foregroundColor: Colors.white,
         shape: _controlShape,
       ),
@@ -126,41 +182,93 @@ ThemeData _buildTheme({bool dark = false}) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: palette.accent,
+        foregroundColor: AppColors.accent,
         shape: _controlShape,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: palette.accent,
-        side: BorderSide(color: palette.border),
+        foregroundColor: AppColors.brand,
+        side: const BorderSide(color: AppColors.brandBorder),
         shape: _controlShape,
       ),
     ),
     chipTheme: ChipThemeData(
       shape: _controlShape,
-      selectedColor: palette.primaryAction,
-      backgroundColor: palette.surface,
-      side: BorderSide(color: palette.border),
+      selectedColor: AppColors.brand,
+      backgroundColor: AppColors.surface,
+      side: const BorderSide(color: AppColors.border),
       secondaryLabelStyle: const TextStyle(color: Colors.white),
       checkmarkColor: Colors.white,
     ),
     inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: AppColors.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(AppRadius.control)),
-        borderSide: BorderSide(color: palette.accent, width: 1.6),
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.accent, width: 1.6),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.danger),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.danger, width: 1.6),
       ),
     ),
-    textSelectionTheme: TextSelectionThemeData(
-      cursorColor: palette.accent,
-      selectionColor: palette.sageBorder,
-      selectionHandleColor: palette.accent,
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: palette.accent),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+    ),
+    textSelectionTheme: const TextSelectionThemeData(
+      cursorColor: AppColors.accent,
+      selectionColor: AppColors.brandBorder,
+      selectionHandleColor: AppColors.accent,
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: AppColors.accent,
+    ),
     navigationBarTheme: NavigationBarThemeData(
-      indicatorColor: palette.sageSoft,
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      height: 66,
+      indicatorColor: AppColors.brandSoft,
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return IconThemeData(
+          size: 22,
+          color: selected ? AppColors.brand : AppColors.textSecondary,
+        );
+      }),
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return TextStyle(
+          fontSize: 11.5,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          color: selected ? AppColors.brand : AppColors.textSecondary,
+        );
+      }),
     ),
-    badgeTheme: BadgeThemeData(backgroundColor: palette.accent),
+    badgeTheme: const BadgeThemeData(backgroundColor: AppColors.accent),
   );
 }
 
@@ -184,6 +292,15 @@ class PortalShell extends StatefulWidget {
 
 class _PortalShellState extends State<PortalShell> {
   late int _currentIndex = widget.initialIndex;
+  late final Set<int> _visitedTabs = {widget.initialIndex};
+
+  void _selectTab(int index) {
+    if (_currentIndex == index && _visitedTabs.contains(index)) return;
+    setState(() {
+      _currentIndex = index;
+      _visitedTabs.add(index);
+    });
+  }
 
   Future<void> _toggleSave(String jobId) async {
     final ok = await ensureSignedIn(
@@ -209,7 +326,7 @@ class _PortalShellState extends State<PortalShell> {
   }
 
   void _logout() {
-    setState(() => _currentIndex = 0);
+    _selectTab(0);
     widget.onLogout();
   }
 
@@ -221,27 +338,25 @@ class _PortalShellState extends State<PortalShell> {
     (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
   ];
 
-  @override
-  Widget build(BuildContext context) {
-    final store = PortalScope.of(context);
-    final user = store.currentUser;
-    final jobs = store.jobs;
-    final savedIds = store.savedJobIds;
-    final appliedIds = store.appliedJobIds;
-    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
-    final pages = <Widget>[
-      HomeTab(
-        showTopBar: !isDesktop,
-        onNavigateTab: (index) => setState(() => _currentIndex = index),
-      ),
-      JobsTab(
-        jobs: jobs,
-        savedJobIds: savedIds,
-        appliedJobIds: appliedIds,
-        initialQuery: '',
-        onToggleSave: _toggleSave,
-        onApplyJob: _applyJob,
-      ),
+  Widget _buildTab(
+    int index, {
+    required PortalStore store,
+    required PortalUser? user,
+    required List<JobItem> jobs,
+    required Set<String> savedIds,
+    required Set<String> appliedIds,
+    required bool isDesktop,
+  }) => switch (index) {
+    0 => HomeTab(showTopBar: !isDesktop, onNavigateTab: _selectTab),
+    1 => JobsTab(
+      jobs: jobs,
+      savedJobIds: savedIds,
+      appliedJobIds: appliedIds,
+      initialQuery: '',
+      onToggleSave: _toggleSave,
+      onApplyJob: _applyJob,
+    ),
+    2 =>
       user == null
           ? const GuestPrompt(
               title: 'Lamaran Saya',
@@ -251,7 +366,7 @@ class _PortalShellState extends State<PortalShell> {
             )
           : ApplicationsTab(
               applications: store.applications,
-              onBrowseJobs: () => setState(() => _currentIndex = 1),
+              onBrowseJobs: () => _selectTab(1),
               onOpenJob: (job) => openJobDetailPage(
                 context: context,
                 job: job,
@@ -261,7 +376,8 @@ class _PortalShellState extends State<PortalShell> {
                 onApplyJob: _applyJob,
               ),
             ),
-      TrainingTab(trainings: store.seedDemo ? sampleTrainings : const []),
+    3 => TrainingTab(trainings: store.trainings),
+    _ =>
       user == null
           ? const GuestPrompt(
               title: 'Profil',
@@ -276,7 +392,16 @@ class _PortalShellState extends State<PortalShell> {
               appliedCount: store.applications.length,
               onLogout: _logout,
             ),
-    ];
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final store = PortalScope.of(context);
+    final user = store.currentUser;
+    final jobs = store.jobs;
+    final savedIds = store.savedJobIds;
+    final appliedIds = store.appliedJobIds;
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
 
     final content = Column(
       children: [
@@ -284,23 +409,19 @@ class _PortalShellState extends State<PortalShell> {
           PortalTopBar(
             onNotificationsTap: () => openNotificationsPage(
               context,
-              onOpenProfile: () => setState(() => _currentIndex = 4),
+              onOpenProfile: () => _selectTab(4),
             ),
-            center: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (var i = 0; i < _navTabs.length; i++)
-                    _DesktopTopNavItem(
-                      icon: _currentIndex == i
-                          ? _navTabs[i].$2
-                          : _navTabs[i].$1,
-                      label: _navTabs[i].$3,
-                      selected: _currentIndex == i,
-                      onTap: () => setState(() => _currentIndex = i),
-                    ),
-                ],
-              ),
+            center: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < _navTabs.length; i++)
+                  _DesktopTopNavItem(
+                    icon: _currentIndex == i ? _navTabs[i].$2 : _navTabs[i].$1,
+                    label: _navTabs[i].$3,
+                    selected: _currentIndex == i,
+                    onTap: () => _selectTab(i),
+                  ),
+              ],
             ),
             extraActions: [
               if (user == null)
@@ -324,7 +445,28 @@ class _PortalShellState extends State<PortalShell> {
             ],
           ),
         Expanded(
-          child: IndexedStack(index: _currentIndex, children: pages),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              for (var i = 0; i < _navTabs.length; i++)
+                if (_visitedTabs.contains(i))
+                  Offstage(
+                    offstage: _currentIndex != i,
+                    child: TickerMode(
+                      enabled: _currentIndex == i,
+                      child: _buildTab(
+                        i,
+                        store: store,
+                        user: user,
+                        jobs: jobs,
+                        savedIds: savedIds,
+                        appliedIds: appliedIds,
+                        isDesktop: isDesktop,
+                      ),
+                    ),
+                  ),
+            ],
+          ),
         ),
       ],
     );
@@ -337,7 +479,7 @@ class _PortalShellState extends State<PortalShell> {
           ? null
           : _PortalBottomNavBar(
               currentIndex: _currentIndex,
-              onTap: (index) => setState(() => _currentIndex = index),
+              onTap: _selectTab,
             ),
     );
   }
@@ -360,15 +502,19 @@ class _DesktopTopNavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = selected ? AppColors.brand : AppColors.textSecondary;
     return Padding(
-      padding: const EdgeInsets.only(right: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 3),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        borderRadius: BorderRadius.circular(999),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
             color: selected ? AppColors.brandSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.control),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? AppColors.brandBorder : Colors.transparent,
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -407,11 +553,10 @@ class _PortalBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppColors.of(context);
     return Container(
-      decoration: BoxDecoration(
-        color: palette.surface,
-        border: Border(top: BorderSide(color: palette.border)),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: SafeArea(
         top: false,
@@ -426,14 +571,26 @@ class _PortalBottomNavBar extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          currentIndex == i ? _items[i].$2 : _items[i].$1,
-                          size: 24,
-                          color: currentIndex == i
-                              ? palette.primaryAction
-                              : palette.textSecondary,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: currentIndex == i
+                                ? AppColors.brandSoft
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Icon(
+                            currentIndex == i ? _items[i].$2 : _items[i].$1,
+                            size: 22,
+                            color: currentIndex == i
+                                ? AppColors.brand
+                                : AppColors.textSecondary,
+                          ),
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         Text(
                           _items[i].$3,
                           maxLines: 1,
@@ -444,8 +601,8 @@ class _PortalBottomNavBar extends StatelessWidget {
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                             color: currentIndex == i
-                                ? palette.accent
-                                : palette.textSecondary,
+                                ? AppColors.brand
+                                : AppColors.textSecondary,
                           ),
                         ),
                       ],

@@ -124,15 +124,17 @@ class WhatsAppBotOtpService implements OtpService {
     OtpPurpose purpose,
     Map<String, String> requestData,
   ) async {
+    final token = requestData['token'];
+    final payload = Map<String, String>.from(requestData)..remove('token');
     final res = await _client
         .post(
           Uri.parse('$_baseUrl/otp/request'),
-          headers: {'content-type': 'application/json'},
-          body: jsonEncode({
-            ...requestData,
-            'phone': phone,
-            'purpose': purpose.name,
-          }),
+          headers: {
+            'content-type': 'application/json',
+            if (token != null && token.isNotEmpty)
+              'authorization': 'Bearer $token',
+          },
+          body: jsonEncode({...payload, 'phone': phone, 'purpose': purpose.name}),
         )
         .timeout(_timeout);
     if (res.statusCode == 200) return;

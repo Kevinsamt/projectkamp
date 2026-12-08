@@ -30,20 +30,148 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>Pasukan Alumni · Career Connect</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="manifest" href="manifest.json">
+  <style>
+    :root {
+      --pamas-crimson: #A10019;
+      --pamas-crimson-2: #E23D57;
+      --pamas-crimson-dark: #6E0320;
+      --pamas-teal: #005473;
+      --pamas-surface: #FFF8F7;
+      --pamas-ink: #1F1113;
+      --pamas-muted: #8A7778;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--pamas-surface);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #pamas-loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      z-index: 9999;
+      color: var(--pamas-ink);
+      background:
+        radial-gradient(60% 50% at 16% 10%, rgba(161,0,25,.16), transparent 60%),
+        radial-gradient(55% 45% at 86% 90%, rgba(0,84,115,.14), transparent 60%),
+        linear-gradient(160deg, #FFF8F7 0%, #FBEDED 55%, #F5E4E4 100%);
+      transition: opacity .35s ease-out;
+    }
+    /* Aurora blobs lembut di latar */
+    #pamas-loader::before,
+    #pamas-loader::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(64px);
+      opacity: .5;
+      pointer-events: none;
+    }
+    #pamas-loader::before {
+      width: 320px; height: 320px; top: -80px; left: -60px;
+      background: radial-gradient(circle, rgba(178,4,42,.5), transparent 70%);
+      animation: pamasDrift 9s ease-in-out infinite alternate;
+    }
+    #pamas-loader::after {
+      width: 300px; height: 300px; bottom: -90px; right: -70px;
+      background: radial-gradient(circle, rgba(0,84,115,.42), transparent 70%);
+      animation: pamasDrift 11s ease-in-out infinite alternate-reverse;
+    }
+    .pamas-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      padding: 34px 44px 30px;
+      border-radius: 24px;
+      background: rgba(255,255,255,.60);
+      border: 1px solid rgba(255,255,255,.75);
+      box-shadow: 0 26px 64px rgba(90,12,22,.15), 0 2px 6px rgba(90,12,22,.06);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+      animation: pamasFloat 4.8s ease-in-out infinite;
+    }
+    .pamas-logo {
+      position: relative;
+      width: 72px; height: 72px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .pamas-ring {
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(from 90deg, var(--pamas-crimson), var(--pamas-crimson-2), var(--pamas-teal), transparent 82%);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+              mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+      animation: pamasSpin 1.1s linear infinite;
+    }
+    .pamas-badge {
+      width: 52px; height: 52px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #B4042A, var(--pamas-crimson) 55%, var(--pamas-crimson-dark));
+      color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 26px; letter-spacing: -.5px;
+      box-shadow: 0 8px 22px rgba(161,0,25,.42), inset 0 1px 1px rgba(255,255,255,.4);
+    }
+    .pamas-word { text-align: center; line-height: 1; }
+    .pamas-word b { font-size: 20px; font-weight: 800; color: var(--pamas-ink); letter-spacing: -.3px; }
+    .pamas-word span { font-size: 20px; font-weight: 600; color: var(--pamas-crimson); }
+    .pamas-sub {
+      margin-top: 6px; font-size: 10.5px; font-weight: 700;
+      letter-spacing: 1.4px; color: var(--pamas-muted);
+    }
+    .pamas-bar {
+      width: 168px; height: 5px; border-radius: 999px;
+      background: rgba(161,0,25,.12);
+      overflow: hidden; position: relative;
+    }
+    .pamas-bar::before {
+      content: ""; position: absolute; top: 0; bottom: 0; left: -42%;
+      width: 42%; border-radius: 999px;
+      background: linear-gradient(90deg, var(--pamas-crimson), var(--pamas-crimson-2), var(--pamas-teal));
+      animation: pamasSlide 1.25s ease-in-out infinite;
+    }
+    .pamas-txt { font-size: 12.5px; color: var(--pamas-muted); font-weight: 500; }
+    @keyframes pamasSpin { to { transform: rotate(360deg); } }
+    @keyframes pamasSlide { 0% { left: -42%; } 100% { left: 100%; } }
+    @keyframes pamasFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    @keyframes pamasDrift { 0% { transform: translate(0,0) scale(1); } 100% { transform: translate(28px,20px) scale(1.12); } }
+    @media (prefers-reduced-motion: reduce) {
+      .pamas-card, .pamas-ring, .pamas-bar::before,
+      #pamas-loader::before, #pamas-loader::after { animation: none; }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="pamas-loader" aria-label="Memuat aplikasi">
+    <div class="pamas-card">
+      <div class="pamas-logo">
+        <div class="pamas-ring"></div>
+        <div class="pamas-badge">P</div>
+      </div>
+      <div class="pamas-word">
+        <div><b>PAMAS</b><span> · Karier</span></div>
+        <div class="pamas-sub">PASUKAN ALUMNI SOFYAN TAN</div>
+      </div>
+      <div class="pamas-bar"></div>
+      <div class="pamas-txt">Memuat portal PAMAS…</div>
+    </div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('pamas-loader');
+      if (!el) return;
+      el.style.opacity = '0';
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 200);
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

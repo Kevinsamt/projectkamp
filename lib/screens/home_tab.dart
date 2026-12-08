@@ -25,7 +25,7 @@ class HomeTab extends StatelessWidget {
     final posts = store.posts;
     final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
 
-    final feedColumn = Column(
+    Widget buildFeedHeader() => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Composer(onJobsTap: () => onNavigateTab(1)),
@@ -60,49 +60,115 @@ class HomeTab extends StatelessWidget {
                 ),
               ],
             ),
-          )
-        else
-          for (final post in posts) ...[
-            FeedPostCard(key: ValueKey(post.id), post: post),
-            const SizedBox(height: 12),
-          ],
+          ),
       ],
     );
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        if (showTopBar)
-          PortalTopBar(
-            onNotificationsTap: () => openNotificationsPage(
-              context,
-              onOpenProfile: () => onNavigateTab(4),
+    if (isDesktop) {
+      return Column(
+        children: [
+          if (showTopBar)
+            PortalTopBar(
+              onNotificationsTap: () => openNotificationsPage(
+                context,
+                onOpenProfile: () => onNavigateTab(4),
+              ),
+            ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1040),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 280,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(vertical: 24),
+                          child: _DesktopProfileSidebar(
+                            onNavigateTab: onNavigateTab,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        child: CustomScrollView(
+                          slivers: [
+                            SliverPadding(
+                              padding: const EdgeInsets.only(top: 24),
+                              sliver: SliverToBoxAdapter(child: buildFeedHeader()),
+                            ),
+                            if (posts.isNotEmpty)
+                              SliverPadding(
+                                padding: const EdgeInsets.only(bottom: 28),
+                                sliver: SliverList.builder(
+                                  itemCount: posts.length,
+                                  itemBuilder: (context, index) {
+                                    final post = posts[index];
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 12),
+                                      child: FeedPostCard(
+                                        key: ValueKey(post.id),
+                                        post: post,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-        PortalPageFrame(
-          maxWidth: isDesktop ? 1040 : 680,
-          padding: EdgeInsets.fromLTRB(
-            isDesktop ? 24 : 16,
-            isDesktop ? 24 : 16,
-            isDesktop ? 24 : 16,
-            28,
+        ],
+      );
+    }
+
+    return CustomScrollView(
+      slivers: [
+        if (showTopBar)
+          SliverToBoxAdapter(
+            child: PortalTopBar(
+              onNotificationsTap: () => openNotificationsPage(
+                context,
+                onOpenProfile: () => onNavigateTab(4),
+              ),
+            ),
           ),
-          child: isDesktop
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 280,
-                      child: _DesktopProfileSidebar(
-                        onNavigateTab: onNavigateTab,
-                      ),
-                    ),
-                    const SizedBox(width: 24),
-                    Expanded(child: feedColumn),
-                  ],
-                )
-              : feedColumn,
+        SliverToBoxAdapter(
+          child: PortalPageFrame(
+            maxWidth: 680,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: _MobileGlassHero(onNavigateTab: onNavigateTab),
+          ),
         ),
+        SliverToBoxAdapter(
+          child: PortalPageFrame(
+            maxWidth: 680,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: buildFeedHeader(),
+          ),
+        ),
+        if (posts.isNotEmpty)
+          SliverList.builder(
+            itemCount: posts.length,
+            itemBuilder: (context, index) {
+              final post = posts[index];
+              final isLast = index == posts.length - 1;
+              return PortalPageFrame(
+                maxWidth: 680,
+                padding: EdgeInsets.fromLTRB(16, 0, 16, isLast ? 28 : 12),
+                child: FeedPostCard(key: ValueKey(post.id), post: post),
+              );
+            },
+          ),
       ],
     );
   }
@@ -120,9 +186,8 @@ class _DesktopProfileSidebar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
+        GlassHeroCard(
           padding: const EdgeInsets.all(18),
-          decoration: portalCardDecoration(elevated: true),
           child: user == null
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,6 +291,114 @@ class _DesktopProfileSidebar extends StatelessWidget {
   }
 }
 
+/// Hero kaca ringkas untuk dashboard mobile: sapaan + dua statistik ringkas.
+class _MobileGlassHero extends StatelessWidget {
+  const _MobileGlassHero({required this.onNavigateTab});
+
+  final ValueChanged<int> onNavigateTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = PortalScope.of(context);
+    final user = store.currentUser;
+    final greeting = user == null
+        ? 'Selamat datang di PAMAS'
+        : 'Halo, ${user.name.split(' ').first} 👋';
+    final subtitle = user == null
+        ? 'Portal karier resmi & kabar sesama alumni PAMAS.'
+        : 'Senang melihatmu kembali. Ada kabar baru hari ini.';
+    return GlassHeroCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            greeting,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: headingStyle(17),
+          ),
+          const SizedBox(height: 4),
+          Text(subtitle, style: bodyMutedStyle(size: 12.5)),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _HeroStat(
+                icon: Icons.work_rounded,
+                value: '${store.jobs.length}',
+                label: 'Lowongan aktif',
+                onTap: () => onNavigateTab(1),
+              ),
+              const SizedBox(width: 10),
+              _HeroStat(
+                icon: Icons.forum_rounded,
+                value: '${store.posts.length}',
+                label: 'Kabar Pasukan',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroStat extends StatelessWidget {
+  const _HeroStat({
+    required this.icon,
+    required this.value,
+    required this.label,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.brandSoft,
+            borderRadius: BorderRadius.circular(AppRadius.control),
+            border: Border.all(color: AppColors.brandBorder),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: AppColors.brand),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      value,
+                      style: headingStyle(16, color: AppColors.brand),
+                    ),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: bodyMutedStyle(size: 10.5),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SidebarStatRow extends StatelessWidget {
   const _SidebarStatRow({
     required this.label,
@@ -276,12 +449,8 @@ class _Composer extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = PortalScope.of(context).currentUser;
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      decoration: portalCardDecoration(elevated: true),
       child: Column(
         children: [
           Row(
@@ -305,15 +474,16 @@ class _Composer extends StatelessWidget {
               Expanded(
                 child: InkWell(
                   onTap: () => openCreatePost(context),
-                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  borderRadius: BorderRadius.circular(999),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
-                      vertical: 12,
+                      vertical: 11,
                     ),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.card),
-                      border: Border.all(color: AppColors.border, width: 1.3),
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: Text(
                       user == null
@@ -332,6 +502,8 @@ class _Composer extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: AppColors.divider),
           const SizedBox(height: 4),
           Row(
             children: [

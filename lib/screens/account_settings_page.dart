@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/otp_verification_page.dart';
 import 'package:sambung_app/services/otp_service.dart';
+import 'package:sambung_app/services/whatsapp_bot_otp_service.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
@@ -28,8 +29,14 @@ class AccountSettingsPage extends StatelessWidget {
         title: Text('Pengaturan akun', style: headingStyle(18)),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: EdgeInsets.zero,
         children: [
+          PortalPageFrame(
+            maxWidth: 720,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           if (user.canModerate) ...[
             const _SectionTitle('Akun pengelola'),
             _Card(
@@ -68,7 +75,7 @@ class AccountSettingsPage extends StatelessWidget {
                     ),
                   ),
                   trailing: Text(
-                    user.isAdmin ? 'Akses penuh' : 'Diatur oleh admin',
+                    user.canModerate ? 'Akses penuh' : 'Anggota',
                     style: bodyMutedStyle(size: 12),
                   ),
                 ),
@@ -168,14 +175,18 @@ class AccountSettingsPage extends StatelessWidget {
                   subtitle: Text(
                     user.isStaff
                         ? 'Akun staff, postingan, dan komentarmu dihapus '
-                              'permanen.'
-                        : 'Akun, postingan, dan komentarmu dihapus permanen.',
+                              'permanen setelah verifikasi 2 langkah.'
+                        : 'Akun, postingan, dan komentarmu dihapus permanen '
+                              'setelah verifikasi 2 langkah.',
                   ),
-                  onTap: () => _deleteAccount(context, store),
+                  onTap: () => confirmAndDeleteMyAccount(context),
                 ),
               ],
             ),
           ],
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -244,17 +255,95 @@ class AccountSettingsPage extends StatelessWidget {
     );
   }
 
-  Future<void> _deleteAccount(BuildContext context, PortalStore store) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => const _DeleteAccountDialog(),
+  /// Jalankan alur verifikasi 2 langkah (kata sandi + OTP WhatsApp) sebelum
+  /// menghapus akun sendiri.
+}
+
+Future<({bool confirmed, OtpTicket? ticket})?> _promptTwoStepDelete(
+  BuildContext context, {
+  required String title,
+  required String description,
+}) {
+  return showDialog<({bool confirmed, OtpTicket? ticket})>(
+    context: context,
+    builder: (_) => _DeleteAccountDialog(
+      title: title,
+      description: description,
+    ),
+  );
+}
+
+Future<void> confirmAndDeleteMyAccount(BuildContext context) async {
+  final store = PortalScope.read(context);
+  final me = store.currentUser;
+  if (me == null || me.isAdmin) return;
+  final navigator = Navigator.of(context);
+  final step1 = await _promptTwoStepDelete(
+    context,
+    title: 'Hapus akun permanen?',
+    description:
+        'Akun, postingan, komentar, dan lamaranmu akan dihapus dan tidak '
+        'bisa dikembalikan. Lakukan verifikasi 2 langkah untuk melanjutkan.',
+  );
+  if (step1 == null || !step1.confirmed || !context.mounted) return;
+
+  if (step1.ticket != null) {
+    final otpOk = await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => OtpVerificationPage(
+          otpService: store.otpService,
+          initialTicket: step1.ticket!,
+        ),
+      ),
     );
-    if (ok != true || !context.mounted) return;
-    // Tampilkan pesan sebelum halaman ditutup (context masih valid).
-    showPortalSnackBar(context, 'Akunmu sudah dihapus.');
-    Navigator.of(context).popUntil((route) => route.isFirst);
-    store.deleteMyAccount();
+    if (otpOk != true || !context.mounted) return;
   }
+
+  final res = await store.deleteMyAccount();
+  if (!context.mounted) return;
+  if (!res.ok) {
+    showPortalSnackBar(context, res.error ?? 'Gagal menghapus akun.');
+    return;
+  }
+  showPortalSnackBar(context, 'Akunmu sudah dihapus.');
+  navigator.popUntil((route) => route.isFirst);
+}
+
+Future<bool> confirmAndDeleteMemberByAdmin(
+  BuildContext context,
+  PortalUser target,
+) async {
+  final store = PortalScope.read(context);
+  final navigator = Navigator.of(context);
+  final step1 = await _promptTwoStepDelete(
+    context,
+    title: 'Hapus akun ${target.name}?',
+    description:
+        'Akun ${target.name} beserta postingan, komentar, dan lamarannya akan '
+        'dihapus permanen. Konfirmasi penghapusan lalu verifikasi OTP WhatsApp.',
+  );
+  if (step1 == null || !step1.confirmed || !context.mounted) return false;
+
+  if (step1.ticket != null) {
+    final otpOk = await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => OtpVerificationPage(
+          otpService: store.otpService,
+          initialTicket: step1.ticket!,
+        ),
+      ),
+    );
+    if (otpOk != true || !context.mounted) return false;
+  }
+
+  final res = await store.deleteMemberByAdmin(target.id);
+  if (!context.mounted) return false;
+  if (!res.ok) {
+    showPortalSnackBar(context, res.error ?? 'Gagal menghapus akun.');
+    return false;
+  }
+  showPortalSnackBar(context, 'Akun ${target.name} sudah dihapus.');
+  return true;
 }
 
 class _SectionTitle extends StatelessWidget {
@@ -442,57 +531,141 @@ class _NewContactDialogState extends State<_NewContactDialog> {
 }
 
 class _DeleteAccountDialog extends StatefulWidget {
-  const _DeleteAccountDialog();
+  const _DeleteAccountDialog({
+    required this.title,
+    required this.description,
+  });
+
+  final String title;
+  final String description;
 
   @override
   State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
 }
 
 class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
-  final _controller = TextEditingController();
+  final _confirmController = TextEditingController();
+  bool _checking = false;
+  String? _error;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _confirmController.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final store = PortalScope.read(context);
+    final me = store.currentUser;
+    if (me == null) return;
+    setState(() {
+      _checking = true;
+      _error = null;
+    });
+
+    final phone = normalizePhone(me.whatsapp);
+    if (phone.isEmpty) {
+      if (!mounted) return;
+      Navigator.pop(context, (confirmed: true, ticket: null));
+      return;
+    }
+
+    if (store.userApi == null) {
+      final ticket = await store.otpService.sendCode(
+        OtpChannel.whatsapp,
+        phone,
+        purpose: OtpPurpose.delete,
+      );
+      if (!mounted) return;
+      Navigator.pop(context, (confirmed: true, ticket: ticket));
+      return;
+    }
+
+    try {
+      final ticket = await store.otpService.sendCode(
+        OtpChannel.whatsapp,
+        phone,
+        purpose: OtpPurpose.delete,
+        requestData: {'token': store.authToken ?? ''},
+      );
+      if (!mounted) return;
+      Navigator.pop(context, (confirmed: true, ticket: ticket));
+    } on OtpRequestException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        _error = e.message;
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        _error = 'Server OTP tidak bisa dihubungi. Coba lagi.';
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final confirmed = _controller.text.trim().toUpperCase() == 'HAPUS';
+    final confirmed = _confirmController.text.trim().toUpperCase() == 'HAPUS';
+    final hasPhone =
+        normalizePhone(PortalScope.read(context).currentUser?.whatsapp ?? '')
+            .isNotEmpty;
     return AlertDialog(
-      title: const Text('Hapus akun permanen?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Akun, postingan, komentar, dan lamaranmu akan dihapus dan tidak '
-            'bisa dikembalikan. Ketik HAPUS untuk melanjutkan.',
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('settings-delete-confirm'),
-            controller: _controller,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              hintText: 'HAPUS',
-              border: OutlineInputBorder(),
-              isDense: true,
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.description, style: bodyMutedStyle(size: 13)),
+            const SizedBox(height: 12),
+            Text(
+              'Langkah 1 · Ketik HAPUS untuk konfirmasi',
+              style: headingStyle(13),
             ),
-          ),
-        ],
+            const SizedBox(height: 6),
+            TextField(
+              key: const Key('settings-delete-confirm'),
+              controller: _confirmController,
+              onChanged: (_) => setState(() => _error = null),
+              decoration: InputDecoration(
+                hintText: 'HAPUS',
+                errorText: _error,
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+            if (hasPhone) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Langkah 2: Verifikasi OTP WhatsApp ("PAMAS") akan diminta '
+                'setelah tombol ini ditekan.',
+                style: bodyMutedStyle(size: 12),
+              ),
+            ],
+          ],
+        ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context, false),
+          onPressed: _checking ? null : () => Navigator.pop(context),
           child: const Text('Batal'),
         ),
         FilledButton(
           key: const Key('settings-delete-submit'),
-          onPressed: confirmed ? () => Navigator.pop(context, true) : null,
+          onPressed: (confirmed && !_checking) ? _submit : null,
           style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-          child: const Text('Hapus akun'),
+          child: _checking
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(hasPhone ? 'Lanjut OTP' : 'Hapus akun'),
         ),
       ],
     );

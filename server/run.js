@@ -45,17 +45,28 @@ async function bootstrapIfNeeded() {
 
   const repo = String(process.env.AUTO_UPDATE_REPO || 'Kevinsamt/projectkamp').trim();
   const branch = String(process.env.AUTO_UPDATE_BRANCH || 'deploy').trim();
+  const token = String(process.env.AUTO_UPDATE_TOKEN || process.env.GITHUB_TOKEN || '').trim();
   const url = String(
     process.env.AUTO_UPDATE_TARBALL_URL ||
-      `https://github.com/${repo}/archive/refs/heads/${branch}.tar.gz`,
+      (token
+        ? `https://api.github.com/repos/${repo}/tarball/${branch}`
+        : `https://github.com/${repo}/archive/refs/heads/${branch}.tar.gz`),
   ).trim();
 
-   
   console.log(`[bootstrap] Mengunduh paket PAMAS dari ${repo}@${branch}...`);
   const tmpRoot = join(here, `.tmp-boot-${Date.now()}`);
   const archive = `${tmpRoot}.tar.gz`;
   try {
-    const res = await fetch(url, { redirect: 'follow' });
+    const res = await fetch(url, {
+      redirect: 'follow',
+      headers: token
+        ? {
+            authorization: `Bearer ${token}`,
+            accept: 'application/vnd.github+json',
+            'user-agent': 'pamas-auto-updater',
+          }
+        : {},
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const buf = Buffer.from(await res.arrayBuffer());
     writeFileSync(archive, buf);

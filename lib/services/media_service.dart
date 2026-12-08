@@ -1,7 +1,11 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/services/photo_compress_web.dart'
+    if (dart.library.io) 'package:sambung_app/services/photo_compress_io.dart'
+    as photo;
 import 'package:sambung_app/services/video_platform_web.dart'
     if (dart.library.io) 'package:sambung_app/services/video_platform_io.dart'
     as video;
@@ -15,16 +19,16 @@ abstract final class MediaLimits {
   static const maxPhotos = 10;
   static const maxVideos = 5;
 
-  /// Foto tetap HD: hanya diperkecil bila sisi terpanjang > 2560 px
-  /// (masih di atas Full HD), dengan kualitas JPEG 92.
-  static const photoMaxDimension = 2560.0;
-  static const photoQuality = 92;
+  /// Foto otomatis dikompres ke sisi terpanjang maks 1280 px, kualitas JPEG 78
+  /// agar hemat memori di browser & perangkat.
+  static const photoMaxDimension = 1280.0;
+  static const photoQuality = 78;
 
   /// Video di atas ukuran ini otomatis dikompres ke 720p.
-  static const videoCompressThresholdBytes = 20 * 1024 * 1024;
+  static const videoCompressThresholdBytes = 8 * 1024 * 1024;
 
   /// Video yang tetap lebih besar dari ini (setelah kompresi) ditolak.
-  static const maxVideoBytes = 100 * 1024 * 1024;
+  static const maxVideoBytes = 50 * 1024 * 1024;
 
   static int photoCount(List<PostMedia> media) =>
       media.where((m) => !m.isVideo).length;
@@ -34,18 +38,6 @@ abstract final class MediaLimits {
 
   static bool isWithinLimits(List<PostMedia> media) =>
       photoCount(media) <= maxPhotos && videoCount(media) <= maxVideos;
-}
-
-class PickedImageFile {
-  const PickedImageFile({
-    required this.fileName,
-    required this.bytes,
-    required this.sizeBytes,
-  });
-
-  final String fileName;
-  final Uint8List bytes;
-  final int sizeBytes;
 }
 
 class MediaPickResult {
@@ -63,26 +55,6 @@ class MediaService {
 
   final ImagePicker _picker;
 
-  Future<PickedImageFile?> pickSingleImage({
-    ImageSource source = ImageSource.gallery,
-    double maxDimension = 1600,
-    int quality = 88,
-  }) async {
-    final file = await _picker.pickImage(
-      source: source,
-      maxWidth: maxDimension,
-      maxHeight: maxDimension,
-      imageQuality: quality,
-    );
-    if (file == null) return null;
-    final bytes = await file.readAsBytes();
-    return PickedImageFile(
-      fileName: file.name,
-      bytes: bytes,
-      sizeBytes: bytes.length,
-    );
-  }
-
   Future<MediaPickResult> pickPhotos({required int remaining}) async {
     if (remaining <= 0) {
       return const MediaPickResult(
@@ -90,12 +62,17 @@ class MediaService {
         messages: ['Maksimal ${MediaLimits.maxPhotos} foto per postingan.'],
       );
     }
-    final files = await _picker.pickMultiImage(
-      maxWidth: MediaLimits.photoMaxDimension,
-      maxHeight: MediaLimits.photoMaxDimension,
-      imageQuality: MediaLimits.photoQuality,
-      limit: remaining,
-    );
+    // Di web, image_picker_for_web ImageResizer memakai double-canvas + revokeObjectURL;
+    // biarkan pickMultiImage mengambil file mentah lalu dikompres satu kali oleh
+    // photo.compressPhoto agar lebih stabil di semua browser.
+    final files = kIsWeb
+        ? await _picker.pickMultiImage(limit: remaining)
+        : await _picker.pickMultiImage(
+            maxWidth: MediaLimits.photoMaxDimension,
+            maxHeight: MediaLimits.photoMaxDimension,
+            imageQuality: MediaLimits.photoQuality,
+            limit: remaining,
+          );
     final messages = <String>[];
     var selected = files;
     if (files.length > remaining) {
@@ -106,14 +83,42 @@ class MediaService {
       );
     }
     final media = <PostMedia>[];
+    var totalBefore = 0;
+    var totalAfter = 0;
+    var compressedCount = 0;
     for (final file in selected) {
-      final bytes = await file.readAsBytes();
+      final Uint8List raw;
+      try {
+        raw = await file.readAsBytes();
+      } on Object {
+        messages.add('Gagal membaca ${file.name}.');
+        continue;
+      }
+      if (raw.isEmpty) {
+        messages.add('File ${file.name} kosong.');
+        continue;
+      }
+      final optimized = await photo.compressPhoto(
+        raw,
+        maxDimension: MediaLimits.photoMaxDimension.toInt(),
+        quality: MediaLimits.photoQuality,
+      );
+      totalBefore += raw.length;
+      totalAfter += optimized.length;
+      if (optimized.length < raw.length) compressedCount++;
       media.add(
         PostMedia(
           type: PostMediaType.image,
-          bytes: bytes,
-          sizeBytes: bytes.length,
+          bytes: optimized,
+          sizeBytes: optimized.length,
+          originalSizeBytes: optimized.length < raw.length ? raw.length : null,
         ),
+      );
+    }
+    if (compressedCount > 0) {
+      messages.add(
+        '$compressedCount foto dikompres ${formatBytes(totalBefore)} → '
+        '${formatBytes(totalAfter)}.',
       );
     }
     return MediaPickResult(media, messages: messages);

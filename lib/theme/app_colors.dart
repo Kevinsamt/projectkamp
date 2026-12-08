@@ -1,34 +1,42 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-/// Palet PAMAS: satu warna merah merek + abu-abu netral.
+/// Palet PAMAS "Crimson Glass": merah merek hangat + aksen teal + permukaan
+/// krem lembut, dengan lapisan kaca (glassmorphism) untuk navigasi & hero.
 ///
 /// Ganti kode merah merek cukup di [brand]; seluruh layar memakai token ini.
 abstract final class AppColors {
-  static const background = Color(0xFFF7F8FA);
+  // Permukaan hangat (Surface #FFF8F7 pada spesifikasi Crimson Glass).
+  static const background = Color(0xFFFBF5F5);
   static const surface = Colors.white;
-  static const surfaceMuted = Color(0xFFF1F3F6);
-  static const border = Color(0xFFE2E6EC);
-  static const divider = Color(0xFFECEFF3);
+  static const surfaceMuted = Color(0xFFF6EDED);
+  static const border = Color(0xFFEBDFDF);
+  static const divider = Color(0xFFF2E8E8);
 
-  /// Merah merek: header, tombol, ikon aktif, tautan.
-  static const brand = Color(0xFFC62828);
-  static const brandDark = Color(0xFF991B1B);
+  /// Merah merek Crimson: header, tombol, ikon aktif, tautan.
+  static const brand = Color(0xFFA10019);
+  static const brandDark = Color(0xFF78000F);
 
   /// Alias [brand] untuk ikon/tautan/sorotan.
   static const accent = brand;
 
   /// Latar merah sangat muda (avatar, chip terpilih, pesan info).
-  static const brandSoft = Color(0xFFFEF2F2);
-  static const brandBorder = Color(0xFFFECACA);
+  static const brandSoft = Color(0xFFFFF0EF);
+  static const brandBorder = Color(0xFFF6D3CF);
   static const bannerDark = brand;
   static const bannerLight = brandSoft;
 
-  static const textPrimary = Color(0xFF0F172A);
-  static const textSecondary = Color(0xFF475569);
-  static const textMuted = Color(0xFF64748B);
+  /// Aksen teal (Tertiary #005473) untuk detail sekunder & kedalaman.
+  static const teal = Color(0xFF005473);
+  static const tealSoft = Color(0xFFE1F0F5);
+  static const tealBorder = Color(0xFFBFE0EA);
 
-  static const tagBg = Color(0xFFF1F5F9);
-  static const tagText = Color(0xFF334155);
+  static const textPrimary = Color(0xFF1F1113);
+  static const textSecondary = Color(0xFF6A5759);
+  static const textMuted = Color(0xFF917E80);
+
+  static const tagBg = Color(0xFFF4ECEC);
+  static const tagText = Color(0xFF4A3A3C);
 
   // Warna status (sengaja bukan merah agar tidak tertukar dengan merek).
   static const blue = Color(0xFF1D4ED8);
@@ -40,99 +48,14 @@ abstract final class AppColors {
   static const amberSoft = Color(0xFFFFFBEB);
   static const danger = Color(0xFFDC2626);
   static const dangerSoft = Color(0xFFFEF2F2);
-  static const teal = Color(0xFF0F766E);
 
-  static AppPalette of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? AppPalette.dark
-      : AppPalette.light;
-}
-
-class AppPalette {
-  const AppPalette({
-    required this.background,
-    required this.surface,
-    required this.border,
-    required this.divider,
-    required this.accent,
-    required this.primaryAction,
-    required this.sageSoft,
-    required this.sageBorder,
-    required this.blueSoft,
-    required this.emeraldSoft,
-    required this.amberSoft,
-    required this.tagBg,
-    required this.tagText,
-    required this.textPrimary,
-    required this.textSecondary,
-    required this.textMuted,
-  });
-
-  static const light = AppPalette(
-    background: AppColors.background,
-    surface: AppColors.surface,
-    border: AppColors.border,
-    divider: AppColors.divider,
-    accent: AppColors.accent,
-    primaryAction: AppColors.brand,
-    sageSoft: AppColors.brandSoft,
-    sageBorder: AppColors.brandBorder,
-    blueSoft: AppColors.blueSoft,
-    emeraldSoft: AppColors.emeraldSoft,
-    amberSoft: AppColors.amberSoft,
-    tagBg: AppColors.tagBg,
-    tagText: AppColors.tagText,
-    textPrimary: AppColors.textPrimary,
-    textSecondary: AppColors.textSecondary,
-    textMuted: AppColors.textMuted,
-  );
-
-  static const dark = AppPalette(
-    background: Color(0xFF111318),
-    surface: Color(0xFF1C1F26),
-    border: Color(0xFF343842),
-    divider: Color(0xFF2A2E37),
-    accent: Color(0xFFFF7777),
-    primaryAction: Color(0xFFC62828),
-    sageSoft: Color(0xFF3A2529),
-    sageBorder: Color(0xFF63383D),
-    blueSoft: Color(0xFF1D2D45),
-    emeraldSoft: Color(0xFF17362E),
-    amberSoft: Color(0xFF3A3020),
-    tagBg: Color(0xFF2B2F38),
-    tagText: Color(0xFFE4E4E7),
-    textPrimary: Color(0xFFF4F4F5),
-    textSecondary: Color(0xFFB4B7C0),
-    textMuted: Color(0xFF858A96),
-  );
-
-  final Color background;
-  final Color surface;
-  final Color border;
-  final Color divider;
-  final Color accent;
-  final Color primaryAction;
-  final Color sageSoft;
-  final Color sageBorder;
-  final Color blueSoft;
-  final Color emeraldSoft;
-  final Color amberSoft;
-  final Color tagBg;
-  final Color tagText;
-  final Color textPrimary;
-  final Color textSecondary;
-  final Color textMuted;
-
-  TextStyle headingStyle(double size) => TextStyle(
-    fontSize: size,
-    fontWeight: FontWeight.w800,
-    color: textPrimary,
-    letterSpacing: -0.5,
-    height: 1.18,
-  );
-
-  TextStyle bodyMutedStyle({double size = 13, Color? color}) =>
-      TextStyle(fontSize: size, color: color ?? textSecondary, height: 1.45);
+  // --- Lapisan kaca (glassmorphism) ---
+  /// Isian tembus pandang untuk panel kaca di atas konten yang menggulir.
+  static const glassFill = Color(0xCCFFFFFF);
+  /// Sorot tepi atas panel kaca (highlight putih tipis).
+  static const glassBorder = Color(0x80FFFFFF);
+  /// Bayangan lembut kemerahan untuk panel terangkat.
+  static const glassShadow = Color(0x1A5A0C16);
 }
 
 /// Skala sudut membulat, satu untuk seluruh aplikasi:
@@ -159,12 +82,12 @@ BoxDecoration portalCardDecoration({
   boxShadow: elevated
       ? const [
           BoxShadow(
-            color: Color(0x0A0F172A),
-            blurRadius: 16,
-            offset: Offset(0, 4),
+            color: Color(0x14000000),
+            blurRadius: 22,
+            offset: Offset(0, 10),
           ),
           BoxShadow(
-            color: Color(0x050F172A),
+            color: Color(0x0A5A0C16),
             blurRadius: 4,
             offset: Offset(0, 1),
           ),
@@ -172,13 +95,60 @@ BoxDecoration portalCardDecoration({
       : null,
 );
 
+/// Dekorasi panel kaca ringan (lapisan tembus pandang + sorot tepi + bayangan),
+/// tanpa blur agar hemat render di web.
+BoxDecoration portalGlassDecoration({
+  double radius = AppRadius.card,
+  Color tint = AppColors.glassFill,
+  bool elevated = true,
+}) => BoxDecoration(
+  color: tint,
+  borderRadius: BorderRadius.circular(radius),
+  border: Border.all(color: AppColors.glassBorder),
+  boxShadow: elevated
+      ? const [
+          BoxShadow(
+            color: AppColors.glassShadow,
+            blurRadius: 28,
+            offset: Offset(0, 14),
+          ),
+        ]
+      : null,
+);
+
+BoxDecoration portalHeroDecoration({double radius = AppRadius.card}) =>
+    BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFB4042A), AppColors.brand, AppColors.brandDark],
+        stops: [0.0, 0.45, 1.0],
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x33A10019),
+          blurRadius: 26,
+          offset: Offset(0, 12),
+        ),
+      ],
+    );
+
+/// Lapisan sheen diagonal untuk ditumpuk di atas hero merah agar tak "polos".
+const Gradient kHeroSheen = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0x26FFFFFF), Color(0x00FFFFFF), Color(0x14000000)],
+  stops: [0.0, 0.5, 1.0],
+);
+
 TextStyle headingStyle(double size, {Color color = AppColors.textPrimary}) =>
-    TextStyle(
+    GoogleFonts.mulish(
       fontSize: size,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w800,
       color: color,
-      letterSpacing: size >= 24 ? -0.55 : -0.3,
-      height: 1.22,
+      letterSpacing: size >= 24 ? -0.6 : -0.3,
+      height: 1.2,
     );
 
 TextStyle bodyMutedStyle({

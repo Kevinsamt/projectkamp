@@ -1,6 +1,31 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+
+const _monthsId = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+];
+
+/// Ubah waktu epoch (ms) menjadi label relatif Bahasa Indonesia yang dihitung
+/// ulang setiap kali data dibaca — jadi "Baru saja" ikut menua jadi "5 jam
+/// lalu", "Kemarin", dst. [raw] dipakai sebagai cadangan bila [ms] kosong
+/// (mis. data lama sebelum timestamp disimpan).
+String relativeLabelFromMs(int ms, {String raw = ''}) {
+  if (ms <= 0) return raw.isEmpty ? 'Baru saja' : raw;
+  final then = DateTime.fromMillisecondsSinceEpoch(ms);
+  final diff = DateTime.now().difference(then);
+  if (diff.isNegative || diff.inSeconds < 60) return 'Baru saja';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
+  if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+  if (diff.inDays == 1) return 'Kemarin';
+  if (diff.inDays < 7) return '${diff.inDays} hari lalu';
+  final y = DateTime.now().year == then.year ? '' : ' ${then.year}';
+  return '${then.day} ${_monthsId[then.month - 1]}$y';
+}
+
+int _msOf(Object? v) => (v is num) ? v.toInt() : 0;
 
 enum JobBadgeType { officialPartner, alumniReferral }
 
@@ -54,135 +79,123 @@ extension GenderLabel on Gender {
 /// Pilihan jenjang pendidikan terakhir.
 const educationLevels = ['SMA/SMK', 'D3', 'D4', 'S1', 'S2', 'S3'];
 
-enum DocumentType { cv, skck, ktp, kk, certificate }
+enum UserDocumentKind { cv, portfolio, certificate }
 
-extension DocumentTypeDetails on DocumentType {
+extension UserDocumentKindLabel on UserDocumentKind {
   String get label => switch (this) {
-    DocumentType.cv => 'CV',
-    DocumentType.skck => 'SKCK',
-    DocumentType.ktp => 'KTP',
-    DocumentType.kk => 'Kartu Keluarga',
-    DocumentType.certificate => 'Sertifikat',
+    UserDocumentKind.cv => 'CV / Resume',
+    UserDocumentKind.portfolio => 'Portofolio',
+    UserDocumentKind.certificate => 'Sertifikat',
   };
-
-  String get shortLabel => switch (this) {
-    DocumentType.cv => 'CV',
-    DocumentType.skck => 'SKCK',
-    DocumentType.ktp => 'KTP',
-    DocumentType.kk => 'KK',
-    DocumentType.certificate => 'Sertifikat',
-  };
-
-  String get helperText => switch (this) {
-    DocumentType.cv => 'Unggah CV terbaru untuk melamar pekerjaan.',
-    DocumentType.skck => 'Dokumen SKCK untuk keperluan verifikasi.',
-    DocumentType.ktp => 'Foto/scan KTP yang terbaca jelas.',
-    DocumentType.kk => 'Foto/scan Kartu Keluarga yang terbaca jelas.',
-    DocumentType.certificate => 'Sertifikat pendidikan atau pelatihan.',
-  };
-
-  bool get allowMultiple => this == DocumentType.certificate;
 }
 
-class ProfileDocument {
-  const ProfileDocument({
+/// Dokumen karier anggota: CV, portofolio, atau sertifikat (berkas atau tautan).
+class UserDocument {
+  const UserDocument({
     required this.id,
-    required this.type,
-    required this.fileName,
-    required this.uploadedAt,
-    this.title = '',
-    this.bytes,
+    required this.kind,
+    required this.title,
+    this.fileName = '',
+    this.mimeType = '',
     this.sizeBytes = 0,
+    this.url = '',
+    this.data = '',
+    this.uploadedAt = '',
+    this.hasData = false,
   });
 
   final String id;
-  final DocumentType type;
-  final String fileName;
+  final UserDocumentKind kind;
   final String title;
-  final String uploadedAt;
-  final Uint8List? bytes;
+  final String fileName;
+  final String mimeType;
   final int sizeBytes;
-}
+  final String url;
+  final String data;
+  final String uploadedAt;
+  final bool hasData;
 
-class SocialLinks {
-  const SocialLinks({
-    this.linkedin = '',
-    this.instagram = '',
-    this.github = '',
-    this.website = '',
-  });
+  bool get isLinkOnly => url.isNotEmpty && data.isEmpty && !hasData;
+  bool get hasFile => data.isNotEmpty || hasData || fileName.isNotEmpty;
+  bool get isImage => mimeType.startsWith('image/');
+  bool get isPdf =>
+      mimeType == 'application/pdf' ||
+      fileName.toLowerCase().endsWith('.pdf');
 
-  final String linkedin;
-  final String instagram;
-  final String github;
-  final String website;
-}
+  UserDocument copyWith({
+    UserDocumentKind? kind,
+    String? title,
+    String? fileName,
+    String? mimeType,
+    int? sizeBytes,
+    String? url,
+    String? data,
+    String? uploadedAt,
+    bool? hasData,
+  }) => UserDocument(
+    id: id,
+    kind: kind ?? this.kind,
+    title: title ?? this.title,
+    fileName: fileName ?? this.fileName,
+    mimeType: mimeType ?? this.mimeType,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    url: url ?? this.url,
+    data: data ?? this.data,
+    uploadedAt: uploadedAt ?? this.uploadedAt,
+    hasData: hasData ?? this.hasData,
+  );
 
-class WorkExperience {
-  const WorkExperience({
-    required this.id,
-    required this.role,
-    required this.company,
-    required this.period,
-    this.description = '',
-  });
+  Map<String, dynamic> toJson({bool includeData = true}) => {
+    'id': id,
+    'kind': kind.name,
+    'title': title,
+    if (fileName.isNotEmpty) 'fileName': fileName,
+    if (mimeType.isNotEmpty) 'mimeType': mimeType,
+    if (sizeBytes > 0) 'sizeBytes': sizeBytes,
+    if (url.isNotEmpty) 'url': url,
+    if (uploadedAt.isNotEmpty) 'uploadedAt': uploadedAt,
+    if (includeData && data.isNotEmpty) 'data': data,
+    if (hasData || data.isNotEmpty) 'hasData': true,
+  };
 
-  final String id;
-  final String role;
-  final String company;
-  final String period;
-  final String description;
-}
-
-enum SupportChannel { staff, admin }
-
-extension SupportChannelDetails on SupportChannel {
-  String get title =>
-      this == SupportChannel.staff ? 'Chat Staff' : 'Chat Admin';
-  String get roleTitle => this == SupportChannel.staff ? 'Staff' : 'Admin';
-  String get description => this == SupportChannel.staff
-      ? 'Bantuan dokumen, karier, lowongan, dan pelatihan.'
-      : 'Bantuan akun, OTP, moderasi, dan kendala sistem.';
-  String get responseEstimate =>
-      this == SupportChannel.staff ? 'Tim Staff PAMAS' : 'Tim Admin PAMAS';
-}
-
-class SupportMessage {
-  const SupportMessage({
-    required this.id,
-    required this.userId,
-    required this.channel,
-    required this.senderName,
-    required this.text,
-    required this.isFromTeam,
-    required this.sentAt,
-  });
-
-  final String id;
-  final String userId;
-  final SupportChannel channel;
-  final String senderName;
-  final String text;
-  final bool isFromTeam;
-  final DateTime sentAt;
-
-  String get timestampLabel =>
-      '${sentAt.hour.toString().padLeft(2, '0')}:${sentAt.minute.toString().padLeft(2, '0')}';
-}
-
-class SupportThread {
-  const SupportThread({
-    required this.userId,
-    required this.userName,
-    required this.lastMessage,
-  });
-
-  final String userId;
-  final String userName;
-  final SupportMessage lastMessage;
+  factory UserDocument.fromJson(Map<String, dynamic> json) {
+    final kindName = '${json['kind'] ?? 'cv'}';
+    final rawData = json['data'] is String ? json['data'] as String : '';
+    final rawSize = json['sizeBytes'];
+    return UserDocument(
+      id: '${json['id'] ?? ''}',
+      kind: UserDocumentKind.values.firstWhere(
+        (k) => k.name == kindName,
+        orElse: () => UserDocumentKind.cv,
+      ),
+      title: '${json['title'] ?? ''}',
+      fileName: '${json['fileName'] ?? ''}',
+      mimeType: '${json['mimeType'] ?? ''}',
+      sizeBytes: rawSize is num ? rawSize.toInt() : 0,
+      url: '${json['url'] ?? ''}',
+      data: rawData,
+      uploadedAt: '${json['uploadedAt'] ?? ''}',
+      hasData: json['hasData'] == true || rawData.isNotEmpty,
+    );
+  }
 }
 
 /// Anggota PAMAS (Pasukan Alumni & Mahasiswa Sofyan Tan).
+/// Satu item portofolio anggota: judul karya/proyek dan tautannya.
+class PortfolioItem {
+  const PortfolioItem({required this.title, required this.url});
+
+  final String title;
+  final String url;
+
+  Map<String, dynamic> toJson() => {'title': title, 'url': url};
+
+  factory PortfolioItem.fromJson(Map<String, dynamic> json) => PortfolioItem(
+    title: '${json['title'] ?? ''}',
+    url: '${json['url'] ?? ''}',
+  );
+}
+
 class PortalUser {
   const PortalUser({
     required this.id,
@@ -192,7 +205,6 @@ class PortalUser {
     required this.role,
     this.university = '',
     this.status = AccountStatus.active,
-    bool? isVerified,
     this.gender,
     this.birthPlace = '',
     this.birthDate,
@@ -204,20 +216,12 @@ class PortalUser {
     this.skills = '',
     this.workPreference = '',
     this.summary = '',
-    this.nim = '',
-    this.graduationOrigin = '',
-    this.bio = '',
-    this.avatarBytes,
-    this.socialLinks = const SocialLinks(),
-    this.workExperiences = const [],
-    this.documents = const [],
+    this.portfolio = const [],
     this.notifyLikes = true,
     this.notifyComments = true,
     this.showInSearch = true,
-  }) : isVerified =
-           isVerified ??
-           (status == AccountStatus.active ||
-               status == AccountStatus.restricted);
+    this.documents = const [],
+  });
 
   final String id;
   final String name;
@@ -228,7 +232,6 @@ class PortalUser {
   /// Universitas asal, tampil di bawah nama pada postingan & profil.
   final String university;
   final AccountStatus status;
-  final bool isVerified;
 
   // Data diri — tanggal lahir & jenis kelamin hanya terlihat oleh pemilik
   // akun dan staff/admin, tidak di profil publik.
@@ -261,13 +264,9 @@ class PortalUser {
 
   /// Ringkasan kualifikasi singkat.
   final String summary;
-  final String nim;
-  final String graduationOrigin;
-  final String bio;
-  final Uint8List? avatarBytes;
-  final SocialLinks socialLinks;
-  final List<WorkExperience> workExperiences;
-  final List<ProfileDocument> documents;
+
+  /// Tautan karya/proyek untuk CV & profil (judul + URL).
+  final List<PortfolioItem> portfolio;
 
   // Pengaturan akun (diatur anggota sendiri).
   final bool notifyLikes;
@@ -275,6 +274,9 @@ class PortalUser {
 
   /// Muncul di pencarian anggota. Profil tetap bisa dibuka dari postingan.
   final bool showInSearch;
+
+  /// Dokumen karier: CV, portofolio, dan sertifikat anggota.
+  final List<UserDocument> documents;
 
   bool get isAdmin => role == UserRole.admin;
   bool get isStaff => role == UserRole.staff;
@@ -297,7 +299,6 @@ class PortalUser {
     UserRole? role,
     String? university,
     AccountStatus? status,
-    bool? isVerified,
     Gender? gender,
     String? birthPlace,
     DateTime? birthDate,
@@ -309,17 +310,11 @@ class PortalUser {
     String? skills,
     String? workPreference,
     String? summary,
-    String? nim,
-    String? graduationOrigin,
-    String? bio,
-    Uint8List? avatarBytes,
-    bool clearAvatarBytes = false,
-    SocialLinks? socialLinks,
-    List<WorkExperience>? workExperiences,
-    List<ProfileDocument>? documents,
+    List<PortfolioItem>? portfolio,
     bool? notifyLikes,
     bool? notifyComments,
     bool? showInSearch,
+    List<UserDocument>? documents,
   }) {
     return PortalUser(
       id: id,
@@ -329,7 +324,6 @@ class PortalUser {
       role: role ?? this.role,
       university: university ?? this.university,
       status: status ?? this.status,
-      isVerified: isVerified ?? this.isVerified,
       gender: gender ?? this.gender,
       birthPlace: birthPlace ?? this.birthPlace,
       birthDate: birthDate ?? this.birthDate,
@@ -341,16 +335,11 @@ class PortalUser {
       skills: skills ?? this.skills,
       workPreference: workPreference ?? this.workPreference,
       summary: summary ?? this.summary,
-      nim: nim ?? this.nim,
-      graduationOrigin: graduationOrigin ?? this.graduationOrigin,
-      bio: bio ?? this.bio,
-      avatarBytes: clearAvatarBytes ? null : avatarBytes ?? this.avatarBytes,
-      socialLinks: socialLinks ?? this.socialLinks,
-      workExperiences: workExperiences ?? this.workExperiences,
-      documents: documents ?? this.documents,
+      portfolio: portfolio ?? this.portfolio,
       notifyLikes: notifyLikes ?? this.notifyLikes,
       notifyComments: notifyComments ?? this.notifyComments,
       showInSearch: showInSearch ?? this.showInSearch,
+      documents: documents ?? this.documents,
     );
   }
 
@@ -361,7 +350,6 @@ class PortalUser {
     'whatsapp': whatsapp,
     'role': role.name,
     'status': status.name,
-    'isVerified': isVerified,
     'university': university,
     if (gender != null) 'gender': gender!.name,
     'birthPlace': birthPlace,
@@ -374,11 +362,12 @@ class PortalUser {
     'skills': skills,
     'workPreference': workPreference,
     'summary': summary,
-    'nim': nim,
-    'graduationOrigin': graduationOrigin,
+    'portfolio': [for (final p in portfolio) p.toJson()],
     'notifyLikes': notifyLikes,
     'notifyComments': notifyComments,
     'showInSearch': showInSearch,
+    if (documents.isNotEmpty)
+      'documents': [for (final d in documents) d.toJson()],
   };
 
   factory PortalUser.fromJson(Map<String, dynamic> json) {
@@ -399,9 +388,6 @@ class PortalUser {
         (s) => s.name == statusName,
         orElse: () => AccountStatus.active,
       ),
-      isVerified: json['isVerified'] is bool
-          ? json['isVerified'] as bool
-          : null,
       university: '${json['university'] ?? ''}',
       gender: genderName == 'lakiLaki'
           ? Gender.lakiLaki
@@ -420,11 +406,17 @@ class PortalUser {
       skills: '${json['skills'] ?? ''}',
       workPreference: '${json['workPreference'] ?? ''}',
       summary: '${json['summary'] ?? ''}',
-      nim: '${json['nim'] ?? ''}',
-      graduationOrigin: '${json['graduationOrigin'] ?? ''}',
+      portfolio: [
+        for (final p in (json['portfolio'] as List<dynamic>?) ?? const [])
+          if (p is Map<String, dynamic>) PortfolioItem.fromJson(p),
+      ],
       notifyLikes: json['notifyLikes'] != false,
       notifyComments: json['notifyComments'] != false,
       showInSearch: json['showInSearch'] != false,
+      documents: [
+        for (final d in (json['documents'] as List<dynamic>?) ?? const [])
+          if (d is Map<String, dynamic>) UserDocument.fromJson(d),
+      ],
     );
   }
 }
@@ -472,6 +464,8 @@ class CompanyInfo {
     required this.logoText,
     required this.logoSubtext,
     required this.logoColor,
+    this.mouNumber = '',
+    this.logoImage = '',
   });
 
   final String id;
@@ -489,6 +483,53 @@ class CompanyInfo {
   final String logoText;
   final String logoSubtext;
   final Color logoColor;
+  final String mouNumber;
+  final String logoImage;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'industry': industry,
+    'location': location,
+    'address': address,
+    'employeeCount': employeeCount,
+    'foundedYear': foundedYear,
+    'website': website,
+    'about': about,
+    'alumniCount': alumniCount,
+    'isOfficialPartner': isOfficialPartner,
+    'badgeLabel': badgeLabel,
+    'mouNumber': mouNumber,
+    'logoText': logoText,
+    'logoSubtext': logoSubtext,
+    'logoColor': logoColor.toARGB32(),
+    'logoImage': logoImage,
+  };
+
+  factory CompanyInfo.fromJson(Map<String, dynamic> json) {
+    final colorRaw = json['logoColor'];
+    final colorVal = colorRaw is num ? colorRaw.toInt() : 0xFFC62828;
+    final alumniRaw = json['alumniCount'];
+    return CompanyInfo(
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      industry: (json['industry'] as String?) ?? 'Umum',
+      location: (json['location'] as String?) ?? '',
+      address: (json['address'] as String?) ?? '',
+      employeeCount: (json['employeeCount'] as String?) ?? '-',
+      foundedYear: (json['foundedYear'] as String?) ?? '-',
+      website: (json['website'] as String?) ?? '-',
+      about: (json['about'] as String?) ?? '',
+      alumniCount: alumniRaw is num ? alumniRaw.toInt() : 0,
+      isOfficialPartner: (json['isOfficialPartner'] as bool?) ?? true,
+      badgeLabel: (json['badgeLabel'] as String?) ?? 'Mitra Resmi MoU',
+      mouNumber: (json['mouNumber'] as String?) ?? '',
+      logoText: (json['logoText'] as String?) ?? 'PT',
+      logoSubtext: (json['logoSubtext'] as String?) ?? '',
+      logoColor: Color(colorVal),
+      logoImage: (json['logoImage'] as String?) ?? '',
+    );
+  }
 }
 
 class JobItem {
@@ -510,6 +551,8 @@ class JobItem {
     required this.requirements,
     required this.benefits,
     this.verified = true,
+    this.logoImage = '',
+    this.flyerData = '',
   });
 
   final String id;
@@ -529,35 +572,48 @@ class JobItem {
   final List<String> requirements;
   final List<String> benefits;
   final bool verified;
+  final String logoImage;
+
+  /// Flyer/desain lowongan (base64 gambar terkompres), opsional. Diunggah staff.
+  final String flyerData;
 
   JobItem copyWith({
     String? title,
+    String? company,
     String? location,
     String? workType,
     String? workMode,
     String? postedAgo,
+    String? badgeLabel,
+    String? logoText,
+    String? logoSubtext,
+    Color? logoColor,
+    String? logoImage,
     String? description,
     List<String>? requirements,
     List<String>? benefits,
+    String? flyerData,
   }) {
     return JobItem(
       id: id,
       companyId: companyId,
       title: title ?? this.title,
-      company: company,
+      company: company ?? this.company,
       location: location ?? this.location,
       workType: workType ?? this.workType,
       workMode: workMode ?? this.workMode,
       postedAgo: postedAgo ?? this.postedAgo,
       badgeType: badgeType,
-      badgeLabel: badgeLabel,
-      logoText: logoText,
-      logoSubtext: logoSubtext,
-      logoColor: logoColor,
+      badgeLabel: badgeLabel ?? this.badgeLabel,
+      logoText: logoText ?? this.logoText,
+      logoSubtext: logoSubtext ?? this.logoSubtext,
+      logoColor: logoColor ?? this.logoColor,
+      logoImage: logoImage ?? this.logoImage,
       description: description ?? this.description,
       requirements: requirements ?? this.requirements,
       benefits: benefits ?? this.benefits,
       verified: verified,
+      flyerData: flyerData ?? this.flyerData,
     );
   }
 
@@ -575,10 +631,12 @@ class JobItem {
     'logoText': logoText,
     'logoSubtext': logoSubtext,
     'logoColor': logoColor.toARGB32(),
+    'logoImage': logoImage,
     'description': description,
     'requirements': requirements,
     'benefits': benefits,
     'verified': verified,
+    'flyerData': flyerData,
   };
 
   factory JobItem.fromJson(Map<String, dynamic> json) {
@@ -592,7 +650,10 @@ class JobItem {
       location: '${json['location'] ?? ''}',
       workType: '${json['workType'] ?? 'Full-time'}',
       workMode: '${json['workMode'] ?? 'On-site'}',
-      postedAgo: '${json['postedAgo'] ?? 'Baru saja'}',
+      postedAgo: relativeLabelFromMs(
+        _msOf(json['postedAtMs']),
+        raw: '${json['postedAgo'] ?? 'Baru saja'}',
+      ),
       badgeType: JobBadgeType.values.firstWhere(
         (b) => b.name == badgeName,
         orElse: () => JobBadgeType.officialPartner,
@@ -601,6 +662,7 @@ class JobItem {
       logoText: '${json['logoText'] ?? ''}',
       logoSubtext: '${json['logoSubtext'] ?? ''}',
       logoColor: Color(colorRaw is int ? colorRaw : 0xFF0D253F),
+      logoImage: '${json['logoImage'] ?? ''}',
       description: '${json['description'] ?? ''}',
       requirements: [
         for (final r in (json['requirements'] as List<dynamic>?) ?? const [])
@@ -610,7 +672,18 @@ class JobItem {
         for (final b in (json['benefits'] as List<dynamic>?) ?? const []) '$b',
       ],
       verified: json['verified'] != false,
+      flyerData: '${json['flyerData'] ?? ''}',
     );
+  }
+}
+
+/// Decode gambar base64 (flyer dsb.) jadi bytes; null bila kosong/tak valid.
+Uint8List? decodeBase64Image(String data) {
+  if (data.isEmpty) return null;
+  try {
+    return base64Decode(data);
+  } on FormatException {
+    return null;
   }
 }
 
@@ -654,7 +727,10 @@ class FeedComment {
     authorId: '${json['authorId'] ?? ''}',
     authorName: '${json['authorName'] ?? ''}',
     text: '${json['text'] ?? ''}',
-    createdAgo: '${json['createdAgo'] ?? ''}',
+    createdAgo: relativeLabelFromMs(
+      _msOf(json['createdAtMs']),
+      raw: '${json['createdAgo'] ?? ''}',
+    ),
   );
 }
 
@@ -698,12 +774,36 @@ class PostMedia {
   bool get wasCompressed =>
       originalSizeBytes != null && originalSizeBytes! > sizeBytes;
 
-  Map<String, dynamic> toJson() => {'type': type.name, 'assetPath': ?assetPath};
+  Map<String, dynamic> toJson() {
+    final canSendInline =
+        !isVideo &&
+        bytes != null &&
+        bytes!.isNotEmpty &&
+        bytes!.length <= 700 * 1024;
+    return {
+      'type': type.name,
+      'assetPath': ?assetPath,
+      if (canSendInline) 'data': base64Encode(bytes!),
+    };
+  }
 
-  factory PostMedia.fromJson(Map<String, dynamic> json) => PostMedia(
-    type: json['type'] == 'video' ? PostMediaType.video : PostMediaType.image,
-    assetPath: json['assetPath'] as String?,
-  );
+  factory PostMedia.fromJson(Map<String, dynamic> json) {
+    Uint8List? decoded;
+    final rawData = json['data'];
+    if (rawData is String && rawData.isNotEmpty) {
+      try {
+        decoded = base64Decode(rawData);
+      } on FormatException {
+        decoded = null;
+      }
+    }
+    return PostMedia(
+      type: json['type'] == 'video' ? PostMediaType.video : PostMediaType.image,
+      assetPath: json['assetPath'] as String?,
+      bytes: decoded,
+      sizeBytes: decoded?.length ?? 0,
+    );
+  }
 }
 
 String formatBytes(int bytes) {
@@ -763,7 +863,9 @@ class FeedPost {
     'comments': [for (final c in comments) c.toJson()],
     'media': [
       for (final m in media)
-        if (m.assetPath != null) m.toJson(),
+        if (m.assetPath != null ||
+            (!m.isVideo && m.bytes != null && m.bytes!.length <= 700 * 1024))
+          m.toJson(),
     ],
   };
 
@@ -774,7 +876,10 @@ class FeedPost {
       authorId: '${json['authorId'] ?? ''}',
       authorName: '${json['authorName'] ?? ''}',
       content: '${json['content'] ?? ''}',
-      createdAgo: '${json['createdAgo'] ?? ''}',
+      createdAgo: relativeLabelFromMs(
+        _msOf(json['createdAtMs']),
+        raw: '${json['createdAgo'] ?? ''}',
+      ),
       category: PostCategory.values.firstWhere(
         (c) => c.name == catName,
         orElse: () => PostCategory.berbagi,
@@ -788,7 +893,9 @@ class FeedPost {
       ],
       media: [
         for (final m in (json['media'] as List<dynamic>?) ?? const [])
-          if (m is Map<String, dynamic> && m['assetPath'] != null)
+          if (m is Map<String, dynamic> &&
+              (m['assetPath'] != null ||
+                  (m['data'] is String && (m['data'] as String).isNotEmpty)))
             PostMedia.fromJson(m),
       ],
     );
@@ -807,6 +914,9 @@ enum NotificationType {
 
   /// Akun diverifikasi / dibatasi, atau postingan dihapus admin.
   moderation,
+
+  /// Pengumuman prioritas: lowongan atau pelatihan baru dari admin/staff.
+  announcement,
 }
 
 /// Alasan yang bisa dipilih saat melaporkan postingan.
@@ -929,10 +1039,146 @@ class AppNotification {
         orElse: () => NotificationType.like,
       ),
       message: '${json['message'] ?? ''}',
-      createdAgo: '${json['createdAgo'] ?? ''}',
+      createdAgo: relativeLabelFromMs(
+        _msOf(json['createdAtMs']),
+        raw: '${json['createdAgo'] ?? ''}',
+      ),
       postId: json['postId'] as String?,
       jobId: json['jobId'] as String?,
       isRead: json['isRead'] == true,
+    );
+  }
+}
+
+class TrainingModule {
+  const TrainingModule({
+    required this.id,
+    required this.title,
+    this.description = '',
+    this.materialUrl = '',
+    this.materialContent = '',
+    this.hasTask = false,
+    this.taskPrompt = '',
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final String materialUrl;
+  final String materialContent;
+  final bool hasTask;
+  final String taskPrompt;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'description': description,
+    'materialUrl': materialUrl,
+    'materialContent': materialContent,
+    'hasTask': hasTask,
+    'taskPrompt': taskPrompt,
+  };
+
+  factory TrainingModule.fromJson(Map<String, dynamic> json) => TrainingModule(
+    id: (json['id'] as String?) ?? '',
+    title: (json['title'] as String?) ?? '',
+    description: (json['description'] as String?) ?? '',
+    materialUrl: (json['materialUrl'] as String?) ?? '',
+    materialContent: (json['materialContent'] as String?) ?? '',
+    hasTask: (json['hasTask'] as bool?) ?? false,
+    taskPrompt: (json['taskPrompt'] as String?) ?? '',
+  );
+}
+
+enum TrainingSubmissionStatus {
+  submitted,
+  revision,
+  passed;
+
+  String get label => switch (this) {
+    TrainingSubmissionStatus.submitted => 'Menunggu dinilai',
+    TrainingSubmissionStatus.revision => 'Perlu revisi',
+    TrainingSubmissionStatus.passed => 'Lulus',
+  };
+
+  String get apiName => name;
+
+  static TrainingSubmissionStatus fromApi(String? raw) => switch (raw) {
+    'revision' => TrainingSubmissionStatus.revision,
+    'passed' => TrainingSubmissionStatus.passed,
+    _ => TrainingSubmissionStatus.submitted,
+  };
+}
+
+class TrainingSubmission {
+  const TrainingSubmission({
+    required this.id,
+    required this.trainingId,
+    required this.moduleId,
+    required this.userId,
+    required this.userName,
+    this.userEmail = '',
+    this.note = '',
+    this.linkUrl = '',
+    this.fileName = '',
+    this.mimeType = '',
+    this.sizeBytes = 0,
+    this.fileData = '',
+    this.hasFile = false,
+    this.status = TrainingSubmissionStatus.submitted,
+    this.score,
+    this.feedback = '',
+    this.submittedAt = '',
+    this.gradedAt = '',
+    this.gradedBy = '',
+  });
+
+  final String id;
+  final String trainingId;
+  final String moduleId;
+  final String userId;
+  final String userName;
+  final String userEmail;
+  final String note;
+  final String linkUrl;
+  final String fileName;
+  final String mimeType;
+  final int sizeBytes;
+  final String fileData;
+  final bool hasFile;
+  final TrainingSubmissionStatus status;
+  final int? score;
+  final String feedback;
+  final String submittedAt;
+  final String gradedAt;
+  final String gradedBy;
+
+  bool get hasAttachment => hasFile || fileData.isNotEmpty;
+
+  factory TrainingSubmission.fromJson(Map<String, dynamic> json) {
+    final scoreRaw = json['score'];
+    final sizeRaw = json['sizeBytes'];
+    final dataStr = (json['fileData'] as String?) ?? '';
+    return TrainingSubmission(
+      id: (json['id'] as String?) ?? '',
+      trainingId: (json['trainingId'] as String?) ?? '',
+      moduleId: (json['moduleId'] as String?) ?? '',
+      userId: (json['userId'] as String?) ?? '',
+      userName: (json['userName'] as String?) ?? 'Anggota',
+      userEmail: (json['userEmail'] as String?) ?? '',
+      note: (json['note'] as String?) ?? '',
+      linkUrl: (json['linkUrl'] as String?) ?? '',
+      fileName: (json['fileName'] as String?) ?? '',
+      mimeType: (json['mimeType'] as String?) ?? '',
+      sizeBytes: sizeRaw is num ? sizeRaw.toInt() : 0,
+      fileData: dataStr,
+      hasFile: (json['hasFile'] as bool?) ?? dataStr.isNotEmpty,
+      status: TrainingSubmissionStatus.fromApi(json['status'] as String?),
+      score: scoreRaw is num ? scoreRaw.toInt() : null,
+      feedback: (json['feedback'] as String?) ?? '',
+      submittedAt: (json['submittedAt'] as String?) ?? '',
+      gradedAt: (json['gradedAt'] as String?) ?? '',
+      gradedBy: (json['gradedBy'] as String?) ?? '',
     );
   }
 }
@@ -951,6 +1197,8 @@ class TrainingItem {
     required this.lessonsCount,
     required this.summary,
     required this.syllabus,
+    this.modules = const [],
+    this.flyerData = '',
   });
 
   final String id;
@@ -965,6 +1213,112 @@ class TrainingItem {
   final int lessonsCount;
   final String summary;
   final List<String> syllabus;
+  final List<TrainingModule> modules;
+
+  /// Flyer/poster pelatihan (base64 gambar terkompres), opsional. Diunggah staff.
+  final String flyerData;
+
+  List<TrainingModule> get effectiveModules {
+    if (modules.isNotEmpty) return modules;
+    return [
+      for (var i = 0; i < syllabus.length; i++)
+        TrainingModule(id: 'mod-${i + 1}', title: syllabus[i]),
+    ];
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'category': category,
+    'title': title,
+    'bannerHeadline': bannerHeadline,
+    'instructor': instructor,
+    'duration': duration,
+    'badgeLabel': badgeLabel,
+    'darkBanner': darkBanner,
+    'progress': progress,
+    'lessonsCount': lessonsCount,
+    'summary': summary,
+    'syllabus': modules.isNotEmpty
+        ? [for (final m in modules) m.title]
+        : syllabus,
+    'modules': [for (final m in modules) m.toJson()],
+    'flyerData': flyerData,
+  };
+
+  factory TrainingItem.fromJson(Map<String, dynamic> json) {
+    final syllabus = [
+      for (final s in (json['syllabus'] as List<dynamic>?) ?? const [])
+        if ('$s'.trim().isNotEmpty) '$s',
+    ];
+    final parsedModules = [
+      for (final m in (json['modules'] as List<dynamic>?) ?? const [])
+        if (m is Map<String, dynamic>) TrainingModule.fromJson(m),
+    ];
+    final countRaw = json['lessonsCount'];
+    final parsedCount = countRaw is num ? countRaw.toInt() : 0;
+    final progressRaw = json['progress'];
+    final effectiveCount = parsedModules.isNotEmpty
+        ? parsedModules.length
+        : (parsedCount > 0 ? parsedCount : syllabus.length);
+    return TrainingItem(
+      id: (json['id'] as String?) ?? '',
+      category: (json['category'] as String?) ?? 'Umum',
+      title: (json['title'] as String?) ?? '',
+      bannerHeadline: (json['bannerHeadline'] as String?) ?? '',
+      instructor: (json['instructor'] as String?) ?? '',
+      duration: (json['duration'] as String?) ?? '',
+      badgeLabel: (json['badgeLabel'] as String?) ?? 'Gratis',
+      darkBanner: (json['darkBanner'] as bool?) ?? true,
+      progress: progressRaw is num ? progressRaw.toDouble().clamp(0.0, 1.0) : 0,
+      lessonsCount: effectiveCount,
+      summary: (json['summary'] as String?) ?? '',
+      syllabus: parsedModules.isNotEmpty
+          ? [for (final m in parsedModules) m.title]
+          : syllabus,
+      modules: parsedModules,
+      flyerData: '${json['flyerData'] ?? ''}',
+    );
+  }
+}
+
+/// Satu pelamar untuk sebuah lowongan, dilihat admin/staff.
+class JobApplicant {
+  const JobApplicant({
+    required this.userId,
+    required this.jobId,
+    required this.jobTitle,
+    required this.company,
+    required this.status,
+    required this.appliedAt,
+    required this.applicantName,
+    required this.applicantUniversity,
+    required this.applicantWhatsapp,
+  });
+
+  final String userId;
+  final String jobId;
+  final String jobTitle;
+  final String company;
+  final String status;
+  final String appliedAt;
+  final String applicantName;
+  final String applicantUniversity;
+  final String applicantWhatsapp;
+
+  factory JobApplicant.fromJson(Map<String, dynamic> json) => JobApplicant(
+    userId: '${json['userId'] ?? ''}',
+    jobId: '${json['jobId'] ?? ''}',
+    jobTitle: '${json['jobTitle'] ?? ''}',
+    company: '${json['company'] ?? ''}',
+    status: '${json['status'] ?? 'Terkirim'}',
+    appliedAt: relativeLabelFromMs(
+      _msOf(json['appliedAtMs']),
+      raw: '${json['appliedAt'] ?? ''}',
+    ),
+    applicantName: '${json['applicantName'] ?? 'Anggota'}',
+    applicantUniversity: '${json['applicantUniversity'] ?? ''}',
+    applicantWhatsapp: '${json['applicantWhatsapp'] ?? ''}',
+  );
 }
 
 class ApplicationItem {
@@ -973,28 +1327,22 @@ class ApplicationItem {
     required this.status,
     required this.appliedAt,
     required this.stepIndex,
-    this.userId = '',
-    this.userName = '',
-    this.appliedAtEpoch,
   });
 
   final JobItem job;
   final String status;
   final String appliedAt;
   final int stepIndex;
-  final String userId;
-  final String userName;
-  final int? appliedAtEpoch;
 
   factory ApplicationItem.fromJson(Map<String, dynamic> json) =>
       ApplicationItem(
         job: JobItem.fromJson(json['job'] as Map<String, dynamic>),
         status: '${json['status'] ?? 'Terkirim'}',
-        appliedAt: '${json['appliedAt'] ?? 'Baru saja'}',
+        appliedAt: relativeLabelFromMs(
+          _msOf(json['appliedAtMs']),
+          raw: '${json['appliedAt'] ?? 'Baru saja'}',
+        ),
         stepIndex: (json['stepIndex'] as num?)?.toInt() ?? 0,
-        userId: '${json['userId'] ?? ''}',
-        userName: '${json['userName'] ?? ''}',
-        appliedAtEpoch: (json['appliedAtEpoch'] as num?)?.toInt(),
       );
 }
 
@@ -1005,7 +1353,7 @@ const sampleCompanies = <CompanyInfo>[
     industry: 'Perbankan & Layanan Keuangan',
     location: 'Medan, Sumatera Utara',
     address: 'Jl. Imam Bonjol No. 18, Medan Kota, Sumatera Utara',
-    employeeCount: '2.500+ karyawan',
+    employeeCount: '-',
     foundedYear: '1961',
     website: 'banksumut.co.id',
     about:
@@ -1023,7 +1371,7 @@ const sampleCompanies = <CompanyInfo>[
     industry: 'Agribisnis & Manufaktur Terintegrasi',
     location: 'Medan, Sumatera Utara',
     address: 'Jl. KL. Yos Sudarso Km 7.8, Tanjung Mulia, Medan',
-    employeeCount: '10.000+ karyawan',
+    employeeCount: '-',
     foundedYear: '1972',
     website: 'musimmas.com',
     about:
@@ -1041,7 +1389,7 @@ const sampleCompanies = <CompanyInfo>[
     industry: 'Teknologi & Produk Digital',
     location: 'Jakarta Selatan / Remote',
     address: 'Jl. Kemang Raya No. 42, Jakarta Selatan',
-    employeeCount: '120+ karyawan',
+    employeeCount: '-',
     foundedYear: '2019',
     website: 'ruangkarya.id',
     about:
@@ -1059,7 +1407,7 @@ const sampleCompanies = <CompanyInfo>[
     industry: 'Logistik & Kepelabuhanan',
     location: 'Medan, Sumatera Utara',
     address: 'Jl. Pelabuhan II No. 1, Belawan, Medan',
-    employeeCount: '3.000+ karyawan',
+    employeeCount: '-',
     foundedYear: '2021',
     website: 'pelindomultiterminal.co.id',
     about:

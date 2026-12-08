@@ -1,24 +1,25 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/account_settings_page.dart';
-import 'package:sambung_app/screens/admin/admin_applications_tab.dart';
+import 'package:sambung_app/screens/admin/admin_companies_page.dart';
 import 'package:sambung_app/screens/admin/admin_jobs_tab.dart';
 import 'package:sambung_app/screens/admin/admin_posts_tab.dart';
+import 'package:sambung_app/screens/admin/admin_trainings_tab.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
+import 'package:sambung_app/screens/admin/applicants_page.dart';
 import 'package:sambung_app/screens/admin/admin_users_tab.dart';
-import 'package:sambung_app/screens/admin/support_inbox_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
-enum _Page { dashboard, jobs, applications, posts, members, support }
+enum _Page { dashboard, jobs, trainings, posts, members }
 
 /// Panel pengelola PAMAS (masuk lewat OTP): pantau semua akun, kelola
-/// postingan anggota, dan (khusus admin) unggah lowongan resmi.
+/// postingan anggota, dan unggah lowongan resmi.
 ///
-/// - Staff: verifikasi pendaftar, hapus postingan yang tidak relevan.
-/// - Admin: semua akses staff + unggah/kelola lowongan, atur peran,
-///   batasi/blokir akun, upload data anggota.
+/// Staff dan Admin memiliki akses penuh yang sama terhadap pengelolaan
+/// anggota, postingan, dan lowongan resmi (staff tidak bisa mengubah/menghapus
+/// akun Admin).
 class AdminShell extends StatefulWidget {
   const AdminShell({required this.onLogout, super.key});
 
@@ -44,21 +45,19 @@ class _AdminShellState extends State<AdminShell> {
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
-    final isAdmin = store.currentUser?.isAdmin ?? false;
     final pendingMembers = store.users
-        .where((u) => u.status == AccountStatus.pending)
+        .where(
+          (u) =>
+              u.role == UserRole.anggota && u.status == AccountStatus.pending,
+        )
         .length;
-    // Kosong untuk staff: laporan hanya untuk admin.
     final reportedPosts = store.pendingReportsByPost.length;
-
-    // Lowongan hanya dikelola admin, jadi tab-nya tidak tampil untuk staff.
     final pages = [
       _Page.dashboard,
-      if (isAdmin) _Page.jobs,
-      if (isAdmin) _Page.applications,
+      _Page.jobs,
+      _Page.trainings,
       _Page.posts,
       _Page.members,
-      _Page.support,
     ];
     final index = pages.indexOf(_page).clamp(0, pages.length - 1);
 
@@ -67,12 +66,9 @@ class _AdminShellState extends State<AdminShell> {
         onNavigate: (p) => setState(() => _page = p),
       ),
       _Page.jobs => const AdminJobsTab(),
-      _Page.applications => const AdminApplicationsTab(),
+      _Page.trainings => const AdminTrainingsTab(),
       _Page.posts => const AdminPostsTab(),
       _Page.members => const AdminUsersTab(),
-      _Page.support => SupportInboxPage(
-        channel: isAdmin ? SupportChannel.admin : SupportChannel.staff,
-      ),
     };
 
     final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
@@ -92,10 +88,10 @@ class _AdminShellState extends State<AdminShell> {
         label: 'Lowongan',
         count: 0,
       ),
-      _Page.applications => (
-        icon: Icons.description_outlined,
-        selected: Icons.description_rounded,
-        label: 'Lamaran',
+      _Page.trainings => (
+        icon: Icons.menu_book_outlined,
+        selected: Icons.menu_book_rounded,
+        label: 'Pelatihan',
         count: 0,
       ),
       _Page.posts => (
@@ -109,12 +105,6 @@ class _AdminShellState extends State<AdminShell> {
         selected: Icons.group_rounded,
         label: 'Anggota',
         count: pendingMembers,
-      ),
-      _Page.support => (
-        icon: Icons.support_agent_outlined,
-        selected: Icons.support_agent_rounded,
-        label: 'Chat Admin',
-        count: 0,
       ),
     };
 
@@ -255,12 +245,19 @@ class _AdminShellState extends State<AdminShell> {
       ),
       bottomNavigationBar: isDesktop
           ? null
-          : NavigationBar(
-              selectedIndex: index,
-              backgroundColor: AppColors.surface,
-              indicatorColor: AppColors.brandSoft,
-              onDestinationSelected: (i) => setState(() => _page = pages[i]),
-              destinations: [for (final p in pages) destination(p)],
+          : Container(
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              child: NavigationBar(
+                selectedIndex: index,
+                backgroundColor: AppColors.surface,
+                elevation: 0,
+                indicatorColor: AppColors.brandSoft,
+                onDestinationSelected: (i) => setState(() => _page = pages[i]),
+                destinations: [for (final p in pages) destination(p)],
+              ),
             ),
     );
   }
@@ -359,15 +356,111 @@ class _Dashboard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Panel ${user.role.label} PAMAS', style: headingStyle(24)),
-              const SizedBox(height: 4),
-              Text(
-                user.isAdmin
-                    ? 'Pantau semua akun, kelola postingan anggota, dan unggah '
-                          'lowongan resmi.'
-                    : 'Pantau akun, verifikasi pendaftar, dan kelola postingan '
-                          'anggota.',
-                style: bodyMutedStyle(size: 13),
+              Container(
+                padding: EdgeInsets.all(isDesktop ? 24 : 18),
+                decoration: portalHeroDecoration(),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      right: -28,
+                      top: -28,
+                      child: Container(
+                        width: 130,
+                        height: 130,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'Panel ${user.role.label} PAMAS',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.4,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Halo, ${user.name.split(' ').first}',
+                          style: const TextStyle(
+                            fontSize: 23,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Pantau anggota, kelola lowongan resmi, kelas pelatihan, dan moderasi feed.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xE6FFFFFF),
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton.icon(
+                              onPressed: () => openAdminPostJob(context),
+                              icon: const Icon(Icons.add_rounded, size: 17),
+                              label: const Text('Unggah Lowongan'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: AppColors.brand,
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                              ),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => onNavigate(_Page.trainings),
+                              icon: const Icon(
+                                Icons.menu_book_rounded,
+                                size: 16,
+                              ),
+                              label: Text(
+                                'Pelatihan (${store.trainings.length})',
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.45),
+                                ),
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 18),
               GridView.count(
@@ -376,7 +469,7 @@ class _Dashboard extends StatelessWidget {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: isDesktop ? 1.45 : 1.6,
+                childAspectRatio: isDesktop ? 1.35 : 1.36,
                 children: [
                   _StatCard(
                     label: 'Anggota aktif',
@@ -396,28 +489,19 @@ class _Dashboard extends StatelessWidget {
                     color: AppColors.amber,
                     onTap: () => onNavigate(_Page.members),
                   ),
-                  if (user.isAdmin)
-                    _StatCard(
-                      label: 'Postingan dilaporkan',
-                      value: store.pendingReportsByPost.length,
-                      icon: Icons.flag_rounded,
-                      color: AppColors.brand,
-                      onTap: () => onNavigate(_Page.posts),
-                    )
-                  else
-                    _StatCard(
-                      label: 'Postingan',
-                      value: store.posts.length,
-                      icon: Icons.forum_rounded,
-                      color: AppColors.blue,
-                      onTap: () => onNavigate(_Page.posts),
-                    ),
+                  _StatCard(
+                    label: 'Postingan dilaporkan',
+                    value: store.pendingReportsByPost.length,
+                    icon: Icons.flag_rounded,
+                    color: AppColors.brand,
+                    onTap: () => onNavigate(_Page.posts),
+                  ),
                   _StatCard(
                     label: 'Lowongan resmi',
                     value: store.jobs.length,
                     icon: Icons.work_rounded,
-                    color: AppColors.brand,
-                    onTap: user.isAdmin ? () => onNavigate(_Page.jobs) : null,
+                    color: AppColors.blue,
+                    onTap: () => onNavigate(_Page.jobs),
                   ),
                 ],
               ),
@@ -425,11 +509,13 @@ class _Dashboard extends StatelessWidget {
               Text('Aksi cepat', style: headingStyle(16)),
               const SizedBox(height: 10),
               Container(
-                decoration: portalCardDecoration(),
+                clipBehavior: Clip.antiAlias,
+                decoration: portalCardDecoration(elevated: true),
                 child: Column(
                   children: [
                     _QuickAction(
                       icon: Icons.manage_accounts_rounded,
+                      color: AppColors.emerald,
                       title: 'Pantau akun',
                       subtitle:
                           'Verifikasi pendaftar, lihat profil, batasi akun',
@@ -438,32 +524,66 @@ class _Dashboard extends StatelessWidget {
                     const Divider(height: 1, color: AppColors.divider),
                     _QuickAction(
                       icon: Icons.forum_rounded,
+                      color: AppColors.blue,
                       title: 'Kelola postingan',
-                      subtitle: user.isAdmin
-                          ? 'Tinjau laporan & hapus postingan yang tidak relevan'
-                          : 'Hapus postingan yang tidak relevan',
+                      subtitle:
+                          'Tinjau laporan & hapus postingan yang tidak relevan',
                       onTap: () => onNavigate(_Page.posts),
                     ),
-                    if (user.isAdmin) ...[
-                      const Divider(height: 1, color: AppColors.divider),
-                      _QuickAction(
-                        icon: Icons.post_add_rounded,
-                        title: 'Unggah lowongan',
-                        subtitle: 'Langsung tayang sebagai lowongan resmi',
-                        onTap: () => openAdminPostJob(context),
-                      ),
-                      const Divider(height: 1, color: AppColors.divider),
-                      _QuickAction(
-                        icon: Icons.upload_file_rounded,
-                        title: 'Upload data anggota',
-                        subtitle: 'Impor daftar anggota PAMAS (CSV)',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const AdminUploadPage(),
-                          ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _QuickAction(
+                      icon: Icons.post_add_rounded,
+                      color: AppColors.brand,
+                      title: 'Unggah lowongan',
+                      subtitle: 'Langsung tayang sebagai lowongan resmi',
+                      onTap: () => openAdminPostJob(context),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _QuickAction(
+                      icon: Icons.business_rounded,
+                      color: AppColors.blue,
+                      title: 'Kelola perusahaan (MoU)',
+                      subtitle:
+                          'Tambah & edit profil PT mitra (${store.companies.length} terdaftar)',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminCompaniesPage(),
                         ),
                       ),
-                    ],
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _QuickAction(
+                      icon: Icons.menu_book_rounded,
+                      color: AppColors.amber,
+                      title: 'Kelola kelas pelatihan',
+                      subtitle:
+                          'Tambah, ubah, atau hapus kelas kompetensi PAMAS (${store.trainings.length} aktif)',
+                      onTap: () => onNavigate(_Page.trainings),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _QuickAction(
+                      icon: Icons.assignment_ind_rounded,
+                      color: AppColors.purple,
+                      title: 'Pelamar lowongan',
+                      subtitle: 'Lihat pelamar per lowongan & ubah statusnya',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ApplicantsPage(),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _QuickAction(
+                      icon: Icons.upload_file_rounded,
+                      color: AppColors.emerald,
+                      title: 'Upload data anggota',
+                      subtitle: 'Impor daftar anggota PAMAS (CSV)',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminUploadPage(),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -500,7 +620,10 @@ class _SidebarNavItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: selected ? AppColors.brandSoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.control),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? AppColors.brandBorder : Colors.transparent,
+          ),
         ),
         child: Row(
           children: [
@@ -561,22 +684,47 @@ class _StatCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
-        ),
+        decoration: portalCardDecoration(elevated: true),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(icon, color: color, size: 22),
-            Text('$value', style: headingStyle(22)),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: bodyMutedStyle(size: 12),
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(icon, color: color, size: 20),
+                ),
+                const Spacer(),
+                const Icon(
+                  Icons.north_east_rounded,
+                  size: 15,
+                  color: AppColors.textMuted,
+                ),
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$value', style: headingStyle(24)),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -588,43 +736,53 @@ class _StatCard extends StatelessWidget {
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
     required this.icon,
+    required this.color,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
 
   final IconData icon;
+  final Color color;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.control),
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      onTap: onTap,
+      leading: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: 0.22)),
+        ),
+        child: Icon(icon, color: color, size: 21),
       ),
-      child: ListTile(
-        onTap: onTap,
-        leading: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: AppColors.brandSoft,
-            borderRadius: BorderRadius.circular(AppRadius.control),
-          ),
-          child: Icon(icon, color: AppColors.brand, size: 19),
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
+          color: AppColors.textPrimary,
         ),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+      ),
+      subtitle: Text(subtitle, style: bodyMutedStyle(size: 12)),
+      trailing: Container(
+        width: 28,
+        height: 28,
+        decoration: const BoxDecoration(
+          color: AppColors.surfaceMuted,
+          shape: BoxShape.circle,
         ),
-        subtitle: Text(subtitle, style: bodyMutedStyle(size: 12)),
-        trailing: const Icon(
+        child: const Icon(
           Icons.chevron_right_rounded,
-          color: AppColors.textMuted,
+          size: 18,
+          color: AppColors.textSecondary,
         ),
       ),
     );
