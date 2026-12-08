@@ -1528,3 +1528,81 @@ test('realtime SSE /api/events mengirim sinyal pembaruan saat ada postingan baru
     s.close();
   }
 });
+
+test('#1 createUserByAdmin tidak pernah membuat admin (hanya anggota/staff)', async () => {
+  const { UserStore } = await import('./user_store.mjs');
+  const users = new UserStore({ initialUsers: [] });
+  const admin = { id: 'a', role: 'admin' };
+  const base = { email: 'x@kampus.id', whatsapp: '081200000001', password: 'KataSandi123', name: 'X' };
+  // Minta role admin -> turun jadi anggota.
+  let r = users.createUserByAdmin(admin, { ...base, role: 'admin' });
+  assert.equal(r.user.role, 'anggota');
+  // Minta staff -> staff.
+  r = users.createUserByAdmin(admin, { ...base, email: 'y@kampus.id', whatsapp: '081200000002', role: 'staff' });
+  assert.equal(r.user.role, 'staff');
+});
+
+test('#3 sanitizeUserRecord menyimpan portofolio yang valid, membuang yang kosong', async () => {
+  const { sanitizeUserRecord } = await import('./user_store.mjs');
+  const rec = sanitizeUserRecord({
+    name: 'A', email: 'a@b.id', whatsapp: '6281234567890',
+    portfolio: [
+      { title: 'Proyek X', url: 'https://x.dev' },
+      { title: '', url: '' },
+      { title: 'Hanya judul' },
+      'bukan objek',
+    ],
+  });
+  assert.deepEqual(rec.portfolio, [
+    { title: 'Proyek X', url: 'https://x.dev' },
+    { title: 'Hanya judul', url: '' },
+  ]);
+});
+
+test('#4 pelamar: allApplications, ubah status (admin saja) + notifikasi anggota', async () => {
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+  const portal = new PortalDataStore({});
+  portal.jobs = [{ id: 'job-1', title: 'Developer', company: 'PT X' }];
+  portal.applyJob({ id: 'u-andi', status: 'active', role: 'anggota' }, 'job-1');
+
+  const all = portal.allApplications();
+  assert.equal(all.length, 1);
+  assert.equal(all[0].userId, 'u-andi');
+  assert.equal(all[0].jobId, 'job-1');
+  assert.equal(all[0].status, 'Terkirim');
+
+  // Anggota tidak boleh ubah status.
+  assert.equal(
+    portal.setApplicationStatus({ id: 'u-andi', role: 'anggota' }, 'u-andi', 'job-1', 'Diterima').error,
+    'forbidden',
+  );
+  // Admin boleh; status berubah & anggota dapat notifikasi.
+  const r = portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-1', 'Diterima');
+  assert.equal(r.ok, true);
+  const snap = portal.snapshotFor({ id: 'u-andi' });
+  assert.equal(snap.applications[0].status, 'Diterima');
+  assert.ok(snap.notifications.some((n) => /Diterima/.test(n.message)));
+  // Staff juga boleh.
+  assert.equal(
+    portal.setApplicationStatus({ id: 's', role: 'staff' }, 'u-andi', 'job-1', 'Wawancara').ok,
+    true,
+  );
+  // Lamaran tak ada -> not_found.
+  assert.equal(
+    portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-999', 'Diterima').error,
+    'not_found',
+  );
+});
+
+test('#4 endpoint /api/applications & status butuh admin/staff (tanpa token -> 403)', async () => {
+  await withServer(async (base) => {
+    let res = await fetch(`${base}/api/applications`);
+    assert.equal(res.status, 403);
+    res = await fetch(`${base}/api/applications/status`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ userId: 'u-andi', jobId: 'job-1', status: 'Diterima' }),
+    });
+    assert.equal(res.status, 403);
+  });
+});

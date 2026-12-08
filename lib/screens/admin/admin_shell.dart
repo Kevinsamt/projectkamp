@@ -4,6 +4,7 @@ import 'package:sambung_app/screens/account_settings_page.dart';
 import 'package:sambung_app/screens/admin/admin_jobs_tab.dart';
 import 'package:sambung_app/screens/admin/admin_posts_tab.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
+import 'package:sambung_app/screens/admin/applicants_page.dart';
 import 'package:sambung_app/screens/admin/admin_users_tab.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -44,16 +45,12 @@ class _AdminShellState extends State<AdminShell> {
     final store = PortalScope.of(context);
     final pendingMembers = store.users
         .where(
-          (u) => u.role == UserRole.anggota && u.status == AccountStatus.pending,
+          (u) =>
+              u.role == UserRole.anggota && u.status == AccountStatus.pending,
         )
         .length;
     final reportedPosts = store.pendingReportsByPost.length;
-    final pages = [
-      _Page.dashboard,
-      _Page.jobs,
-      _Page.posts,
-      _Page.members,
-    ];
+    final pages = [_Page.dashboard, _Page.jobs, _Page.posts, _Page.members];
     final index = pages.indexOf(_page).clamp(0, pages.length - 1);
 
     Widget body(_Page page) => switch (page) {
@@ -397,7 +394,8 @@ class _Dashboard extends StatelessWidget {
                     _QuickAction(
                       icon: Icons.manage_accounts_rounded,
                       title: 'Pantau akun',
-                      subtitle: 'Verifikasi pendaftar, lihat profil, batasi akun',
+                      subtitle:
+                          'Verifikasi pendaftar, lihat profil, batasi akun',
                       onTap: () => onNavigate(_Page.members),
                     ),
                     const Divider(height: 1, color: AppColors.divider),
@@ -414,6 +412,17 @@ class _Dashboard extends StatelessWidget {
                       title: 'Unggah lowongan',
                       subtitle: 'Langsung tayang sebagai lowongan resmi',
                       onTap: () => openAdminPostJob(context),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _QuickAction(
+                      icon: Icons.how_to_reg_rounded,
+                      title: 'Pelamar lowongan',
+                      subtitle: 'Lihat pelamar per lowongan & ubah statusnya',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ApplicantsPage(),
+                        ),
+                      ),
                     ),
                     const Divider(height: 1, color: AppColors.divider),
                     _QuickAction(

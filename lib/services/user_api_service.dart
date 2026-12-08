@@ -280,9 +280,7 @@ class UserApiService {
         .delete(
           Uri.parse('$_baseUrl/me'),
           headers: _headers(token),
-          body: jsonEncode({
-            'otpProof': ?otpProof,
-          }),
+          body: jsonEncode({'otpProof': ?otpProof}),
         )
         .timeout(_timeout);
     if (res.statusCode == 200) {
@@ -300,9 +298,7 @@ class UserApiService {
         .delete(
           Uri.parse('$_baseUrl/users/${Uri.encodeComponent(userId)}'),
           headers: _headers(token),
-          body: jsonEncode({
-            'otpProof': ?otpProof,
-          }),
+          body: jsonEncode({'otpProof': ?otpProof}),
         )
         .timeout(_timeout);
     if (res.statusCode == 200) {
@@ -429,6 +425,41 @@ class UserApiService {
       )
       .timeout(_timeout);
 
+  /// Semua pelamar lintas anggota (admin/staff).
+  Future<List<JobApplicant>> fetchApplications(String token) async {
+    final res = await _client
+        .get(Uri.parse('$_baseUrl/applications'), headers: _headers(token))
+        .timeout(_timeout);
+    if (res.statusCode != 200) return const [];
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = (data['applications'] as List<dynamic>?) ?? const [];
+    return [
+      for (final a in raw)
+        if (a is Map<String, dynamic>) JobApplicant.fromJson(a),
+    ];
+  }
+
+  /// Admin/staff mengubah status lamaran seorang anggota.
+  Future<bool> setApplicationStatus(
+    String token, {
+    required String userId,
+    required String jobId,
+    required String status,
+  }) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/applications/status'),
+          headers: _headers(token),
+          body: jsonEncode({
+            'userId': userId,
+            'jobId': jobId,
+            'status': status,
+          }),
+        )
+        .timeout(_timeout);
+    return res.statusCode == 200;
+  }
+
   FeedPost? _parsePostResponse(http.Response res, int expectedStatus) {
     if (res.statusCode != expectedStatus) return null;
     final decoded = jsonDecode(res.body);
@@ -504,15 +535,18 @@ class UserApiService {
     return _parsePostResponse(res, 201);
   }
 
-  Future<void> deleteComment(String token, String postId, String commentId) =>
-      _client
-          .delete(
-            Uri.parse(
-              '$_baseUrl/posts/${Uri.encodeComponent(postId)}/comments/${Uri.encodeComponent(commentId)}',
-            ),
-            headers: _headers(token),
-          )
-          .timeout(_timeout);
+  Future<void> deleteComment(
+    String token,
+    String postId,
+    String commentId,
+  ) => _client
+      .delete(
+        Uri.parse(
+          '$_baseUrl/posts/${Uri.encodeComponent(postId)}/comments/${Uri.encodeComponent(commentId)}',
+        ),
+        headers: _headers(token),
+      )
+      .timeout(_timeout);
 
   Future<void> reportPost(
     String token,

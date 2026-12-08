@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/account_settings_page.dart';
 import 'package:sambung_app/screens/edit_profile_page.dart';
+import 'package:sambung_app/screens/cv_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:sambung_app/widgets/profile_details.dart';
@@ -42,206 +43,210 @@ class ProfileTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: portalCardDecoration(elevated: true),
-          child: Row(
-            children: [
-              Container(
-                width: 62,
-                height: 62,
-                decoration: BoxDecoration(
-                  color: AppColors.brandSoft,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.brandBorder),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  user.initials,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.accent,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            user.name,
-                            style: headingStyle(18),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    Container(
+                      width: 62,
+                      height: 62,
+                      decoration: BoxDecoration(
+                        color: AppColors.brandSoft,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.brandBorder),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        user.initials,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.accent,
                         ),
-                        if (user.status == AccountStatus.active) ...[
-                          const SizedBox(width: 6),
-                          const Icon(
-                            Icons.verified_rounded,
-                            size: 17,
-                            color: AppColors.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  user.name,
+                                  style: headingStyle(18),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (user.status == AccountStatus.active) ...[
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.verified_rounded,
+                                  size: 17,
+                                  color: AppColors.accent,
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            user.isAdmin
+                                ? 'Admin PAMAS'
+                                : user.university.isEmpty
+                                ? 'Anggota PAMAS'
+                                : user.university,
+                            style: bodyMutedStyle(size: 12.5),
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: switch (user.status) {
+                                AccountStatus.active => AppColors.emeraldSoft,
+                                AccountStatus.pending => AppColors.amberSoft,
+                                _ => AppColors.tagBg,
+                              },
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.control,
+                              ),
+                            ),
+                            child: Text(
+                              switch (user.status) {
+                                AccountStatus.active => 'Terverifikasi',
+                                AccountStatus.pending =>
+                                  'Menunggu verifikasi staff',
+                                AccountStatus.restricted => 'Akun dibatasi',
+                                AccountStatus.banned => 'Diblokir',
+                              },
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: switch (user.status) {
+                                  AccountStatus.active => AppColors.emerald,
+                                  AccountStatus.pending => AppColors.amber,
+                                  _ => AppColors.textSecondary,
+                                },
+                              ),
+                            ),
                           ),
                         ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      user.isAdmin
-                          ? 'Admin PAMAS'
-                          : user.university.isEmpty
-                          ? 'Anggota PAMAS'
-                          : user.university,
-                      style: bodyMutedStyle(size: 12.5),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: switch (user.status) {
-                          AccountStatus.active => AppColors.emeraldSoft,
-                          AccountStatus.pending => AppColors.amberSoft,
-                          _ => AppColors.tagBg,
-                        },
-                        borderRadius: BorderRadius.circular(AppRadius.control),
-                      ),
-                      child: Text(
-                        switch (user.status) {
-                          AccountStatus.active => 'Terverifikasi',
-                          AccountStatus.pending => 'Menunggu verifikasi staff',
-                          AccountStatus.restricted => 'Akun dibatasi',
-                          AccountStatus.banned => 'Diblokir',
-                        },
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: switch (user.status) {
-                            AccountStatus.active => AppColors.emerald,
-                            AccountStatus.pending => AppColors.amber,
-                            _ => AppColors.textSecondary,
-                          },
-                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: _ProfileMetricCard(
-                label: 'Lowongan Disimpan',
-                value: '$savedCount',
-                icon: Icons.bookmark_rounded,
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _ProfileMetricCard(
+                      label: 'Lowongan Disimpan',
+                      value: '$savedCount',
+                      icon: Icons.bookmark_rounded,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _ProfileMetricCard(
+                      label: 'Lamaran Terkirim',
+                      value: '$appliedCount',
+                      icon: Icons.send_rounded,
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _ProfileMetricCard(
-                label: 'Lamaran Terkirim',
-                value: '$appliedCount',
-                icon: Icons.send_rounded,
+              const SizedBox(height: 14),
+              ProfileDetailsCard(
+                user: user,
+                showUniversity: false,
+                showPrivate: true,
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        ProfileDetailsCard(
-          user: user,
-          showUniversity: false,
-          showPrivate: true,
-        ),
-        const SizedBox(height: 10),
-        _ProfileMenuTile(
-          icon: Icons.manage_accounts_outlined,
-          title: 'Edit profil',
-          subtitle: 'Universitas, pendidikan, keahlian, preferensi kerja',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const EditProfilePage()),
-          ),
-        ),
-        const SizedBox(height: 10),
-        _ProfileMenuTile(
-          icon: Icons.settings_outlined,
-          title: 'Pengaturan akun',
-          subtitle: 'Email & WhatsApp, notifikasi, privasi, hapus akun',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const AccountSettingsPage(),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        _ProfileMenuTile(
-          icon: Icons.description_outlined,
-          title: 'CV & Portofolio',
-          subtitle: 'Kelola dokumen CV ${user.name}',
-          onTap: () => showPortalSnackBar(
-            context,
-            'Belum ada dokumen CV yang diunggah.',
-          ),
-        ),
-        const SizedBox(height: 10),
-        _ProfileMenuTile(
-          icon: Icons.workspace_premium_outlined,
-          title: 'Sertifikat Pelatihan',
-          subtitle: 'Belum ada sertifikat pelatihan',
-          onTap: () => showPortalSnackBar(
-            context,
-            'Belum ada sertifikat pelatihan yang diterbitkan.',
-          ),
-        ),
-        const SizedBox(height: 18),
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: OutlinedButton.icon(
-            onPressed: onLogout,
-            icon: const Icon(Icons.logout_rounded, size: 18),
-            label: const Text('Keluar'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.danger,
-              backgroundColor: AppColors.surface,
-              side: const BorderSide(color: Color(0xFFFECACA)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.control),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-        if (!user.isAdmin) ...[
-          const SizedBox(height: 10),
-          Center(
-            child: TextButton.icon(
-              key: const Key('profile-delete-account'),
-              onPressed: () => confirmAndDeleteMyAccount(context),
-              icon: const Icon(
-                Icons.delete_forever_outlined,
-                size: 18,
-                color: AppColors.danger,
-              ),
-              label: const Text(
-                'Hapus akun permanen',
-                style: TextStyle(
-                  color: AppColors.danger,
-                  fontWeight: FontWeight.w600,
+              const SizedBox(height: 10),
+              _ProfileMenuTile(
+                icon: Icons.manage_accounts_outlined,
+                title: 'Edit profil',
+                subtitle: 'Universitas, pendidikan, keahlian, preferensi kerja',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const EditProfilePage(),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ],
+              const SizedBox(height: 10),
+              _ProfileMenuTile(
+                icon: Icons.settings_outlined,
+                title: 'Pengaturan akun',
+                subtitle: 'Email & WhatsApp, notifikasi, privasi, hapus akun',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AccountSettingsPage(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _ProfileMenuTile(
+                icon: Icons.description_outlined,
+                title: 'CV & Portofolio',
+                subtitle: 'CV ringkas dari profilmu dan tautan portofolio',
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute<void>(builder: (_) => const CvPage())),
+              ),
+              const SizedBox(height: 10),
+              _ProfileMenuTile(
+                icon: Icons.workspace_premium_outlined,
+                title: 'Sertifikat Pelatihan',
+                subtitle: 'Belum ada sertifikat pelatihan',
+                onTap: () => showPortalSnackBar(
+                  context,
+                  'Belum ada sertifikat pelatihan yang diterbitkan.',
+                ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton.icon(
+                  onPressed: onLogout,
+                  icon: const Icon(Icons.logout_rounded, size: 18),
+                  label: const Text('Keluar'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                    backgroundColor: AppColors.surface,
+                    side: const BorderSide(color: Color(0xFFFECACA)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              if (!user.isAdmin) ...[
+                const SizedBox(height: 10),
+                Center(
+                  child: TextButton.icon(
+                    key: const Key('profile-delete-account'),
+                    onPressed: () => confirmAndDeleteMyAccount(context),
+                    icon: const Icon(
+                      Icons.delete_forever_outlined,
+                      size: 18,
+                      color: AppColors.danger,
+                    ),
+                    label: const Text(
+                      'Hapus akun permanen',
+                      style: TextStyle(
+                        color: AppColors.danger,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

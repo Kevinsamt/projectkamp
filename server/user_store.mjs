@@ -227,6 +227,16 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
   }
   if (raw.birthPlace) record.birthPlace = sanitizeString(raw.birthPlace, 100);
   if (raw.birthDate) record.birthDate = sanitizeString(raw.birthDate, 40);
+  if (Array.isArray(raw.portfolio)) {
+    record.portfolio = raw.portfolio
+      .filter((it) => it && typeof it === 'object')
+      .slice(0, 20)
+      .map((it) => ({
+        title: sanitizeString(it.title, 120),
+        url: sanitizeString(it.url, 300),
+      }))
+      .filter((it) => it.title || it.url);
+  }
   if (typeof raw.passwordHash === 'string' && raw.passwordHash.startsWith('scrypt:')) {
     record.passwordHash = raw.passwordHash;
   }
@@ -264,6 +274,7 @@ export function publicUserView(user) {
     skills: user.skills || '',
     workPreference: user.workPreference || '',
     summary: user.summary || '',
+    portfolio: Array.isArray(user.portfolio) ? user.portfolio : [],
     showInSearch: user.showInSearch !== false,
   };
   return view;
@@ -755,8 +766,9 @@ export class UserStore {
     if (this.findByContact('email', email) || this.findByContact('whatsapp', phone)) {
       return { error: 'contact_taken' };
     }
-    const requestedRole = VALID_ROLES.has(draft.role) ? draft.role : 'anggota';
-    const role = requestedRole === 'admin' && actor.role !== 'admin' ? 'staff' : requestedRole;
+    // Admin tidak dibuat lewat jalur ini (admin diatur di .env); hanya
+    // anggota atau staff.
+    const role = draft.role === 'staff' ? 'staff' : 'anggota';
     const user = sanitizeUserRecord(
       {
         ...draft,

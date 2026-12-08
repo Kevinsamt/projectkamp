@@ -736,6 +736,39 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       }
     }
 
+    if (req.method === 'GET' && path === '/api/applications') {
+      if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+        return send(res, 403, { error: 'forbidden' });
+      }
+      const applications = portal.allApplications().map((a) => {
+        const u = users.findById(a.userId);
+        return {
+          ...a,
+          applicantName: u ? u.name : 'Anggota',
+          applicantUniversity: u ? u.university || '' : '',
+          applicantWhatsapp: u ? u.whatsapp || '' : '',
+        };
+      });
+      return send(res, 200, { applications });
+    }
+
+    if (req.method === 'POST' && path === '/api/applications/status') {
+      if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+        return send(res, 403, { error: 'forbidden' });
+      }
+      const body = await readJson(req);
+      const result = portal.setApplicationStatus(
+        actor,
+        body.userId,
+        body.jobId,
+        body.status,
+      );
+      if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      if (result.error) return send(res, 400, { error: result.error });
+      return send(res, 200, { ok: true });
+    }
+
     if (req.method === 'POST' && path === '/api/notifications/read') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
       portal.markNotificationsRead(actor);

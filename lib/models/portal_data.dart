@@ -56,6 +56,21 @@ extension GenderLabel on Gender {
 const educationLevels = ['SMA/SMK', 'D3', 'D4', 'S1', 'S2', 'S3'];
 
 /// Anggota PAMAS (Pasukan Alumni & Mahasiswa Sofyan Tan).
+/// Satu item portofolio anggota: judul karya/proyek dan tautannya.
+class PortfolioItem {
+  const PortfolioItem({required this.title, required this.url});
+
+  final String title;
+  final String url;
+
+  Map<String, dynamic> toJson() => {'title': title, 'url': url};
+
+  factory PortfolioItem.fromJson(Map<String, dynamic> json) => PortfolioItem(
+    title: '${json['title'] ?? ''}',
+    url: '${json['url'] ?? ''}',
+  );
+}
+
 class PortalUser {
   const PortalUser({
     required this.id,
@@ -76,6 +91,7 @@ class PortalUser {
     this.skills = '',
     this.workPreference = '',
     this.summary = '',
+    this.portfolio = const [],
     this.notifyLikes = true,
     this.notifyComments = true,
     this.showInSearch = true,
@@ -123,6 +139,9 @@ class PortalUser {
   /// Ringkasan kualifikasi singkat.
   final String summary;
 
+  /// Tautan karya/proyek untuk CV & profil (judul + URL).
+  final List<PortfolioItem> portfolio;
+
   // Pengaturan akun (diatur anggota sendiri).
   final bool notifyLikes;
   final bool notifyComments;
@@ -162,6 +181,7 @@ class PortalUser {
     String? skills,
     String? workPreference,
     String? summary,
+    List<PortfolioItem>? portfolio,
     bool? notifyLikes,
     bool? notifyComments,
     bool? showInSearch,
@@ -185,6 +205,7 @@ class PortalUser {
       skills: skills ?? this.skills,
       workPreference: workPreference ?? this.workPreference,
       summary: summary ?? this.summary,
+      portfolio: portfolio ?? this.portfolio,
       notifyLikes: notifyLikes ?? this.notifyLikes,
       notifyComments: notifyComments ?? this.notifyComments,
       showInSearch: showInSearch ?? this.showInSearch,
@@ -210,6 +231,7 @@ class PortalUser {
     'skills': skills,
     'workPreference': workPreference,
     'summary': summary,
+    'portfolio': [for (final p in portfolio) p.toJson()],
     'notifyLikes': notifyLikes,
     'notifyComments': notifyComments,
     'showInSearch': showInSearch,
@@ -251,6 +273,10 @@ class PortalUser {
       skills: '${json['skills'] ?? ''}',
       workPreference: '${json['workPreference'] ?? ''}',
       summary: '${json['summary'] ?? ''}',
+      portfolio: [
+        for (final p in (json['portfolio'] as List<dynamic>?) ?? const [])
+          if (p is Map<String, dynamic>) PortfolioItem.fromJson(p),
+      ],
       notifyLikes: json['notifyLikes'] != false,
       notifyComments: json['notifyComments'] != false,
       showInSearch: json['showInSearch'] != false,
@@ -529,7 +555,10 @@ class PostMedia {
 
   Map<String, dynamic> toJson() {
     final canSendInline =
-        !isVideo && bytes != null && bytes!.isNotEmpty && bytes!.length <= 700 * 1024;
+        !isVideo &&
+        bytes != null &&
+        bytes!.isNotEmpty &&
+        bytes!.length <= 700 * 1024;
     return {
       'type': type.name,
       'assetPath': ?assetPath,
@@ -819,6 +848,43 @@ class TrainingItem {
   final int lessonsCount;
   final String summary;
   final List<String> syllabus;
+}
+
+/// Satu pelamar untuk sebuah lowongan, dilihat admin/staff.
+class JobApplicant {
+  const JobApplicant({
+    required this.userId,
+    required this.jobId,
+    required this.jobTitle,
+    required this.company,
+    required this.status,
+    required this.appliedAt,
+    required this.applicantName,
+    required this.applicantUniversity,
+    required this.applicantWhatsapp,
+  });
+
+  final String userId;
+  final String jobId;
+  final String jobTitle;
+  final String company;
+  final String status;
+  final String appliedAt;
+  final String applicantName;
+  final String applicantUniversity;
+  final String applicantWhatsapp;
+
+  factory JobApplicant.fromJson(Map<String, dynamic> json) => JobApplicant(
+    userId: '${json['userId'] ?? ''}',
+    jobId: '${json['jobId'] ?? ''}',
+    jobTitle: '${json['jobTitle'] ?? ''}',
+    company: '${json['company'] ?? ''}',
+    status: '${json['status'] ?? 'Terkirim'}',
+    appliedAt: '${json['appliedAt'] ?? ''}',
+    applicantName: '${json['applicantName'] ?? 'Anggota'}',
+    applicantUniversity: '${json['applicantUniversity'] ?? ''}',
+    applicantWhatsapp: '${json['applicantWhatsapp'] ?? ''}',
+  );
 }
 
 class ApplicationItem {

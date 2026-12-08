@@ -443,6 +443,49 @@ export class PortalDataStore {
     return { application: entry };
   }
 
+  /** Semua lamaran lintas anggota (untuk admin/staff). */
+  allApplications() {
+    const out = [];
+    for (const [userId, apps] of Object.entries(this.applicationsByUser)) {
+      for (const a of apps) {
+        out.push({
+          userId,
+          jobId: a.job?.id ?? '',
+          jobTitle: a.job?.title ?? '',
+          company: a.job?.company ?? '',
+          status: a.status ?? 'Terkirim',
+          appliedAt: a.appliedAt ?? '',
+        });
+      }
+    }
+    return out;
+  }
+
+  /** Admin/staff mengubah status lamaran seorang anggota; anggota diberi tahu. */
+  setApplicationStatus(actor, userId, jobId, status) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const clean = String(status || '').trim().slice(0, 40);
+    if (!clean) return { error: 'invalid_fields' };
+    const apps = this.applicationsByUser[String(userId || '')];
+    if (!apps) return { error: 'not_found' };
+    const idx = apps.findIndex((a) => a.job?.id === jobId);
+    if (idx < 0) return { error: 'not_found' };
+    if (apps[idx].status !== clean) {
+      apps[idx] = { ...apps[idx], status: clean };
+      this._notify(
+        String(userId),
+        'moderation',
+        `Status lamaranmu untuk "${apps[idx].job?.title ?? 'lowongan'}" ` +
+          `diperbarui: ${clean}.`,
+        { jobId },
+      );
+      this._save();
+    }
+    return { ok: true, application: apps[idx] };
+  }
+
   createPost(actor, { content, category, media = [] }) {
     if (!actor || actor.status !== 'active') return { error: 'forbidden' };
     const text = String(content ?? '').trim();

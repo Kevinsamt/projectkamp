@@ -266,7 +266,8 @@ class PortalStore extends ChangeNotifier {
   void _onRealtimeScope(String scope) {
     if (_disposed) return;
     if (scope == 'portal' || scope == 'all') {
-      if (_lastPortalVersion != null) _lastPortalVersion = _lastPortalVersion! + 1;
+      if (_lastPortalVersion != null)
+        _lastPortalVersion = _lastPortalVersion! + 1;
       _realtimePortalTimer?.cancel();
       _realtimePortalTimer = Timer(
         const Duration(milliseconds: 250),
@@ -353,7 +354,9 @@ class PortalStore extends ChangeNotifier {
         final refreshedMe = userById(_currentUser!.id);
         if (refreshedMe != null && !_currentUser!.canModerate) {
           _currentUser = refreshedMe.copyWith(
-            email: refreshedMe.email.isEmpty ? _currentUser!.email : refreshedMe.email,
+            email: refreshedMe.email.isEmpty
+                ? _currentUser!.email
+                : refreshedMe.email,
             whatsapp: refreshedMe.whatsapp.isEmpty
                 ? _currentUser!.whatsapp
                 : refreshedMe.whatsapp,
@@ -1242,6 +1245,46 @@ class PortalStore extends ChangeNotifier {
     }
   }
 
+  // ----------------------------------------- Pelamar (admin/staff)
+
+  /// Ambil semua pelamar lintas anggota (hanya admin/staff, perlu server).
+  Future<List<JobApplicant>> fetchApplicants() async {
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) return const [];
+    if (!(_currentUser?.canModerate ?? false)) return const [];
+    try {
+      return await api.fetchApplications(token);
+    } on Object {
+      return const [];
+    }
+  }
+
+  /// Ubah status lamaran seorang anggota. Mengembalikan `true` bila berhasil.
+  Future<bool> updateApplicationStatus({
+    required String userId,
+    required String jobId,
+    required String status,
+  }) async {
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null || !(_currentUser?.canModerate ?? false)) {
+      return false;
+    }
+    try {
+      final ok = await api.setApplicationStatus(
+        token,
+        userId: userId,
+        jobId: jobId,
+        status: status,
+      );
+      if (ok) notifyListeners();
+      return ok;
+    } on Object {
+      return false;
+    }
+  }
+
   // -------------------------------------------------- Pengaturan akun
 
   /// Notifikasi & privasi milik pengguna yang login.
@@ -1333,10 +1376,7 @@ class PortalStore extends ChangeNotifier {
     final token = _authToken;
     if (api != null && token != null) {
       try {
-        final res = await api.deleteSelf(
-          token,
-          otpProof: _takeOtpProof(),
-        );
+        final res = await api.deleteSelf(token, otpProof: _takeOtpProof());
         if (!res.ok) {
           return (
             ok: false,
