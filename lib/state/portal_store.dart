@@ -29,6 +29,7 @@ class PortalStore extends ChangeNotifier {
     if (this.seedDemo) {
       _users.addAll(sampleUsers);
       _jobs.addAll(sampleJobs);
+      _trainings.addAll(sampleTrainings);
       for (final u in sampleUsers) {
         _passwords[u.id] = 'pamas123';
       }
@@ -137,6 +138,8 @@ class PortalStore extends ChangeNotifier {
     _endSession();
     _currentUser = null;
     if (!seedDemo) _users.clear();
+    _trainingSubmissions.clear();
+    _trainingProgress.clear();
     _resetPersonalData(null);
     notifyListeners();
   }
@@ -266,8 +269,9 @@ class PortalStore extends ChangeNotifier {
   void _onRealtimeScope(String scope) {
     if (_disposed) return;
     if (scope == 'portal' || scope == 'all') {
-      if (_lastPortalVersion != null)
+      if (_lastPortalVersion != null) {
         _lastPortalVersion = _lastPortalVersion! + 1;
+      }
       _realtimePortalTimer?.cancel();
       _realtimePortalTimer = Timer(
         const Duration(milliseconds: 250),
@@ -515,6 +519,9 @@ class PortalStore extends ChangeNotifier {
       _jobs
         ..clear()
         ..addAll(snap.jobs);
+      _trainings
+        ..clear()
+        ..addAll(snap.trainings);
       _posts
         ..clear()
         ..addAll(
@@ -554,6 +561,13 @@ class PortalStore extends ChangeNotifier {
         _notifications
           ..removeWhere((n) => n.userId == _currentUser!.id)
           ..insertAll(0, snap.notifications);
+        _trainingSubmissions
+          ..clear()
+          ..addAll(snap.trainingSubmissions);
+        _trainingProgress.clear();
+        for (final entry in snap.trainingProgress.entries) {
+          _trainingProgress[entry.key] = Set<String>.from(entry.value);
+        }
       }
       notifyListeners();
     } on Object {
@@ -692,6 +706,329 @@ class PortalStore extends ChangeNotifier {
     if (index < 0) return;
     _jobs[index] = change(_jobs[index]);
     notifyListeners();
+  }
+
+  // --------------------------------------------------- Kelas Pelatihan
+
+  final List<TrainingItem> _trainings = [];
+  final List<TrainingSubmission> _trainingSubmissions = [];
+  final Map<String, Set<String>> _trainingProgress = {};
+
+  List<TrainingItem> get trainings => List.unmodifiable(_trainings);
+
+  List<TrainingSubmission> get trainingSubmissions =>
+      List.unmodifiable(_trainingSubmissions);
+
+  Set<String> completedModulesFor(String trainingId) =>
+      Set.unmodifiable(_trainingProgress[trainingId] ?? const <String>{});
+
+  double progressForTraining(TrainingItem item) {
+    final modules = item.effectiveModules;
+    if (modules.isEmpty) return item.progress;
+    final done = completedModulesFor(item.id)
+        .where((id) => modules.any((m) => m.id == id))
+        .length;
+    if (done > 0) return (done / modules.length).clamp(0.0, 1.0);
+    return seedDemo ? item.progress : 0.0;
+  }
+
+  TrainingSubmission? mySubmissionFor(String trainingId, String moduleId) {
+    final uid = _currentUser?.id;
+    if (uid == null) return null;
+    for (final s in _trainingSubmissions) {
+      if (s.trainingId == trainingId &&
+          s.moduleId == moduleId &&
+          s.userId == uid) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  List<TrainingSubmission> submissionsForTraining(String trainingId) => [
+    for (final s in _trainingSubmissions)
+      if (s.trainingId == trainingId) s,
+  ];
+
+  int pendingSubmissionsCountFor(String trainingId) => _trainingSubmissions
+      .where(
+        (s) =>
+            s.trainingId == trainingId &&
+            s.status == TrainingSubmissionStatus.submitted,
+      )
+      .length;
+
+  /// Tambah kelas pelatihan (khusus admin & staff).
+  TrainingItem? postTraining(TrainingItem item) {
+    if (!(_currentUser?.canModerate ?? false)) return null;
+    final modules = item.effectiveModules;
+    final created = TrainingItem(
+      id: item.id.isNotEmpty ? item.id : _nextId('tr'),
+      category: item.category,
+      title: item.title,
+      bannerHeadline: item.bannerHeadline.isNotEmpty
+          ? item.bannerHeadline
+          : item.title,
+      instructor: item.instructor,
+      duration: item.duration,
+      badgeLabel: item.badgeLabel,
+      darkBanner: item.darkBanner,
+      progress: item.progress,
+      lessonsCount: modules.isNotEmpty ? modules.length : item.lessonsCount,
+      summary: item.summary,
+      syllabus: modules.isNotEmpty
+          ? [for (final m in modules) m.title]
+          : item.syllabus,
+      modules: modules,
+    );
+    _trainings.insert(0, created);
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.createTraining(token, created).catchError((_) => null));
+    }
+    return created;
+  }
+
+  void updateTraining(TrainingItem updated) {
+    if (!(_currentUser?.canModerate ?? false)) return;
+    final index = _trainings.indexWhere((t) => t.id == updated.id);
+    if (index < 0) return;
+    final modules = updated.effectiveModules;
+    final normalized = TrainingItem(
+      id: updated.id,
+      category: updated.category,
+      title: updated.title,
+      bannerHeadline: updated.bannerHeadline.isNotEmpty
+          ? updated.bannerHeadline
+          : updated.title,
+      instructor: updated.instructor,
+      duration: updated.duration,
+      badgeLabel: updated.badgeLabel,
+      darkBanner: updated.darkBanner,
+      progress: updated.progress,
+      lessonsCount: modules.isNotEmpty ? modules.length : updated.lessonsCount,
+      summary: updated.summary,
+      syllabus: modules.isNotEmpty
+          ? [for (final m in modules) m.title]
+          : updated.syllabus,
+      modules: modules,
+    );
+    _trainings[index] = normalized;
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.updateTraining(token, normalized).catchError((_) => null));
+    }
+  }
+
+  void deleteTraining(String trainingId) {
+    if (!(_currentUser?.canModerate ?? false)) return;
+    _trainings.removeWhere((t) => t.id == trainingId);
+    _trainingSubmissions.removeWhere((s) => s.trainingId == trainingId);
+    _trainingProgress.remove(trainingId);
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.deleteTraining(token, trainingId).catchError((_) => false));
+    }
+  }
+
+  Future<bool> toggleModuleCompleted(
+    String trainingId,
+    String moduleId, {
+    required bool completed,
+  }) async {
+    final user = _currentUser;
+    if (user == null) return false;
+    final set = _trainingProgress.putIfAbsent(trainingId, () => <String>{});
+    if (completed) {
+      set.add(moduleId);
+    } else {
+      set.remove(moduleId);
+    }
+    notifyListeners();
+
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      final serverSet = await api.setTrainingModuleCompleted(
+        token,
+        trainingId,
+        moduleId,
+        completed: completed,
+      );
+      if (serverSet != null && !_disposed) {
+        _trainingProgress[trainingId] = serverSet;
+        notifyListeners();
+      }
+    }
+    return true;
+  }
+
+  Future<String?> submitTrainingTask({
+    required String trainingId,
+    required String moduleId,
+    required String note,
+    required String linkUrl,
+    String fileName = '',
+    String mimeType = '',
+    int sizeBytes = 0,
+    String fileData = '',
+    bool keepExistingFile = false,
+  }) async {
+    final user = _currentUser;
+    if (user == null || !user.isActive) {
+      return 'Akun harus masuk & terverifikasi untuk mengumpulkan tugas.';
+    }
+    if (note.trim().isEmpty &&
+        linkUrl.trim().isEmpty &&
+        fileData.isEmpty &&
+        !keepExistingFile) {
+      return 'Isi catatan, tautan, atau unggah berkas tugas terlebih dahulu.';
+    }
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      final res = await api.submitTrainingTask(
+        token,
+        trainingId: trainingId,
+        moduleId: moduleId,
+        note: note,
+        linkUrl: linkUrl,
+        fileName: fileName,
+        mimeType: mimeType,
+        sizeBytes: sizeBytes,
+        fileData: fileData,
+        keepExistingFile: keepExistingFile,
+      );
+      if (res.error != null || res.submission == null) {
+        return res.error == 'file_too_large'
+            ? 'Ukuran berkas melebihi batas maksimal 1,5 MB.'
+            : 'Gagal mengirim tugas ke server.';
+      }
+      _upsertLocalSubmission(res.submission!);
+      return null;
+    }
+
+    final existing = mySubmissionFor(trainingId, moduleId);
+    _upsertLocalSubmission(
+      TrainingSubmission(
+        id: existing?.id ?? _nextId('sub'),
+        trainingId: trainingId,
+        moduleId: moduleId,
+        userId: user.id,
+        userName: user.name,
+        userEmail: user.email,
+        note: note.trim(),
+        linkUrl: linkUrl.trim(),
+        fileName: fileData.isNotEmpty
+            ? fileName
+            : (keepExistingFile ? existing?.fileName ?? '' : ''),
+        mimeType: fileData.isNotEmpty
+            ? mimeType
+            : (keepExistingFile ? existing?.mimeType ?? '' : ''),
+        sizeBytes: fileData.isNotEmpty
+            ? sizeBytes
+            : (keepExistingFile ? existing?.sizeBytes ?? 0 : 0),
+        fileData: fileData.isNotEmpty
+            ? fileData
+            : (keepExistingFile ? existing?.fileData ?? '' : ''),
+        hasFile: fileData.isNotEmpty || (keepExistingFile && (existing?.hasAttachment ?? false)),
+        status: TrainingSubmissionStatus.submitted,
+        submittedAt: DateTime.now().toIso8601String(),
+      ),
+    );
+    return null;
+  }
+
+  void _upsertLocalSubmission(TrainingSubmission item) {
+    final idx = _trainingSubmissions.indexWhere(
+      (s) =>
+          s.id == item.id ||
+          (s.trainingId == item.trainingId &&
+              s.moduleId == item.moduleId &&
+              s.userId == item.userId),
+    );
+    if (idx >= 0) {
+      _trainingSubmissions[idx] = item;
+    } else {
+      _trainingSubmissions.insert(0, item);
+    }
+    notifyListeners();
+  }
+
+  Future<TrainingSubmission?> loadSubmissionFile(
+    String trainingId,
+    TrainingSubmission sub,
+  ) async {
+    if (sub.fileData.isNotEmpty) return sub;
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) return null;
+    return api.fetchSubmissionFile(token, trainingId, sub.id);
+  }
+
+  Future<bool> gradeTrainingSubmission({
+    required String trainingId,
+    required String submissionId,
+    required TrainingSubmissionStatus status,
+    int? score,
+    required String feedback,
+  }) async {
+    final mod = _currentUser;
+    if (mod == null || !mod.canModerate) return false;
+    final idx = _trainingSubmissions.indexWhere(
+      (s) => s.trainingId == trainingId && s.id == submissionId,
+    );
+    if (idx < 0) return false;
+    final prev = _trainingSubmissions[idx];
+
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      final updated = await api.gradeTrainingSubmission(
+        token,
+        trainingId: trainingId,
+        submissionId: submissionId,
+        status: status,
+        score: score,
+        feedback: feedback,
+      );
+      if (updated == null) return false;
+      _trainingSubmissions[idx] = updated;
+    } else {
+      _trainingSubmissions[idx] = TrainingSubmission(
+        id: prev.id,
+        trainingId: prev.trainingId,
+        moduleId: prev.moduleId,
+        userId: prev.userId,
+        userName: prev.userName,
+        userEmail: prev.userEmail,
+        note: prev.note,
+        linkUrl: prev.linkUrl,
+        fileName: prev.fileName,
+        mimeType: prev.mimeType,
+        sizeBytes: prev.sizeBytes,
+        fileData: prev.fileData,
+        hasFile: prev.hasFile,
+        status: status,
+        score: score,
+        feedback: feedback.trim(),
+        submittedAt: prev.submittedAt,
+        gradedAt: DateTime.now().toIso8601String(),
+        gradedBy: mod.name,
+      );
+    }
+
+    if (status == TrainingSubmissionStatus.passed && prev.userId == mod.id) {
+      _trainingProgress.putIfAbsent(trainingId, () => <String>{}).add(prev.moduleId);
+    }
+    notifyListeners();
+    return true;
   }
 
   // ------------------------------------------------------- Feed Beranda
@@ -1282,6 +1619,62 @@ class PortalStore extends ChangeNotifier {
       return ok;
     } on Object {
       return false;
+    }
+  }
+
+  Future<String?> saveMyDocuments(List<UserDocument> docs) async {
+    final me = _currentUser;
+    if (me == null) return 'Silakan masuk dahulu.';
+    final prev = me;
+    final next = me.copyWith(documents: List.unmodifiable(docs));
+    _replaceUser(next);
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) return null;
+    try {
+      final res = await api.saveMyDocuments(token, docs);
+      if (res.error != null) {
+        _replaceUser(prev);
+        return res.error;
+      }
+      if (res.user != null) {
+        final localDataById = {
+          for (final d in docs)
+            if (d.data.isNotEmpty) d.id: d.data,
+        };
+        final hydrated = res.user!.copyWith(
+          documents: [
+            for (final d in res.user!.documents)
+              d.data.isEmpty && localDataById.containsKey(d.id)
+                  ? d.copyWith(data: localDataById[d.id])
+                  : d,
+          ],
+        );
+        _replaceUser(hydrated);
+      }
+      return null;
+    } on Object {
+      _replaceUser(prev);
+      return 'Gagal terhubung ke server saat menyimpan dokumen.';
+    }
+  }
+
+  Future<UserDocument?> loadDocumentFile(
+    String userId,
+    UserDocument doc,
+  ) async {
+    if (doc.data.isNotEmpty) return doc;
+    final local = userById(userId)?.documents
+        .where((d) => d.id == doc.id && d.data.isNotEmpty)
+        .firstOrNull;
+    if (local != null) return local;
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) return null;
+    try {
+      return await api.fetchUserDocument(token, userId, doc.id);
+    } on Object {
+      return null;
     }
   }
 

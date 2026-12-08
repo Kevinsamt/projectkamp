@@ -55,48 +55,50 @@ class PamasBrandMark extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            RichText(
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              text: TextSpan(
-                style: TextStyle(
-                  fontSize: compact ? 16 : 17,
-                  letterSpacing: -0.4,
-                  color: primaryFg,
-                  height: 1.1,
-                ),
-                children: [
-                  const TextSpan(
-                    text: 'PAMAS',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  TextSpan(
-                    text: ' · Karier',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      color: secondaryFg,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (!compact)
-              Text(
-                'Pasukan Alumni Sofyan Tan',
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RichText(
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
-                  color: secondaryFg,
-                  height: 1.2,
+                text: TextSpan(
+                  style: TextStyle(
+                    fontSize: compact ? 16 : 17,
+                    letterSpacing: -0.4,
+                    color: primaryFg,
+                    height: 1.1,
+                  ),
+                  children: [
+                    const TextSpan(
+                      text: 'PAMAS',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    TextSpan(
+                      text: ' · Karier',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w500,
+                        color: secondaryFg,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-          ],
+              if (!compact)
+                Text(
+                  'Pasukan Alumni Sofyan Tan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    color: secondaryFg,
+                    height: 1.2,
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
     );
@@ -576,6 +578,7 @@ class TrainingBannerCard extends StatelessWidget {
     required this.onTap,
     this.width,
     this.showProgress = false,
+    this.progressOverride,
     super.key,
   });
 
@@ -583,11 +586,11 @@ class TrainingBannerCard extends StatelessWidget {
   final VoidCallback onTap;
   final double? width;
   final bool showProgress;
+  final double? progressOverride;
 
   @override
   Widget build(BuildContext context) {
     final isDark = training.darkBanner;
-    final bannerBg = isDark ? AppColors.bannerDark : AppColors.bannerLight;
     final headlineColor = isDark ? Colors.white : AppColors.brand;
     final eyebrowColor = isDark ? const Color(0xFFF9C9CF) : AppColors.accent;
 
@@ -596,18 +599,7 @@ class TrainingBannerCard extends StatelessWidget {
       child: Container(
         width: width,
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x080F172A),
-              blurRadius: 12,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
+        decoration: portalCardDecoration(elevated: true),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -615,7 +607,15 @@ class TrainingBannerCard extends StatelessWidget {
             Container(
               height: 152,
               width: double.infinity,
-              color: bannerBg,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: isDark
+                      ? const [AppColors.brand, AppColors.brandDark]
+                      : const [Color(0xFFFFF4F4), Color(0xFFFFE5E7)],
+                ),
+              ),
               child: Stack(
                 children: [
                   Positioned(
@@ -785,23 +785,39 @@ class TrainingBannerCard extends StatelessWidget {
                   ),
                   if (showProgress) ...[
                     const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.control),
-                      child: LinearProgressIndicator(
-                        value: training.progress,
-                        minHeight: 6,
-                        backgroundColor: AppColors.tagBg,
-                        color: AppColors.accent,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${(training.progress * 100).round()}% selesai',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.accent,
-                      ),
+                    Builder(
+                      builder: (context) {
+                        final progress =
+                            (progressOverride ?? training.progress).clamp(
+                              0.0,
+                              1.0,
+                            );
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.control,
+                              ),
+                              child: LinearProgressIndicator(
+                                value: progress,
+                                minHeight: 6,
+                                backgroundColor: AppColors.tagBg,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${(progress * 100).round()}% selesai',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ],

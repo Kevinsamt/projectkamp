@@ -518,6 +518,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (result.error === 'user_not_found') return send(res, 404, { error: 'user_not_found' });
       if (result.error === 'banned') return send(res, 403, { error: 'banned' });
       if (result.error) return send(res, 400, { error: result.error });
+      broadcastEvent('portal');
       return send(res, 200, { ok: true });
     }
 
@@ -533,7 +534,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
     if (req.method === 'PATCH' && path === '/api/me') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
-      const body = await readJson(req);
+      const body = await readJson(req, 4 * 1024 * 1024);
       if (body.password !== undefined || body.currentPassword !== undefined) {
         if (!loginLimiter.allow(clientIp(req)) || !accountLimiter.allow(`pwd:${actor.id}`)) {
           return send(res, 429, { error: 'rate_limited' });
@@ -586,6 +587,20 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       return send(res, 200, { added: result.added });
     }
 
+    if (req.method === 'GET' && path.startsWith('/api/users/')) {
+      const rest = path.slice('/api/users/'.length);
+      const parts = rest.split('/');
+      if (parts.length === 3 && parts[1] === 'documents') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const targetId = decodeURIComponent(parts[0] || '');
+        const docId = decodeURIComponent(parts[2] || '');
+        const result = users.getDocumentFor(actor, targetId, docId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        return send(res, 200, { document: result.document });
+      }
+    }
+
     if ((req.method === 'PATCH' || req.method === 'DELETE') && path.startsWith('/api/users/')) {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
       const targetId = decodeURIComponent(path.slice('/api/users/'.length));
@@ -629,6 +644,89 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       broadcastEvent('portal');
       return send(res, 201, { job: result.job });
+    }
+
+    if (req.method === 'POST' && path === '/api/trainings') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      const body = await readJson(req, 256 * 1024);
+      const result = portal.addTraining(actor, body);
+      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      if (result.error) return send(res, 400, { error: result.error });
+      broadcastEvent('portal');
+      return send(res, 201, { training: result.training });
+    }
+
+    if (path.startsWith('/api/trainings/')) {
+      const rest = path.slice('/api/trainings/'.length);
+      const parts = rest.split('/');
+      const trainingId = decodeURIComponent(parts[0] || '');
+      if (!trainingId) return send(res, 404, { error: 'not_found' });
+
+      if (parts.length === 1 && req.method === 'PATCH') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const body = await readJson(req, 256 * 1024);
+        const result = portal.updateTraining(actor, trainingId, body);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error) return send(res, 400, { error: result.error });
+        broadcastEvent('portal');
+        return send(res, 200, { training: result.training });
+      }
+      if (parts.length === 1 && req.method === 'DELETE') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const result = portal.deleteTraining(actor, trainingId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        broadcastEvent('portal');
+        return send(res, 200, { ok: true });
+      }
+      if (parts.length === 4 && parts[1] === 'modules' && parts[3] === 'complete' && req.method === 'POST') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const moduleId = decodeURIComponent(parts[2] || '');
+        const body = await readJson(req, 16 * 1024);
+        const result = portal.completeTrainingModule(
+          actor,
+          trainingId,
+          moduleId,
+          body.completed !== false,
+        );
+        if (result.error === 'unauthorized') return send(res, 401, { error: 'unauthorized' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error) return send(res, 400, { error: result.error });
+        broadcastEvent('portal');
+        return send(res, 200, result);
+      }
+      if (parts.length === 4 && parts[1] === 'modules' && parts[3] === 'submissions' && req.method === 'POST') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const moduleId = decodeURIComponent(parts[2] || '');
+        const body = await readJson(req, 2560 * 1024);
+        const result = portal.submitTrainingTask(actor, trainingId, moduleId, body);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error === 'file_too_large') return send(res, 413, { error: result.error });
+        if (result.error) return send(res, 400, { error: result.error });
+        broadcastEvent('portal');
+        return send(res, 201, { submission: result.submission });
+      }
+      if (parts.length === 4 && parts[1] === 'submissions' && parts[3] === 'file' && req.method === 'GET') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const subId = decodeURIComponent(parts[2] || '');
+        const result = portal.getSubmissionFile(actor, trainingId, subId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        return send(res, 200, { submission: result.submission });
+      }
+      if (parts.length === 4 && parts[1] === 'submissions' && parts[3] === 'grade' && req.method === 'PATCH') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const subId = decodeURIComponent(parts[2] || '');
+        const body = await readJson(req, 32 * 1024);
+        const result = portal.gradeTrainingSubmission(actor, trainingId, subId, body);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error) return send(res, 400, { error: result.error });
+        broadcastEvent('portal');
+        return send(res, 200, { submission: result.submission });
+      }
     }
 
     if (path.startsWith('/api/jobs/')) {
@@ -918,7 +1016,9 @@ async function serveStatic(webRoot, urlPath, req, res) {
   }
   const ext = extname(file).toLowerCase();
   const relPath = file.slice(webRoot.length);
-  const longCache = /[\\/](canvaskit|assets|icons)[\\/]/.test(relPath);
+  const longCache =
+    /[\\/](canvaskit|icons)[\\/]/.test(relPath) ||
+    (/[\\/]assets[\\/]/.test(relPath) && !/(fonts[\\/]|manifest|\.otf$|\.ttf$)/i.test(relPath));
   const cacheControl = longCache ? 'public, max-age=86400' : 'no-cache';
   const etag = `W/"${st.size.toString(36)}-${Math.trunc(st.mtimeMs).toString(36)}"`;
   const baseHeaders = {

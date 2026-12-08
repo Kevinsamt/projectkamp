@@ -659,12 +659,14 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                         color: AppColors.emerald,
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        'Nomor terverifikasi via OTP WhatsApp',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.emerald,
+                      Expanded(
+                        child: Text(
+                          'Nomor terverifikasi via OTP WhatsApp',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.emerald,
+                          ),
                         ),
                       ),
                     ],

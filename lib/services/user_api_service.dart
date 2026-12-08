@@ -13,6 +13,9 @@ class PortalSnapshot {
     required this.notifications,
     required this.savedJobIds,
     required this.applications,
+    this.trainings = const [],
+    this.trainingSubmissions = const [],
+    this.trainingProgress = const {},
   });
 
   final List<JobItem> jobs;
@@ -21,33 +24,57 @@ class PortalSnapshot {
   final List<AppNotification> notifications;
   final Set<String> savedJobIds;
   final List<ApplicationItem> applications;
+  final List<TrainingItem> trainings;
+  final List<TrainingSubmission> trainingSubmissions;
+  final Map<String, List<String>> trainingProgress;
 
-  factory PortalSnapshot.fromJson(Map<String, dynamic> json) => PortalSnapshot(
-    jobs: [
-      for (final j in (json['jobs'] as List<dynamic>?) ?? const [])
-        if (j is Map<String, dynamic>) JobItem.fromJson(j),
-    ],
-    posts: [
-      for (final p in (json['posts'] as List<dynamic>?) ?? const [])
-        if (p is Map<String, dynamic>) FeedPost.fromJson(p),
-    ],
-    reports: [
-      for (final r in (json['reports'] as List<dynamic>?) ?? const [])
-        if (r is Map<String, dynamic>) PostReport.fromJson(r),
-    ],
-    notifications: [
-      for (final n in (json['notifications'] as List<dynamic>?) ?? const [])
-        if (n is Map<String, dynamic>) AppNotification.fromJson(n),
-    ],
-    savedJobIds: {
-      for (final id in (json['savedJobIds'] as List<dynamic>?) ?? const [])
-        '$id',
-    },
-    applications: [
-      for (final a in (json['applications'] as List<dynamic>?) ?? const [])
-        if (a is Map<String, dynamic>) ApplicationItem.fromJson(a),
-    ],
-  );
+  factory PortalSnapshot.fromJson(Map<String, dynamic> json) {
+    final rawProgress = json['trainingProgress'];
+    final parsedProgress = <String, List<String>>{};
+    if (rawProgress is Map<String, dynamic>) {
+      for (final entry in rawProgress.entries) {
+        final list = entry.value;
+        if (list is List) {
+          parsedProgress[entry.key] = [for (final m in list) '$m'];
+        }
+      }
+    }
+    return PortalSnapshot(
+      jobs: [
+        for (final j in (json['jobs'] as List<dynamic>?) ?? const [])
+          if (j is Map<String, dynamic>) JobItem.fromJson(j),
+      ],
+      trainings: [
+        for (final t in (json['trainings'] as List<dynamic>?) ?? const [])
+          if (t is Map<String, dynamic>) TrainingItem.fromJson(t),
+      ],
+      trainingSubmissions: [
+        for (final s in (json['trainingSubmissions'] as List<dynamic>?) ?? const [])
+          if (s is Map<String, dynamic>) TrainingSubmission.fromJson(s),
+      ],
+      trainingProgress: parsedProgress,
+      posts: [
+        for (final p in (json['posts'] as List<dynamic>?) ?? const [])
+          if (p is Map<String, dynamic>) FeedPost.fromJson(p),
+      ],
+      reports: [
+        for (final r in (json['reports'] as List<dynamic>?) ?? const [])
+          if (r is Map<String, dynamic>) PostReport.fromJson(r),
+      ],
+      notifications: [
+        for (final n in (json['notifications'] as List<dynamic>?) ?? const [])
+          if (n is Map<String, dynamic>) AppNotification.fromJson(n),
+      ],
+      savedJobIds: {
+        for (final id in (json['savedJobIds'] as List<dynamic>?) ?? const [])
+          '$id',
+      },
+      applications: [
+        for (final a in (json['applications'] as List<dynamic>?) ?? const [])
+          if (a is Map<String, dynamic>) ApplicationItem.fromJson(a),
+      ],
+    );
+  }
 }
 
 /// Klien HTTP untuk sinkronisasi akun, sesi, role, dan data portal ke server PAMAS.
@@ -272,6 +299,58 @@ class UserApiService {
         : null;
   }
 
+  Future<({PortalUser? user, String? error})> saveMyDocuments(
+    String token,
+    List<UserDocument> docs,
+  ) async {
+    final res = await _client
+        .patch(
+          Uri.parse('$_baseUrl/me'),
+          headers: _headers(token),
+          body: jsonEncode({
+            'documents': [for (final d in docs) d.toJson()],
+          }),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 200) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final rawUser = data['user'];
+      return (
+        user: rawUser is Map<String, dynamic>
+            ? PortalUser.fromJson(rawUser)
+            : null,
+        error: null,
+      );
+    }
+    if (res.statusCode == 413) {
+      return (user: null, error: 'Ukuran dokumen terlalu besar untuk dikirim.');
+    }
+    return (
+      user: null,
+      error: 'Gagal menyimpan dokumen (HTTP ${res.statusCode}).',
+    );
+  }
+
+  Future<UserDocument?> fetchUserDocument(
+    String token,
+    String userId,
+    String docId,
+  ) async {
+    final res = await _client
+        .get(
+          Uri.parse(
+            '$_baseUrl/users/${Uri.encodeComponent(userId)}/documents/${Uri.encodeComponent(docId)}',
+          ),
+          headers: _headers(token),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body);
+    if (data is! Map<String, dynamic>) return null;
+    final raw = data['document'];
+    return raw is Map<String, dynamic> ? UserDocument.fromJson(raw) : null;
+  }
+
   Future<({bool ok, String? error, String? otpPhone})> deleteSelf(
     String token, {
     String? otpProof,
@@ -410,6 +489,157 @@ class UserApiService {
         headers: _headers(token),
       )
       .timeout(_timeout);
+
+  Future<TrainingItem?> createTraining(String token, TrainingItem item) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/trainings'),
+          headers: _headers(token),
+          body: jsonEncode(item.toJson()),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 201) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['training'];
+    return raw is Map<String, dynamic> ? TrainingItem.fromJson(raw) : null;
+  }
+
+  Future<TrainingItem?> updateTraining(String token, TrainingItem item) async {
+    final res = await _client
+        .patch(
+          Uri.parse('$_baseUrl/trainings/${Uri.encodeComponent(item.id)}'),
+          headers: _headers(token),
+          body: jsonEncode(item.toJson()),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['training'];
+    return raw is Map<String, dynamic> ? TrainingItem.fromJson(raw) : null;
+  }
+
+  Future<bool> deleteTraining(String token, String trainingId) async {
+    final res = await _client
+        .delete(
+          Uri.parse('$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}'),
+          headers: _headers(token),
+        )
+        .timeout(_timeout);
+    return res.statusCode == 200;
+  }
+
+  Future<Set<String>?> setTrainingModuleCompleted(
+    String token,
+    String trainingId,
+    String moduleId, {
+    required bool completed,
+  }) async {
+    final res = await _client
+        .post(
+          Uri.parse(
+            '$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}'
+            '/modules/${Uri.encodeComponent(moduleId)}/complete',
+          ),
+          headers: _headers(token),
+          body: jsonEncode({'completed': completed}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = (data['completedModuleIds'] as List<dynamic>?) ?? const [];
+    return {for (final id in list) '$id'};
+  }
+
+  Future<({TrainingSubmission? submission, String? error})> submitTrainingTask(
+    String token, {
+    required String trainingId,
+    required String moduleId,
+    required String note,
+    required String linkUrl,
+    String fileName = '',
+    String mimeType = '',
+    int sizeBytes = 0,
+    String fileData = '',
+    bool keepExistingFile = false,
+  }) async {
+    final res = await _client
+        .post(
+          Uri.parse(
+            '$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}'
+            '/modules/${Uri.encodeComponent(moduleId)}/submissions',
+          ),
+          headers: _headers(token),
+          body: jsonEncode({
+            'note': note,
+            'linkUrl': linkUrl,
+            'fileName': fileName,
+            'mimeType': mimeType,
+            'sizeBytes': sizeBytes,
+            'fileData': fileData,
+            'keepExistingFile': keepExistingFile,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 201) {
+      return (submission: null, error: '${data['error'] ?? 'failed'}');
+    }
+    final raw = data['submission'];
+    return (
+      submission: raw is Map<String, dynamic>
+          ? TrainingSubmission.fromJson(raw)
+          : null,
+      error: null,
+    );
+  }
+
+  Future<TrainingSubmission?> fetchSubmissionFile(
+    String token,
+    String trainingId,
+    String submissionId,
+  ) async {
+    final res = await _client
+        .get(
+          Uri.parse(
+            '$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}'
+            '/submissions/${Uri.encodeComponent(submissionId)}/file',
+          ),
+          headers: _headers(token),
+        )
+        .timeout(const Duration(seconds: 25));
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['submission'];
+    return raw is Map<String, dynamic> ? TrainingSubmission.fromJson(raw) : null;
+  }
+
+  Future<TrainingSubmission?> gradeTrainingSubmission(
+    String token, {
+    required String trainingId,
+    required String submissionId,
+    required TrainingSubmissionStatus status,
+    int? score,
+    required String feedback,
+  }) async {
+    final res = await _client
+        .patch(
+          Uri.parse(
+            '$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}'
+            '/submissions/${Uri.encodeComponent(submissionId)}/grade',
+          ),
+          headers: _headers(token),
+          body: jsonEncode({
+            'status': status.apiName,
+            'score': score,
+            'feedback': feedback,
+          }),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = data['submission'];
+    return raw is Map<String, dynamic> ? TrainingSubmission.fromJson(raw) : null;
+  }
 
   Future<void> toggleSaveJob(String token, String jobId) => _client
       .post(

@@ -200,6 +200,74 @@ export const DEMO_NOTIFICATIONS = [
   },
 ];
 
+export const DEMO_TRAININGS = [
+  {
+    id: 'tr-1',
+    category: 'Pemasaran Digital',
+    title: 'Digital Marketing: Dari Dasar hingga Siap Kerja',
+    bannerHeadline: 'Think digital.\nGrow your future.',
+    instructor: 'Nadia Siregar · Growth Lead',
+    duration: '6 Modul · 4j 20m',
+    badgeLabel: 'Gratis',
+    darkBanner: true,
+    progress: 0.45,
+    lessonsCount: 6,
+    summary:
+      'Pelajari fondasi pemasaran digital mulai dari riset audiens, penyusunan funnel, hingga membaca laporan performa kampanye untuk kebutuhan industri.',
+    syllabus: [
+      '1. Pengenalan Digital Funnel & Customer Journey',
+      '2. Copywriting yang Menggerakkan Aksi',
+      '3. Struktur Kampanye Meta & Google Ads',
+      '4. Membaca Metrik CTR, CPC, dan Konversi',
+      '5. Studi Kasus Brand Lokal Sumatera Utara',
+      '6. Proyek Akhir & Evaluasi Portofolio',
+    ],
+  },
+  {
+    id: 'tr-2',
+    category: 'Produktivitas',
+    title: 'Upgrade Skill Excel & Analisis Data Kantor',
+    bannerHeadline: 'Upgrade skill\nExcel atau Data.',
+    instructor: 'Bagus Pratama · Senior Ops',
+    duration: '8 Modul · 5j 10m',
+    badgeLabel: 'Gratis',
+    darkBanner: false,
+    progress: 0.2,
+    lessonsCount: 8,
+    summary:
+      'Kuasai rumus wajib dunia kerja, pembersihan data cepat, Pivot Table dinamis, dan penyajian dashboard laporan siap presentasi.',
+    syllabus: [
+      '1. Pembersihan Data & Format Tabel Rapi',
+      '2. Rumus Logika: IF, IFS, COUNTIFS, SUMIFS',
+      '3. XLOOKUP & VLOOKUP untuk Rekonsiliasi Data',
+      '4. Pivot Table & Slicer Interaktif',
+      '5. Visualisasi Grafik Laporan Eksekutif',
+      '6. Simulasi Tes Kerja Staff Admin & Analyst',
+    ],
+  },
+  {
+    id: 'tr-3',
+    category: 'Persiapan Karier',
+    title: 'Strategi CV ATS & Simulasi Wawancara HRD',
+    bannerHeadline: 'Stand out.\nAce interviews.',
+    instructor: 'Maya Nasution · HRBP',
+    duration: '5 Modul · 2j 45m',
+    badgeLabel: 'Bersertifikat',
+    darkBanner: true,
+    progress: 1.0,
+    lessonsCount: 5,
+    summary:
+      'Susun CV yang lolos screening ATS dan latih jawaban wawancara berbasis metode STAR langsung dari praktisi HRD.',
+    syllabus: [
+      '1. Cara Kerja Sistem ATS di Perusahaan Besar',
+      '2. Menulis Pencapaian dengan Angka & Dampak',
+      '3. Teknik Menjawab Pertanyaan HRD dengan STAR',
+      '4. Negosiasi Gaji untuk Fresh Graduate',
+      '5. Ujian Akhir & Penerbitan Sertifikat',
+    ],
+  },
+];
+
 export const DEFAULT_JOBS = [];
 export const DEFAULT_POSTS = [];
 export const DEFAULT_REPORTS = [];
@@ -209,6 +277,7 @@ const DUMMY_JOB_IDS = new Map(DEMO_JOBS.map((j) => [j.id, j.title]));
 const DUMMY_POST_IDS = new Map(DEMO_POSTS.map((p) => [p.id, p.authorId]));
 const DUMMY_REPORT_IDS = new Set(DEMO_REPORTS.map((r) => r.id));
 const DUMMY_NOTIF_IDS = new Set(DEMO_NOTIFICATIONS.map((n) => n.id));
+const DUMMY_TRAINING_IDS = new Map(DEMO_TRAININGS.map((t) => [t.id, t.title]));
 
 export const MAX_POST_LENGTH = 1500;
 export const MAX_COMMENT_LENGTH = 500;
@@ -225,11 +294,14 @@ export class PortalDataStore {
     this.seedDemo = seedDemo;
     this.now = now;
     this.jobs = [];
+    this.trainings = [];
     this.posts = [];
     this.reports = [];
     this.notifications = [];
     this.savedByUser = {};
     this.applicationsByUser = {};
+    this.trainingSubmissions = [];
+    this.trainingProgressByUser = {};
     this.postHits = new Map();
     this.commentHits = new Map();
     this._load();
@@ -261,6 +333,13 @@ export class PortalDataStore {
             }
             return true;
           });
+          this.trainings = (Array.isArray(parsed.trainings) ? parsed.trainings : []).filter((t) => {
+            if (!this.seedDemo && DUMMY_TRAINING_IDS.get(t?.id) === t?.title) {
+              changed = true;
+              return false;
+            }
+            return true;
+          });
           this.posts = (Array.isArray(parsed.posts) ? parsed.posts : []).filter((p) => {
             if (!this.seedDemo && DUMMY_POST_IDS.get(p?.id) === p?.authorId) {
               changed = true;
@@ -286,6 +365,14 @@ export class PortalDataStore {
           });
           this.savedByUser = { ...(parsed.savedByUser ?? {}) };
           this.applicationsByUser = { ...(parsed.applicationsByUser ?? {}) };
+          this.trainingSubmissions = Array.isArray(parsed.trainingSubmissions)
+            ? parsed.trainingSubmissions
+            : [];
+          this.trainingProgressByUser =
+            parsed.trainingProgressByUser &&
+            typeof parsed.trainingProgressByUser === 'object'
+              ? { ...parsed.trainingProgressByUser }
+              : {};
           if (!this.seedDemo) {
             if (this.savedByUser['u-andi']) {
               delete this.savedByUser['u-andi'];
@@ -305,6 +392,7 @@ export class PortalDataStore {
     }
     if (this.seedDemo) {
       this.jobs = structuredClone(DEMO_JOBS);
+      this.trainings = structuredClone(DEMO_TRAININGS);
       this.posts = structuredClone(DEMO_POSTS);
       this.reports = structuredClone(DEMO_REPORTS);
       this.notifications = structuredClone(DEMO_NOTIFICATIONS);
@@ -321,11 +409,14 @@ export class PortalDataStore {
       };
     } else {
       this.jobs = [];
+      this.trainings = [];
       this.posts = [];
       this.reports = [];
       this.notifications = [];
       this.savedByUser = {};
       this.applicationsByUser = {};
+      this.trainingSubmissions = [];
+      this.trainingProgressByUser = {};
     }
     this._save();
   }
@@ -340,11 +431,14 @@ export class PortalDataStore {
       JSON.stringify(
         {
           jobs: this.jobs,
+          trainings: this.trainings,
           posts: this.posts,
           reports: this.reports,
           notifications: this.notifications,
           savedByUser: this.savedByUser,
           applicationsByUser: this.applicationsByUser,
+          trainingSubmissions: this.trainingSubmissions,
+          trainingProgressByUser: this.trainingProgressByUser,
         },
         null,
         2,
@@ -354,16 +448,35 @@ export class PortalDataStore {
     renameSync(tmp, this.dataFile);
   }
 
+  _publicSubmission(s) {
+    if (!s || typeof s !== 'object') return s;
+    const { fileData, ...rest } = s;
+    return {
+      ...rest,
+      hasFile: Boolean(fileData || s.hasFile),
+    };
+  }
+
   snapshotFor(actor) {
     const uid = actor?.id;
     const isMod = actor?.role === 'admin' || actor?.role === 'staff';
+    const visibleSubmissions = isMod
+      ? this.trainingSubmissions.map((s) => this._publicSubmission(s))
+      : uid
+        ? this.trainingSubmissions
+            .filter((s) => s.userId === uid)
+            .map((s) => this._publicSubmission(s))
+        : [];
     return {
       jobs: this.jobs,
+      trainings: this.trainings,
       posts: this.posts,
       reports: isMod ? this.reports : [],
       notifications: uid ? this.notifications.filter((n) => n.userId === uid) : [],
       savedJobIds: uid ? (this.savedByUser[uid] ?? []) : [],
       applications: uid ? (this.applicationsByUser[uid] ?? []) : [],
+      trainingSubmissions: visibleSubmissions,
+      trainingProgress: uid ? (this.trainingProgressByUser[uid] ?? {}) : {},
     };
   }
 
@@ -414,6 +527,282 @@ export class PortalDataStore {
     this.jobs = this.jobs.filter((j) => j.id !== jobId);
     this._save();
     return { ok: true };
+  }
+
+  _sanitizeModules(rawModules, syllabusFallback = []) {
+    if (Array.isArray(rawModules)) {
+      return rawModules
+        .filter((m) => m && typeof m === 'object' && String(m.title ?? '').trim())
+        .slice(0, 50)
+        .map((m, idx) => ({
+          id:
+            String(m.id ?? '').trim() ||
+            `mod-${idx + 1}-${randomBytes(2).toString('hex')}`,
+          title: String(m.title ?? '').trim().slice(0, 140),
+          description: String(m.description ?? '').trim().slice(0, 800),
+          materialUrl: String(m.materialUrl ?? '').trim().slice(0, 500),
+          materialContent: String(m.materialContent ?? '').trim().slice(0, 8000),
+          hasTask: Boolean(m.hasTask),
+          taskPrompt: String(m.taskPrompt ?? '').trim().slice(0, 1200),
+        }));
+    }
+    return syllabusFallback.slice(0, 50).map((title, idx) => ({
+      id: `mod-${idx + 1}`,
+      title,
+      description: '',
+      materialUrl: '',
+      materialContent: '',
+      hasTask: false,
+      taskPrompt: '',
+    }));
+  }
+
+  _sanitizeTraining(raw = {}, fallback = {}) {
+    const title = String(raw.title ?? fallback.title ?? '').trim().slice(0, 140);
+    const category =
+      String(raw.category ?? fallback.category ?? 'Umum').trim().slice(0, 60) || 'Umum';
+    const bannerHeadline =
+      String(raw.bannerHeadline ?? fallback.bannerHeadline ?? title).trim().slice(0, 140) || title;
+    const instructor = String(raw.instructor ?? fallback.instructor ?? '').trim().slice(0, 100);
+    const duration = String(raw.duration ?? fallback.duration ?? '').trim().slice(0, 60);
+    const badgeLabel =
+      String(raw.badgeLabel ?? fallback.badgeLabel ?? 'Gratis').trim().slice(0, 40) || 'Gratis';
+    const summary = String(raw.summary ?? fallback.summary ?? '').trim().slice(0, 2000);
+    const syllabusRaw = Array.isArray(raw.syllabus)
+      ? raw.syllabus
+      : Array.isArray(fallback.syllabus)
+        ? fallback.syllabus
+        : [];
+    const syllabusClean = syllabusRaw
+      .map((s) => String(s ?? '').trim())
+      .filter(Boolean)
+      .slice(0, 50);
+    const rawModulesInput = Array.isArray(raw.modules)
+      ? raw.modules
+      : Array.isArray(fallback.modules)
+        ? fallback.modules
+        : null;
+    const modules = this._sanitizeModules(rawModulesInput, syllabusClean);
+    const syllabus = modules.length > 0 ? modules.map((m) => m.title) : syllabusClean;
+    const darkBanner =
+      typeof raw.darkBanner === 'boolean' ? raw.darkBanner : Boolean(fallback.darkBanner ?? true);
+    const parsedCount = Number(raw.lessonsCount ?? fallback.lessonsCount);
+    const lessonsCount =
+      modules.length > 0
+        ? modules.length
+        : Number.isFinite(parsedCount) && parsedCount > 0
+          ? Math.min(100, Math.round(parsedCount))
+          : syllabus.length;
+    const progressRaw = Number(raw.progress ?? fallback.progress ?? 0);
+    const progress = Number.isFinite(progressRaw) ? Math.min(1, Math.max(0, progressRaw)) : 0;
+    return {
+      title,
+      category,
+      bannerHeadline,
+      instructor,
+      duration,
+      badgeLabel,
+      darkBanner,
+      progress,
+      lessonsCount,
+      summary,
+      syllabus,
+      modules,
+    };
+  }
+
+  addTraining(actor, training) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const clean = this._sanitizeTraining(training);
+    if (!clean.title) return { error: 'invalid_training' };
+    const created = {
+      ...clean,
+      id:
+        typeof training?.id === 'string' && training.id.trim()
+          ? training.id.trim()
+          : `tr-${Date.now()}-${randomBytes(2).toString('hex')}`,
+    };
+    this.trainings.unshift(created);
+    this._save();
+    return { training: created };
+  }
+
+  updateTraining(actor, trainingId, patch) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const idx = this.trainings.findIndex((t) => t.id === trainingId);
+    if (idx < 0) return { error: 'not_found' };
+    const clean = this._sanitizeTraining(patch, this.trainings[idx]);
+    if (!clean.title) return { error: 'invalid_training' };
+    this.trainings[idx] = { ...this.trainings[idx], ...clean, id: trainingId };
+    this._save();
+    return { training: this.trainings[idx] };
+  }
+
+  deleteTraining(actor, trainingId) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const before = this.trainings.length;
+    this.trainings = this.trainings.filter((t) => t.id !== trainingId);
+    if (this.trainings.length === before) return { error: 'not_found' };
+    this.trainingSubmissions = this.trainingSubmissions.filter(
+      (s) => s.trainingId !== trainingId,
+    );
+    for (const uid of Object.keys(this.trainingProgressByUser)) {
+      if (this.trainingProgressByUser[uid]?.[trainingId]) {
+        delete this.trainingProgressByUser[uid][trainingId];
+      }
+    }
+    this._save();
+    return { ok: true };
+  }
+
+  completeTrainingModule(actor, trainingId, moduleId, completed = true) {
+    if (!actor) return { error: 'unauthorized' };
+    const training = this.trainings.find((t) => t.id === trainingId);
+    if (!training) return { error: 'not_found' };
+    if (!moduleId) return { error: 'invalid_module' };
+    const userProg = { ...(this.trainingProgressByUser[actor.id] ?? {}) };
+    const set = new Set(userProg[trainingId] ?? []);
+    if (completed) set.add(moduleId);
+    else set.delete(moduleId);
+    userProg[trainingId] = [...set];
+    this.trainingProgressByUser[actor.id] = userProg;
+    this._save();
+    return { completedModuleIds: userProg[trainingId] };
+  }
+
+  submitTrainingTask(actor, trainingId, moduleId, payload = {}) {
+    if (!actor || actor.status !== 'active') return { error: 'forbidden' };
+    const training = this.trainings.find((t) => t.id === trainingId);
+    if (!training) return { error: 'not_found' };
+    if (!moduleId) return { error: 'invalid_module' };
+
+    const note = String(payload.note ?? '').trim().slice(0, 3000);
+    const linkUrl = String(payload.linkUrl ?? '').trim().slice(0, 500);
+    const fileName = String(payload.fileName ?? '').trim().slice(0, 140);
+    const mimeType = String(payload.mimeType ?? '').trim().slice(0, 120);
+    const sizeBytes = Number(payload.sizeBytes ?? 0);
+    const rawFileData = typeof payload.fileData === 'string' ? payload.fileData.trim() : '';
+    if (rawFileData.length > 2_200_000) return { error: 'file_too_large' };
+
+    const existingIdx = this.trainingSubmissions.findIndex(
+      (s) => s.trainingId === trainingId && s.moduleId === moduleId && s.userId === actor.id,
+    );
+    const prev = existingIdx >= 0 ? this.trainingSubmissions[existingIdx] : null;
+    const fileData = rawFileData || (payload.keepExistingFile && prev ? prev.fileData : '');
+
+    if (!note && !linkUrl && !fileData) {
+      return { error: 'empty_submission' };
+    }
+
+    const entry = {
+      id: prev?.id || `sub-${Date.now()}-${randomBytes(2).toString('hex')}`,
+      trainingId,
+      moduleId,
+      userId: actor.id,
+      userName: actor.name,
+      userEmail: actor.email || '',
+      note,
+      linkUrl,
+      fileName: fileData ? fileName || prev?.fileName || 'tugas' : '',
+      mimeType: fileData ? mimeType || prev?.mimeType || 'application/octet-stream' : '',
+      sizeBytes: fileData
+        ? Number.isFinite(sizeBytes) && sizeBytes > 0
+          ? Math.round(sizeBytes)
+          : prev?.sizeBytes ?? 0
+        : 0,
+      fileData,
+      status: 'submitted',
+      score: null,
+      feedback: '',
+      submittedAt: new Date(this.now()).toISOString(),
+      gradedAt: '',
+      gradedBy: '',
+    };
+
+    if (existingIdx >= 0) {
+      this.trainingSubmissions[existingIdx] = entry;
+    } else {
+      this.trainingSubmissions.unshift(entry);
+    }
+    this._save();
+    return { submission: this._publicSubmission(entry) };
+  }
+
+  getSubmissionFile(actor, trainingId, submissionId) {
+    if (!actor) return { error: 'unauthorized' };
+    const sub = this.trainingSubmissions.find(
+      (s) => s.trainingId === trainingId && s.id === submissionId,
+    );
+    if (!sub) return { error: 'not_found' };
+    const isMod = actor.role === 'admin' || actor.role === 'staff';
+    if (!isMod && sub.userId !== actor.id) return { error: 'forbidden' };
+    return {
+      submission: {
+        ...this._publicSubmission(sub),
+        fileData: sub.fileData || '',
+      },
+    };
+  }
+
+  gradeTrainingSubmission(actor, trainingId, submissionId, payload = {}) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const idx = this.trainingSubmissions.findIndex(
+      (s) => s.trainingId === trainingId && s.id === submissionId,
+    );
+    if (idx < 0) return { error: 'not_found' };
+
+    const status = ['submitted', 'revision', 'passed'].includes(payload.status)
+      ? payload.status
+      : 'passed';
+    const rawScore = payload.score;
+    const score =
+      rawScore === null || rawScore === undefined || rawScore === ''
+        ? null
+        : Math.max(0, Math.min(100, Math.round(Number(rawScore))));
+    if (score !== null && !Number.isFinite(score)) return { error: 'invalid_score' };
+    const feedback = String(payload.feedback ?? '').trim().slice(0, 1500);
+
+    const prev = this.trainingSubmissions[idx];
+    const updated = {
+      ...prev,
+      status,
+      score,
+      feedback,
+      gradedAt: new Date(this.now()).toISOString(),
+      gradedBy: actor.name,
+    };
+    this.trainingSubmissions[idx] = updated;
+
+    if (status === 'passed') {
+      const userProg = { ...(this.trainingProgressByUser[prev.userId] ?? {}) };
+      const set = new Set(userProg[trainingId] ?? []);
+      set.add(prev.moduleId);
+      userProg[trainingId] = [...set];
+      this.trainingProgressByUser[prev.userId] = userProg;
+    }
+
+    const trainingTitle =
+      this.trainings.find((t) => t.id === trainingId)?.title || 'kelas pelatihan';
+    const statusLabel =
+      status === 'passed' ? 'Lulus' : status === 'revision' ? 'Perlu revisi' : 'Dinilai';
+    const scorePart = score !== null ? ` (Nilai: ${score})` : '';
+    this._notify(
+      prev.userId,
+      'training',
+      `Tugas pada "${trainingTitle}" berstatus ${statusLabel}${scorePart}.`,
+      { trainingId, moduleId: prev.moduleId },
+    );
+
+    this._save();
+    return { submission: this._publicSubmission(updated) };
   }
 
   toggleSave(actor, jobId) {
@@ -715,6 +1104,13 @@ export class PortalDataStore {
     }
     if (this.applicationsByUser[userId]) {
       delete this.applicationsByUser[userId];
+      changed = true;
+    }
+    const prevSubsLen = this.trainingSubmissions.length;
+    this.trainingSubmissions = this.trainingSubmissions.filter((s) => s.userId !== userId);
+    if (this.trainingSubmissions.length !== prevSubsLen) changed = true;
+    if (this.trainingProgressByUser[userId]) {
+      delete this.trainingProgressByUser[userId];
       changed = true;
     }
     if (changed) this._save();

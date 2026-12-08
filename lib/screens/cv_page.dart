@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/documents_page.dart';
 import 'package:sambung_app/screens/edit_profile_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -126,6 +127,31 @@ class CvPage extends StatelessWidget {
               ),
             ),
           _PortfolioSection(user: user),
+          const SizedBox(height: 12),
+          _CvSection(
+            title: 'Berkas CV, Portofolio & Sertifikat',
+            trailing: TextButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      const DocumentsPage(initialKind: UserDocumentKind.cv),
+                ),
+              ),
+              icon: const Icon(Icons.upload_file_rounded, size: 16),
+              label: const Text('Kelola / Unggah'),
+            ),
+            child: user.documents.isEmpty
+                ? Text(
+                    'Belum ada berkas PDF atau gambar yang diunggah. Tekan '
+                    '"Kelola / Unggah" untuk mengunggah CV, portofolio, atau sertifikat.',
+                    style: bodyMutedStyle(size: 13),
+                  )
+                : UserDocumentsSection(
+                    userId: user.id,
+                    documents: user.documents,
+                    showHeader: false,
+                  ),
+          ),
         ],
       ),
     );
@@ -426,7 +452,7 @@ class _CvSection extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trailing != null) trailing!,
+              ?trailing,
             ],
           ),
           const SizedBox(height: 10),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/account_settings_page.dart';
+import 'package:sambung_app/screens/documents_page.dart';
 import 'package:sambung_app/screens/edit_profile_page.dart';
 import 'package:sambung_app/screens/cv_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -189,7 +190,7 @@ class ProfileTab extends StatelessWidget {
               _ProfileMenuTile(
                 icon: Icons.description_outlined,
                 title: 'CV & Portofolio',
-                subtitle: 'CV ringkas dari profilmu dan tautan portofolio',
+                subtitle: _cvSubtitle(user),
                 onTap: () => Navigator.of(
                   context,
                 ).push(MaterialPageRoute<void>(builder: (_) => const CvPage())),
@@ -198,10 +199,13 @@ class ProfileTab extends StatelessWidget {
               _ProfileMenuTile(
                 icon: Icons.workspace_premium_outlined,
                 title: 'Sertifikat Pelatihan',
-                subtitle: 'Belum ada sertifikat pelatihan',
-                onTap: () => showPortalSnackBar(
-                  context,
-                  'Belum ada sertifikat pelatihan yang diterbitkan.',
+                subtitle: _certSubtitle(user),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const DocumentsPage(
+                      initialKind: UserDocumentKind.certificate,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 18),
@@ -255,6 +259,28 @@ class ProfileTab extends StatelessWidget {
   }
 }
 
+String _cvSubtitle(PortalUser user) {
+  final count = user.documents
+      .where(
+        (d) =>
+            d.kind == UserDocumentKind.cv ||
+            d.kind == UserDocumentKind.portfolio,
+      )
+      .length;
+  return count > 0
+      ? '$count dokumen diunggah'
+      : 'Unggah CV & portofolio (PDF / gambar / tautan)';
+}
+
+String _certSubtitle(PortalUser user) {
+  final count = user.documents
+      .where((d) => d.kind == UserDocumentKind.certificate)
+      .length;
+  return count > 0
+      ? '$count sertifikat diunggah'
+      : 'Unggah sertifikat pelatihan atau kompetensi';
+}
+
 class _ProfileMetricCard extends StatelessWidget {
   const _ProfileMetricCard({
     required this.label,
@@ -270,11 +296,7 @@ class _ProfileMetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
-      ),
+      decoration: portalCardDecoration(elevated: true),
       child: Row(
         children: [
           Container(
@@ -330,14 +352,19 @@ class _ProfileMenuTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: Container(
         padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
-        ),
+        decoration: portalCardDecoration(elevated: true),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: AppColors.brand),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.brandSoft,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.brandBorder),
+              ),
+              child: Icon(icon, size: 20, color: AppColors.brand),
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -356,7 +383,19 @@ class _ProfileMenuTile extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: const BoxDecoration(
+                color: AppColors.surfaceMuted,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: AppColors.textSecondary,
+              ),
+            ),
           ],
         ),
       ),

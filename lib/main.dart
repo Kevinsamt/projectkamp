@@ -196,10 +196,41 @@ ThemeData _buildTheme() {
       secondaryLabelStyle: const TextStyle(color: Colors.white),
       checkmarkColor: Colors.white,
     ),
-    inputDecorationTheme: const InputDecorationTheme(
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: AppColors.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(AppRadius.control)),
-        borderSide: BorderSide(color: AppColors.accent, width: 1.6),
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.accent, width: 1.6),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.danger),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.danger, width: 1.6),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
     ),
     textSelectionTheme: const TextSelectionThemeData(
@@ -210,8 +241,27 @@ ThemeData _buildTheme() {
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: AppColors.accent,
     ),
-    navigationBarTheme: const NavigationBarThemeData(
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      height: 66,
       indicatorColor: AppColors.brandSoft,
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return IconThemeData(
+          size: 22,
+          color: selected ? AppColors.brand : AppColors.textSecondary,
+        );
+      }),
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return TextStyle(
+          fontSize: 11.5,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          color: selected ? AppColors.brand : AppColors.textSecondary,
+        );
+      }),
     ),
     badgeTheme: const BadgeThemeData(backgroundColor: AppColors.accent),
   );
@@ -321,7 +371,7 @@ class _PortalShellState extends State<PortalShell> {
                 onApplyJob: _applyJob,
               ),
             ),
-    3 => TrainingTab(trainings: store.seedDemo ? sampleTrainings : const []),
+    3 => TrainingTab(trainings: store.trainings),
     _ =>
       user == null
           ? const GuestPrompt(
@@ -516,14 +566,26 @@ class _PortalBottomNavBar extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          currentIndex == i ? _items[i].$2 : _items[i].$1,
-                          size: 24,
-                          color: currentIndex == i
-                              ? AppColors.brand
-                              : AppColors.textSecondary,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: currentIndex == i
+                                ? AppColors.brandSoft
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Icon(
+                            currentIndex == i ? _items[i].$2 : _items[i].$1,
+                            size: 22,
+                            color: currentIndex == i
+                                ? AppColors.brand
+                                : AppColors.textSecondary,
+                          ),
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         Text(
                           _items[i].$3,
                           maxLines: 1,
@@ -534,7 +596,7 @@ class _PortalBottomNavBar extends StatelessWidget {
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                             color: currentIndex == i
-                                ? AppColors.accent
+                                ? AppColors.brand
                                 : AppColors.textSecondary,
                           ),
                         ),
