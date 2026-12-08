@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/admin/admin_companies_page.dart';
 import 'package:sambung_app/screens/job_form_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -63,6 +64,16 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
                       ],
                     ),
                   ),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminCompaniesPage(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.business_outlined, size: 17),
+                    label: const Text('Mitra PT'),
+                  ),
+                  const SizedBox(width: 8),
                   FilledButton.icon(
                     onPressed: () => openAdminPostJob(context),
                     icon: const Icon(Icons.add_rounded, size: 18),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -646,6 +647,137 @@ void main() {
         store.submissionsForTraining(tr.id).single.status,
         TrainingSubmissionStatus.passed,
       );
+    },
+  );
+
+  test(
+    'PortalStore syncs MoU companies CRUD and updates related jobs',
+    () async {
+      final requests = <String>[];
+      final adminJson = sampleUsers.first.toJson();
+      final mockClient = MockClient((req) async {
+        requests.add('${req.method} ${req.url.path}');
+        if (req.method == 'GET' && req.url.path == '/api/users') {
+          return http.Response(jsonEncode({'users': [adminJson]}), 200);
+        }
+        if (req.method == 'POST' && req.url.path == '/api/auth/login') {
+          return http.Response(
+            jsonEncode({'token': 'tok-admin', 'user': adminJson}),
+            200,
+          );
+        }
+        if (req.method == 'GET' && req.url.path == '/api/portal') {
+          return http.Response(
+            jsonEncode({
+              'jobs': const [],
+              'companies': [sampleCompanies.first.toJson()],
+              'trainings': const [],
+              'posts': const [],
+              'reports': const [],
+              'notifications': const [],
+              'savedJobIds': const [],
+              'applications': const [],
+            }),
+            200,
+          );
+        }
+        if (req.method == 'POST' && req.url.path == '/api/companies') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(jsonEncode({'company': body}), 201);
+        }
+        if (req.method == 'PATCH' && req.url.path.startsWith('/api/companies/')) {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(jsonEncode({'company': body}), 200);
+        }
+        if (req.method == 'DELETE' &&
+            req.url.path.startsWith('/api/companies/')) {
+          return http.Response('{"ok":true}', 200);
+        }
+        return http.Response('{"error":"not_found"}', 404);
+      });
+
+      final api = UserApiService(
+        baseUrl: 'https://pamas.example/api',
+        client: mockClient,
+      );
+      final store = PortalStore(otpService: MockOtpService(), userApi: api);
+      addTearDown(store.dispose);
+
+      await store.signInWithPassword(
+        identifier: 'admin.pamas@gmail.com',
+        password: 'pamas123',
+        otpVerified: true,
+      );
+      await _settle();
+
+      expect(store.companies.length, 1);
+      expect(store.companyById(sampleCompanies.first.id), isNotNull);
+
+      final created = store.postCompany(
+        const CompanyInfo(
+          id: '',
+          name: 'PT Karya Mitra',
+          industry: 'Teknologi',
+          location: 'Medan',
+          address: 'Jl. Merdeka 1',
+          employeeCount: '50-100',
+          foundedYear: '2020',
+          website: 'karya.id',
+          about: 'Mitra baru',
+          alumniCount: 5,
+          isOfficialPartner: true,
+          badgeLabel: 'Mitra Resmi MoU',
+          mouNumber: 'MoU-01/2026',
+          logoText: 'KM',
+          logoSubtext: 'KARYA',
+          logoColor: Color(0xFFC62828),
+        ),
+      );
+      expect(created, isNotNull);
+      await _settle();
+      expect(requests, contains('POST /api/companies'));
+
+      store.postJob(
+        JobDraft(
+          title: 'Developer',
+          company: CompanyChoice.partner(created!),
+          location: 'Medan',
+          workType: 'Full-time',
+          workMode: 'Hybrid',
+          description: 'Kerja',
+          requirements: const [],
+          benefits: const [],
+        ),
+      );
+
+      store.updateCompany(
+        CompanyInfo(
+          id: created.id,
+          name: 'PT Karya Sejahtera',
+          industry: created.industry,
+          location: created.location,
+          address: created.address,
+          employeeCount: created.employeeCount,
+          foundedYear: created.foundedYear,
+          website: created.website,
+          about: created.about,
+          alumniCount: created.alumniCount,
+          isOfficialPartner: created.isOfficialPartner,
+          badgeLabel: created.badgeLabel,
+          mouNumber: created.mouNumber,
+          logoText: created.logoText,
+          logoSubtext: created.logoSubtext,
+          logoColor: created.logoColor,
+        ),
+      );
+      await _settle();
+      expect(store.jobs.first.company, 'PT Karya Sejahtera');
+      expect(requests, contains('PATCH /api/companies/${created.id}'));
+
+      store.deleteCompany(created.id);
+      await _settle();
+      expect(store.companyById(created.id), isNull);
+      expect(requests, contains('DELETE /api/companies/${created.id}'));
     },
   );
 }

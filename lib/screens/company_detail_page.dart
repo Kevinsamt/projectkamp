@@ -63,11 +63,20 @@ class _CompaniesListPageState extends State<CompaniesListPage> {
     return byKey.values.toList();
   }
 
+  List<CompanyInfo> _mergedCompanies(PortalStore store) {
+    final byId = <String, CompanyInfo>{
+      for (final c in store.companies) c.id: c,
+    };
+    for (final derived in _deriveCompaniesFromJobs()) {
+      byId.putIfAbsent(derived.id, () => derived);
+    }
+    return byId.values.toList();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final seedDemo = PortalScope.of(context).seedDemo;
-    final sourceCompanies =
-        seedDemo ? sampleCompanies : _deriveCompaniesFromJobs();
+    final store = PortalScope.of(context);
+    final sourceCompanies = _mergedCompanies(store);
     final query = _searchController.text.trim().toLowerCase();
     final filtered = sourceCompanies.where((company) {
       if (query.isEmpty) return true;
@@ -353,9 +362,10 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
   @override
   Widget build(BuildContext context) {
     // Berlangganan store: tampilan ikut berubah setelah login / melamar.
-    PortalScope.of(context);
+    final store = PortalScope.of(context);
+    final company = store.companyById(widget.company.id) ?? widget.company;
     final companyJobs = widget.allJobs
-        .where((job) => job.companyId == widget.company.id)
+        .where((job) => job.companyId == company.id)
         .toList();
 
     return Scaffold(
@@ -384,9 +394,9 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                 Row(
                   children: [
                     CompanyLogoBox(
-                      logoText: widget.company.logoText,
-                      logoSubtext: widget.company.logoSubtext,
-                      logoColor: widget.company.logoColor,
+                      logoText: company.logoText,
+                      logoSubtext: company.logoSubtext,
+                      logoColor: company.logoColor,
                       size: 56,
                     ),
                     const SizedBox(width: 14),
@@ -398,7 +408,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                             children: [
                               Flexible(
                                 child: Text(
-                                  widget.company.name,
+                                  company.name,
                                   style: headingStyle(19, color: Colors.white),
                                 ),
                               ),
@@ -412,7 +422,7 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            widget.company.industry,
+                            company.industry,
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: Color(0xFFF3D3D8),
@@ -430,12 +440,17 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                   children: [
                     _DarkChip(
                       icon: Icons.verified_user_outlined,
-                      label: widget.company.badgeLabel,
+                      label: company.badgeLabel,
                       highlight: true,
                     ),
+                    if (company.mouNumber.isNotEmpty)
+                      _DarkChip(
+                        icon: Icons.handshake_outlined,
+                        label: 'MoU: ${company.mouNumber}',
+                      ),
                     _DarkChip(
                       icon: Icons.people_outline_rounded,
-                      label: '${widget.company.alumniCount} Alumni di PT ini',
+                      label: '${company.alumniCount} Alumni di PT ini',
                     ),
                   ],
                 ),
@@ -455,31 +470,31 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
                 _InfoRow(
                   icon: Icons.location_on_outlined,
                   label: 'Alamat Kantor',
-                  value: widget.company.address,
+                  value: company.address,
                 ),
                 const Divider(height: 20, color: AppColors.divider),
                 _InfoRow(
                   icon: Icons.groups_outlined,
                   label: 'Skala Perusahaan',
-                  value: widget.company.employeeCount,
+                  value: company.employeeCount,
                 ),
                 const Divider(height: 20, color: AppColors.divider),
                 _InfoRow(
                   icon: Icons.calendar_today_outlined,
                   label: 'Berdiri Sejak',
-                  value: widget.company.foundedYear,
+                  value: company.foundedYear,
                 ),
                 const Divider(height: 20, color: AppColors.divider),
                 _InfoRow(
                   icon: Icons.language_rounded,
                   label: 'Situs Resmi',
-                  value: widget.company.website,
+                  value: company.website,
                 ),
               ],
             ),
           ),
           const SizedBox(height: 20),
-          Text('Tentang ${widget.company.name}', style: headingStyle(18)),
+          Text('Tentang ${company.name}', style: headingStyle(18)),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(16),
@@ -489,7 +504,9 @@ class _CompanyDetailPageState extends State<CompanyDetailPage> {
               border: Border.all(color: AppColors.border),
             ),
             child: Text(
-              widget.company.about,
+              company.about.trim().isNotEmpty
+                  ? company.about
+                  : 'Perusahaan mitra PAMAS.',
               style: bodyMutedStyle(size: 13.5, color: AppColors.textPrimary),
             ),
           ),

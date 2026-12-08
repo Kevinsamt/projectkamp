@@ -1607,7 +1607,6 @@ test('#4 endpoint /api/applications & status butuh admin/staff (tanpa token -> 4
   });
 });
 
-<<<<<<< HEAD
 test('broadcast tidak error saat ada klien SSE & status disiarkan (now default)', async () => {
   // Meniru produksi: createApp tanpa `now`. Dulu broadcastEvent memanggil
   // now() yang undefined -> mutasi tersimpan tapi route balas 500 ("Gagal"
@@ -1659,7 +1658,9 @@ test('broadcast tidak error saat ada klien SSE & status disiarkan (now default)'
     ctrl.abort();
   } finally {
     server.close();
-=======
+  }
+});
+
 test('upload CV, portofolio & sertifikat lewat /api/me dan unduh lewat /api/users/:id/documents/:docId', async () => {
   const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
   let clock = 1_700_000_000_000;
@@ -1971,6 +1972,111 @@ test('modul pelatihan, submission tugas anggota, dan penilaian oleh admin/staff'
     );
   } finally {
     s.close();
->>>>>>> ac09c5999f1b9c1143fc4b3fe1adb8184d684e47
+  }
+});
+
+test('CRUD perusahaan mitra (MoU) oleh admin/staff & sinkronisasi ke /api/portal serta lowongan', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const s = createApp(
+    CONFIG,
+    { store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }), userStore, now: () => clock },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const andiToken = (await (await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233')).json()).token;
+    clock += 35_000;
+    const staffToken = (await (await loginTwoStep(url, 'nadia.staff@gmail.com', 'pamas123', '112233')).json()).token;
+
+    // 1. Anggota biasa ditolak membuat perusahaan mitra.
+    let res = await fetch(`${url}/api/companies`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({ name: 'PT Ilegal' }),
+    });
+    assert.equal(res.status, 403);
+
+    // 2. Staff menambah perusahaan mitra baru (MoU) -> muncul di /api/portal.
+    res = await fetch(`${url}/api/companies`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        name: 'PT Sinar Sumatera Tech',
+        industry: 'Teknologi Informasi',
+        location: 'Medan, Sumatera Utara',
+        mouNumber: 'MoU-07/PAMAS/2026',
+        badgeLabel: 'Mitra Resmi MoU',
+        isOfficialPartner: true,
+        alumniCount: 12,
+      }),
+    });
+    assert.equal(res.status, 201);
+    const created = (await res.json()).company;
+    assert.equal(created.mouNumber, 'MoU-07/PAMAS/2026');
+
+    res = await fetch(`${url}/api/jobs`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        companyId: created.id,
+        company: created.name,
+        title: 'Backend Engineer',
+        location: created.location,
+        workType: 'Full-time',
+        workMode: 'Hybrid',
+        badgeLabel: created.badgeLabel,
+        logoText: created.logoText,
+        logoSubtext: created.logoSubtext,
+        logoColor: created.logoColor,
+        description: 'Membangun API.',
+      }),
+    });
+    assert.equal(res.status, 201);
+
+    // 3. Edit perusahaan otomatis memperbarui nama/badge di lowongannya.
+    res = await fetch(`${url}/api/companies/${created.id}`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${staffToken}`,
+      },
+      body: JSON.stringify({
+        name: 'PT Sinar Digital Nusantara',
+        mouNumber: 'MoU-07-REV/PAMAS/2026',
+      }),
+    });
+    assert.equal(res.status, 200);
+    const updated = (await res.json()).company;
+    assert.equal(updated.name, 'PT Sinar Digital Nusantara');
+
+    res = await fetch(`${url}/api/portal`);
+    const snap = await res.json();
+    assert.equal(snap.companies.some((c) => c.id === created.id && c.mouNumber === 'MoU-07-REV/PAMAS/2026'), true);
+    assert.equal(snap.jobs.some((j) => j.companyId === created.id && j.company === 'PT Sinar Digital Nusantara'), true);
+
+    // 4. Hapus perusahaan berhasil & hilang dari /api/portal.
+    res = await fetch(`${url}/api/companies/${created.id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${staffToken}` },
+    });
+    assert.equal(res.status, 200);
+
+    res = await fetch(`${url}/api/portal`);
+    const snapAfter = await res.json();
+    assert.equal(snapAfter.companies.some((c) => c.id === created.id), false);
+  } finally {
+    s.close();
   }
 });

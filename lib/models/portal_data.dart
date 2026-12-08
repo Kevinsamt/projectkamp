@@ -464,6 +464,7 @@ class CompanyInfo {
     required this.logoText,
     required this.logoSubtext,
     required this.logoColor,
+    this.mouNumber = '',
   });
 
   final String id;
@@ -481,6 +482,50 @@ class CompanyInfo {
   final String logoText;
   final String logoSubtext;
   final Color logoColor;
+  final String mouNumber;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'industry': industry,
+    'location': location,
+    'address': address,
+    'employeeCount': employeeCount,
+    'foundedYear': foundedYear,
+    'website': website,
+    'about': about,
+    'alumniCount': alumniCount,
+    'isOfficialPartner': isOfficialPartner,
+    'badgeLabel': badgeLabel,
+    'mouNumber': mouNumber,
+    'logoText': logoText,
+    'logoSubtext': logoSubtext,
+    'logoColor': logoColor.toARGB32(),
+  };
+
+  factory CompanyInfo.fromJson(Map<String, dynamic> json) {
+    final colorRaw = json['logoColor'];
+    final colorVal = colorRaw is num ? colorRaw.toInt() : 0xFFC62828;
+    final alumniRaw = json['alumniCount'];
+    return CompanyInfo(
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      industry: (json['industry'] as String?) ?? 'Umum',
+      location: (json['location'] as String?) ?? '',
+      address: (json['address'] as String?) ?? '',
+      employeeCount: (json['employeeCount'] as String?) ?? '-',
+      foundedYear: (json['foundedYear'] as String?) ?? '-',
+      website: (json['website'] as String?) ?? '-',
+      about: (json['about'] as String?) ?? '',
+      alumniCount: alumniRaw is num ? alumniRaw.toInt() : 0,
+      isOfficialPartner: (json['isOfficialPartner'] as bool?) ?? true,
+      badgeLabel: (json['badgeLabel'] as String?) ?? 'Mitra Resmi MoU',
+      mouNumber: (json['mouNumber'] as String?) ?? '',
+      logoText: (json['logoText'] as String?) ?? 'PT',
+      logoSubtext: (json['logoSubtext'] as String?) ?? '',
+      logoColor: Color(colorVal),
+    );
+  }
 }
 
 class JobItem {
@@ -524,10 +569,15 @@ class JobItem {
 
   JobItem copyWith({
     String? title,
+    String? company,
     String? location,
     String? workType,
     String? workMode,
     String? postedAgo,
+    String? badgeLabel,
+    String? logoText,
+    String? logoSubtext,
+    Color? logoColor,
     String? description,
     List<String>? requirements,
     List<String>? benefits,
@@ -536,16 +586,16 @@ class JobItem {
       id: id,
       companyId: companyId,
       title: title ?? this.title,
-      company: company,
+      company: company ?? this.company,
       location: location ?? this.location,
       workType: workType ?? this.workType,
       workMode: workMode ?? this.workMode,
       postedAgo: postedAgo ?? this.postedAgo,
       badgeType: badgeType,
-      badgeLabel: badgeLabel,
-      logoText: logoText,
-      logoSubtext: logoSubtext,
-      logoColor: logoColor,
+      badgeLabel: badgeLabel ?? this.badgeLabel,
+      logoText: logoText ?? this.logoText,
+      logoSubtext: logoSubtext ?? this.logoSubtext,
+      logoColor: logoColor ?? this.logoColor,
       description: description ?? this.description,
       requirements: requirements ?? this.requirements,
       benefits: benefits ?? this.benefits,

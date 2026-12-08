@@ -646,6 +646,41 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       return send(res, 201, { job: result.job });
     }
 
+    if (req.method === 'POST' && path === '/api/companies') {
+      if (!actor) return send(res, 401, { error: 'unauthorized' });
+      const body = await readJson(req, 64 * 1024);
+      const result = portal.addCompany(actor, body);
+      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+      if (result.error) return send(res, 400, { error: result.error });
+      broadcastEvent('portal');
+      return send(res, 201, { company: result.company });
+    }
+
+    if (path.startsWith('/api/companies/')) {
+      const companyId = decodeURIComponent(path.slice('/api/companies/'.length));
+      if (!companyId || companyId.includes('/')) {
+        return send(res, 404, { error: 'not_found' });
+      }
+      if (req.method === 'PATCH') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const body = await readJson(req, 64 * 1024);
+        const result = portal.updateCompany(actor, companyId, body);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error) return send(res, 400, { error: result.error });
+        broadcastEvent('portal');
+        return send(res, 200, { company: result.company });
+      }
+      if (req.method === 'DELETE') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const result = portal.deleteCompany(actor, companyId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        broadcastEvent('portal');
+        return send(res, 200, { ok: true });
+      }
+    }
+
     if (req.method === 'POST' && path === '/api/trainings') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
       const body = await readJson(req, 256 * 1024);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/account_settings_page.dart';
+import 'package:sambung_app/screens/admin/admin_companies_page.dart';
 import 'package:sambung_app/screens/admin/admin_jobs_tab.dart';
 import 'package:sambung_app/screens/admin/admin_posts_tab.dart';
 import 'package:sambung_app/screens/admin/admin_trainings_tab.dart';
@@ -536,6 +537,19 @@ class _Dashboard extends StatelessWidget {
                       title: 'Unggah lowongan',
                       subtitle: 'Langsung tayang sebagai lowongan resmi',
                       onTap: () => openAdminPostJob(context),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _QuickAction(
+                      icon: Icons.business_rounded,
+                      color: AppColors.blue,
+                      title: 'Kelola perusahaan (MoU)',
+                      subtitle:
+                          'Tambah & edit profil PT mitra (${store.companies.length} terdaftar)',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminCompaniesPage(),
+                        ),
+                      ),
                     ),
                     const Divider(height: 1, color: AppColors.divider),
                     _QuickAction(
