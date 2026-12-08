@@ -369,6 +369,98 @@ void main() {
     expect(decoded.media, hasLength(1));
     expect(decoded.media.single.bytes, raw);
   });
+
+  test('saveMyDocuments dan loadDocumentFile sinkron dengan API', () async {
+    final mockClient = MockClient((req) async {
+      if (req.method == 'POST' && req.url.path == '/api/auth/login') {
+        return http.Response(
+          jsonEncode({'token': 'tok-andi', 'user': sampleUsers[2].toJson()}),
+          200,
+        );
+      }
+      if (req.method == 'GET' && req.url.path == '/api/users') {
+        return http.Response('{"users":[]}', 200);
+      }
+      if (req.method == 'GET' && req.url.path == '/api/portal') {
+        return http.Response(
+          '{"jobs":[],"posts":[],"reports":[],"notifications":[],"savedJobIds":[],"applications":[]}',
+          200,
+        );
+      }
+      if (req.method == 'PATCH' && req.url.path == '/api/me') {
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        final rawDocs = (body['documents'] as List<dynamic>?) ?? const [];
+        final stripped = [
+          for (final d in rawDocs)
+            if (d is Map<String, dynamic>)
+              {...d, 'data': null, 'hasData': d['data'] != null},
+        ];
+        return http.Response(
+          jsonEncode({
+            'user': {...sampleUsers[2].toJson(), 'documents': stripped},
+          }),
+          200,
+        );
+      }
+      if (req.method == 'GET' &&
+          req.url.path == '/api/users/u-andi/documents/doc-1') {
+        return http.Response(
+          jsonEncode({
+            'document': {
+              'id': 'doc-1',
+              'kind': 'cv',
+              'title': 'CV Andi',
+              'fileName': 'cv.pdf',
+              'mimeType': 'application/pdf',
+              'data': 'JVBERi0=',
+              'hasData': true,
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response('{"error":"not_found"}', 404);
+    });
+
+    final api = UserApiService(
+      baseUrl: 'https://pamas.example/api',
+      client: mockClient,
+    );
+    final store = PortalStore(otpService: MockOtpService(), userApi: api);
+    addTearDown(store.dispose);
+
+    await store.signInWithPassword(
+      identifier: 'andi@example.com',
+      password: 'pamas123',
+      otpVerified: true,
+    );
+    await _settle();
+
+    final err = await store.saveMyDocuments([
+      const UserDocument(
+        id: 'doc-1',
+        kind: UserDocumentKind.cv,
+        title: 'CV Andi',
+        fileName: 'cv.pdf',
+        mimeType: 'application/pdf',
+        data: 'JVBERi0=',
+        hasData: true,
+      ),
+    ]);
+    expect(err, isNull);
+    expect(store.currentUser!.documents.single.title, 'CV Andi');
+
+    final loaded = await store.loadDocumentFile(
+      'u-andi',
+      const UserDocument(
+        id: 'doc-1',
+        kind: UserDocumentKind.cv,
+        title: 'CV Andi',
+        hasData: true,
+      ),
+    );
+    expect(loaded?.data, 'JVBERi0=');
+  });
 }
 
 /// Server palsu untuk sesi: login selalu berhasil (bukti OTP dianggap sah),

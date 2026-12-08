@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/account_settings_page.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
+import 'package:sambung_app/screens/documents_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
@@ -623,6 +624,13 @@ class MemberReviewPage extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           ProfileDetailsCard(user: user, showPrivate: true),
+          if (user.documents.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            UserDocumentsSection(
+              userId: user.id,
+              documents: user.documents,
+            ),
+          ],
           if (actions.isNotEmpty) ...[
             const SizedBox(height: 16),
             Wrap(spacing: 8, runSpacing: 8, children: actions),

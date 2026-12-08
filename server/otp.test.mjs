@@ -1606,3 +1606,98 @@ test('#4 endpoint /api/applications & status butuh admin/staff (tanpa token -> 4
     assert.equal(res.status, 403);
   });
 });
+
+test('upload CV, portofolio & sertifikat lewat /api/me dan unduh lewat /api/users/:id/documents/:docId', async () => {
+  const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
+  let clock = 1_700_000_000_000;
+  const userStore = new UserStore({ initialUsers: DEMO_USERS });
+  const s = createApp(
+    CONFIG,
+    { store: new OtpStore({ secret: SECRET, random: () => 112233, now: () => clock }), userStore, now: () => clock },
+  );
+  s.listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const loginAndi = await loginTwoStep(url, 'andi@example.com', 'pamas123', '112233');
+    assert.equal(loginAndi.status, 200);
+    const andiToken = (await loginAndi.json()).token;
+
+    clock += 35_000;
+    const loginSari = await loginTwoStep(url, 'sari.lubis@gmail.com', 'pamas123', '112233');
+    assert.equal(loginSari.status, 200);
+    const sariToken = (await loginSari.json()).token;
+
+    // 1. Upload CV (PDF base64) + Portofolio (URL) + Sertifikat (gambar base64).
+    let res = await fetch(`${url}/api/me`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({
+        documents: [
+          {
+            id: 'doc-cv-1',
+            kind: 'cv',
+            title: 'CV Andi 2026',
+            fileName: 'cv_andi.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 4,
+            data: 'JVBERi0=',
+          },
+          {
+            id: 'doc-pf-1',
+            kind: 'portfolio',
+            title: 'Portofolio Web',
+            url: 'https://example.com/portfolio',
+          },
+          {
+            id: 'doc-cert-1',
+            kind: 'certificate',
+            title: 'Sertifikat Flutter',
+            fileName: 'cert.jpg',
+            mimeType: 'image/jpeg',
+            sizeBytes: 3,
+            data: 'AQID',
+          },
+        ],
+      }),
+    });
+    assert.equal(res.status, 200);
+    const updated = (await res.json()).user;
+    assert.equal(updated.documents.length, 3);
+    assert.equal(updated.documents[0].hasData, true);
+    assert.equal(updated.documents[0].data, undefined, 'list metadata tidak memuat payload berat');
+
+    // 2. Patch berikutnya tanpa mengirim ulang data tetap mempertahankan berkas lama.
+    res = await fetch(`${url}/api/me`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${andiToken}`,
+      },
+      body: JSON.stringify({
+        documents: [
+          { id: 'doc-cv-1', kind: 'cv', title: 'CV Andi Terbaru', fileName: 'cv_andi.pdf', mimeType: 'application/pdf', hasData: true },
+          { id: 'doc-pf-1', kind: 'portfolio', title: 'Portofolio Web', url: 'https://example.com/portfolio' },
+        ],
+      }),
+    });
+    assert.equal(res.status, 200);
+
+    // 3. Tamu ditolak; anggota terautentikasi bisa mengambil isi berkas.
+    res = await fetch(`${url}/api/users/u-andi/documents/doc-cv-1`);
+    assert.equal(res.status, 401);
+
+    res = await fetch(`${url}/api/users/u-andi/documents/doc-cv-1`, {
+      headers: { authorization: `Bearer ${sariToken}` },
+    });
+    assert.equal(res.status, 200);
+    const fetchedDoc = (await res.json()).document;
+    assert.equal(fetchedDoc.title, 'CV Andi Terbaru');
+    assert.equal(fetchedDoc.data, 'JVBERi0=');
+  } finally {
+    s.close();
+  }
+});

@@ -518,6 +518,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (result.error === 'user_not_found') return send(res, 404, { error: 'user_not_found' });
       if (result.error === 'banned') return send(res, 403, { error: 'banned' });
       if (result.error) return send(res, 400, { error: result.error });
+      broadcastEvent('portal');
       return send(res, 200, { ok: true });
     }
 
@@ -533,7 +534,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
     if (req.method === 'PATCH' && path === '/api/me') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
-      const body = await readJson(req);
+      const body = await readJson(req, 4 * 1024 * 1024);
       if (body.password !== undefined || body.currentPassword !== undefined) {
         if (!loginLimiter.allow(clientIp(req)) || !accountLimiter.allow(`pwd:${actor.id}`)) {
           return send(res, 429, { error: 'rate_limited' });
@@ -584,6 +585,20 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (result.error) return send(res, 400, { error: result.error });
       broadcastEvent('users');
       return send(res, 200, { added: result.added });
+    }
+
+    if (req.method === 'GET' && path.startsWith('/api/users/')) {
+      const rest = path.slice('/api/users/'.length);
+      const parts = rest.split('/');
+      if (parts.length === 3 && parts[1] === 'documents') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const targetId = decodeURIComponent(parts[0] || '');
+        const docId = decodeURIComponent(parts[2] || '');
+        const result = users.getDocumentFor(actor, targetId, docId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        return send(res, 200, { document: result.document });
+      }
     }
 
     if ((req.method === 'PATCH' || req.method === 'DELETE') && path.startsWith('/api/users/')) {
@@ -766,6 +781,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error) return send(res, 400, { error: result.error });
+      broadcastEvent('portal');
       return send(res, 200, { ok: true });
     }
 

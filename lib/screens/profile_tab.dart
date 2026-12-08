@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/account_settings_page.dart';
+import 'package:sambung_app/screens/documents_page.dart';
 import 'package:sambung_app/screens/edit_profile_page.dart';
 import 'package:sambung_app/screens/cv_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -189,7 +190,7 @@ class ProfileTab extends StatelessWidget {
               _ProfileMenuTile(
                 icon: Icons.description_outlined,
                 title: 'CV & Portofolio',
-                subtitle: 'CV ringkas dari profilmu dan tautan portofolio',
+                subtitle: _cvSubtitle(user),
                 onTap: () => Navigator.of(
                   context,
                 ).push(MaterialPageRoute<void>(builder: (_) => const CvPage())),
@@ -198,10 +199,13 @@ class ProfileTab extends StatelessWidget {
               _ProfileMenuTile(
                 icon: Icons.workspace_premium_outlined,
                 title: 'Sertifikat Pelatihan',
-                subtitle: 'Belum ada sertifikat pelatihan',
-                onTap: () => showPortalSnackBar(
-                  context,
-                  'Belum ada sertifikat pelatihan yang diterbitkan.',
+                subtitle: _certSubtitle(user),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const DocumentsPage(
+                      initialKind: UserDocumentKind.certificate,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 18),
@@ -253,6 +257,28 @@ class ProfileTab extends StatelessWidget {
       ],
     );
   }
+}
+
+String _cvSubtitle(PortalUser user) {
+  final count = user.documents
+      .where(
+        (d) =>
+            d.kind == UserDocumentKind.cv ||
+            d.kind == UserDocumentKind.portfolio,
+      )
+      .length;
+  return count > 0
+      ? '$count dokumen diunggah'
+      : 'Unggah CV & portofolio (PDF / gambar / tautan)';
+}
+
+String _certSubtitle(PortalUser user) {
+  final count = user.documents
+      .where((d) => d.kind == UserDocumentKind.certificate)
+      .length;
+  return count > 0
+      ? '$count sertifikat diunggah'
+      : 'Unggah sertifikat pelatihan atau kompetensi';
 }
 
 class _ProfileMetricCard extends StatelessWidget {

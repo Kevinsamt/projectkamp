@@ -54,10 +54,79 @@ export function verifyPassword(password, storedHash) {
   }
 }
 
+const VALID_DOC_KINDS = new Set(['cv', 'portfolio', 'certificate']);
+const MAX_DOCS_PER_USER = 10;
+const MAX_DOC_DATA_CHARS = 2_100_000;
+
+function sanitizeDocuments(rawList, previousList = []) {
+  if (!Array.isArray(rawList)) return [];
+  const prevById = new Map(
+    (Array.isArray(previousList) ? previousList : [])
+      .filter((d) => d && typeof d.id === 'string')
+      .map((d) => [d.id, d]),
+  );
+  const out = [];
+  for (const item of rawList.slice(0, MAX_DOCS_PER_USER)) {
+    if (!item || typeof item !== 'object') continue;
+    const id = sanitizeString(item.id, 80) || `doc-${Date.now()}-${randomBytes(2).toString('hex')}`;
+    const kind = VALID_DOC_KINDS.has(item.kind) ? item.kind : 'cv';
+    const title = sanitizeString(item.title, 120);
+    const fileName = sanitizeString(item.fileName, 140);
+    const mimeType = sanitizeString(item.mimeType, 100);
+    const rawUrl = sanitizeString(item.url, 400);
+    const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+    const uploadedAt = sanitizeString(item.uploadedAt, 40);
+    let data = typeof item.data === 'string' ? item.data.trim() : '';
+    if (!data && item.hasData !== false) {
+      const prev = prevById.get(id);
+      if (prev && typeof prev.data === 'string') data = prev.data;
+    }
+    if (data.length > MAX_DOC_DATA_CHARS) {
+      data = '';
+    }
+    const rawSize = Number(item.sizeBytes);
+    const sizeBytes = Number.isFinite(rawSize) && rawSize > 0
+      ? Math.min(Math.trunc(rawSize), 1_600_000)
+      : (data ? Math.trunc((data.length * 3) / 4) : 0);
+    if (!title && !fileName && !url) continue;
+    if (!url && !data && !fileName) continue;
+    out.push({
+      id,
+      kind,
+      title: title || fileName || 'Dokumen',
+      ...(fileName ? { fileName } : {}),
+      ...(mimeType ? { mimeType } : {}),
+      ...(sizeBytes > 0 ? { sizeBytes } : {}),
+      ...(url ? { url } : {}),
+      ...(uploadedAt ? { uploadedAt } : {}),
+      ...(data ? { data } : {}),
+    });
+  }
+  return out;
+}
+
+function documentMetaList(docs) {
+  if (!Array.isArray(docs) || docs.length === 0) return undefined;
+  return docs.map((d) => ({
+    id: d.id,
+    kind: d.kind,
+    title: d.title,
+    ...(d.fileName ? { fileName: d.fileName } : {}),
+    ...(d.mimeType ? { mimeType: d.mimeType } : {}),
+    ...(d.sizeBytes ? { sizeBytes: d.sizeBytes } : {}),
+    ...(d.url ? { url: d.url } : {}),
+    ...(d.uploadedAt ? { uploadedAt: d.uploadedAt } : {}),
+    ...(d.data ? { hasData: true } : {}),
+  }));
+}
+
 export function safeUserView(user) {
   if (!user) return null;
   const copy = { ...user };
   delete copy.passwordHash;
+  const docs = documentMetaList(user.documents);
+  if (docs) copy.documents = docs;
+  else delete copy.documents;
   return copy;
 }
 
@@ -237,6 +306,10 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
       }))
       .filter((it) => it.title || it.url);
   }
+  if (Array.isArray(raw.documents) && raw.documents.length > 0) {
+    const docs = sanitizeDocuments(raw.documents);
+    if (docs.length > 0) record.documents = docs;
+  }
   if (typeof raw.passwordHash === 'string' && raw.passwordHash.startsWith('scrypt:')) {
     record.passwordHash = raw.passwordHash;
   }
@@ -277,6 +350,8 @@ export function publicUserView(user) {
     portfolio: Array.isArray(user.portfolio) ? user.portfolio : [],
     showInSearch: user.showInSearch !== false,
   };
+  const docs = documentMetaList(user.documents);
+  if (docs) view.documents = docs;
   return view;
 }
 
@@ -635,6 +710,9 @@ export class UserStore {
       {
         ...actor,
         ...patch,
+        ...(patch.documents !== undefined
+          ? { documents: sanitizeDocuments(patch.documents, actor.documents) }
+          : {}),
         password: undefined,
         currentPassword: undefined,
         otpProof: undefined,
@@ -653,6 +731,20 @@ export class UserStore {
     if (wantsNewPassword) this.revokeUserSessions(actor.id, { exceptToken: currentToken });
     this._save();
     return { user: safeUserView(merged) };
+  }
+
+  getDocumentFor(actor, targetUserId, docId) {
+    if (!actor) return { error: 'unauthorized' };
+    const target = this.findById(targetUserId);
+    if (!target) return { error: 'not_found' };
+    const isSelf = actor.id === target.id;
+    const isMod = actor.role === 'admin' || actor.role === 'staff';
+    const isPublicMember =
+      target.role === 'anggota' && target.status !== 'banned' && target.showInSearch !== false;
+    if (!isSelf && !isMod && !isPublicMember) return { error: 'forbidden' };
+    const doc = (target.documents ?? []).find((d) => d.id === docId);
+    if (!doc) return { error: 'not_found' };
+    return { document: doc };
   }
 
   deleteSelf(actor) {

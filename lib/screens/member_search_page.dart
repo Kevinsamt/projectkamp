@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sambung_app/screens/documents_page.dart';
 import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -259,6 +260,13 @@ class MemberProfilePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 ProfileDetailsCard(user: user, showUniversity: false),
+                if (user.documents.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  UserDocumentsSection(
+                    userId: user.id,
+                    documents: user.documents,
+                  ),
+                ],
                 const SizedBox(height: 18),
                 Text('Postingan', style: headingStyle(16)),
                 const SizedBox(height: 10),

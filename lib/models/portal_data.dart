@@ -55,6 +55,107 @@ extension GenderLabel on Gender {
 /// Pilihan jenjang pendidikan terakhir.
 const educationLevels = ['SMA/SMK', 'D3', 'D4', 'S1', 'S2', 'S3'];
 
+enum UserDocumentKind { cv, portfolio, certificate }
+
+extension UserDocumentKindLabel on UserDocumentKind {
+  String get label => switch (this) {
+    UserDocumentKind.cv => 'CV / Resume',
+    UserDocumentKind.portfolio => 'Portofolio',
+    UserDocumentKind.certificate => 'Sertifikat',
+  };
+}
+
+/// Dokumen karier anggota: CV, portofolio, atau sertifikat (berkas atau tautan).
+class UserDocument {
+  const UserDocument({
+    required this.id,
+    required this.kind,
+    required this.title,
+    this.fileName = '',
+    this.mimeType = '',
+    this.sizeBytes = 0,
+    this.url = '',
+    this.data = '',
+    this.uploadedAt = '',
+    this.hasData = false,
+  });
+
+  final String id;
+  final UserDocumentKind kind;
+  final String title;
+  final String fileName;
+  final String mimeType;
+  final int sizeBytes;
+  final String url;
+  final String data;
+  final String uploadedAt;
+  final bool hasData;
+
+  bool get isLinkOnly => url.isNotEmpty && data.isEmpty && !hasData;
+  bool get hasFile => data.isNotEmpty || hasData || fileName.isNotEmpty;
+  bool get isImage => mimeType.startsWith('image/');
+  bool get isPdf =>
+      mimeType == 'application/pdf' ||
+      fileName.toLowerCase().endsWith('.pdf');
+
+  UserDocument copyWith({
+    UserDocumentKind? kind,
+    String? title,
+    String? fileName,
+    String? mimeType,
+    int? sizeBytes,
+    String? url,
+    String? data,
+    String? uploadedAt,
+    bool? hasData,
+  }) => UserDocument(
+    id: id,
+    kind: kind ?? this.kind,
+    title: title ?? this.title,
+    fileName: fileName ?? this.fileName,
+    mimeType: mimeType ?? this.mimeType,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    url: url ?? this.url,
+    data: data ?? this.data,
+    uploadedAt: uploadedAt ?? this.uploadedAt,
+    hasData: hasData ?? this.hasData,
+  );
+
+  Map<String, dynamic> toJson({bool includeData = true}) => {
+    'id': id,
+    'kind': kind.name,
+    'title': title,
+    if (fileName.isNotEmpty) 'fileName': fileName,
+    if (mimeType.isNotEmpty) 'mimeType': mimeType,
+    if (sizeBytes > 0) 'sizeBytes': sizeBytes,
+    if (url.isNotEmpty) 'url': url,
+    if (uploadedAt.isNotEmpty) 'uploadedAt': uploadedAt,
+    if (includeData && data.isNotEmpty) 'data': data,
+    if (hasData || data.isNotEmpty) 'hasData': true,
+  };
+
+  factory UserDocument.fromJson(Map<String, dynamic> json) {
+    final kindName = '${json['kind'] ?? 'cv'}';
+    final rawData = json['data'] is String ? json['data'] as String : '';
+    final rawSize = json['sizeBytes'];
+    return UserDocument(
+      id: '${json['id'] ?? ''}',
+      kind: UserDocumentKind.values.firstWhere(
+        (k) => k.name == kindName,
+        orElse: () => UserDocumentKind.cv,
+      ),
+      title: '${json['title'] ?? ''}',
+      fileName: '${json['fileName'] ?? ''}',
+      mimeType: '${json['mimeType'] ?? ''}',
+      sizeBytes: rawSize is num ? rawSize.toInt() : 0,
+      url: '${json['url'] ?? ''}',
+      data: rawData,
+      uploadedAt: '${json['uploadedAt'] ?? ''}',
+      hasData: json['hasData'] == true || rawData.isNotEmpty,
+    );
+  }
+}
+
 /// Anggota PAMAS (Pasukan Alumni & Mahasiswa Sofyan Tan).
 /// Satu item portofolio anggota: judul karya/proyek dan tautannya.
 class PortfolioItem {
@@ -95,6 +196,7 @@ class PortalUser {
     this.notifyLikes = true,
     this.notifyComments = true,
     this.showInSearch = true,
+    this.documents = const [],
   });
 
   final String id;
@@ -149,6 +251,9 @@ class PortalUser {
   /// Muncul di pencarian anggota. Profil tetap bisa dibuka dari postingan.
   final bool showInSearch;
 
+  /// Dokumen karier: CV, portofolio, dan sertifikat anggota.
+  final List<UserDocument> documents;
+
   bool get isAdmin => role == UserRole.admin;
   bool get isStaff => role == UserRole.staff;
 
@@ -185,6 +290,7 @@ class PortalUser {
     bool? notifyLikes,
     bool? notifyComments,
     bool? showInSearch,
+    List<UserDocument>? documents,
   }) {
     return PortalUser(
       id: id,
@@ -209,6 +315,7 @@ class PortalUser {
       notifyLikes: notifyLikes ?? this.notifyLikes,
       notifyComments: notifyComments ?? this.notifyComments,
       showInSearch: showInSearch ?? this.showInSearch,
+      documents: documents ?? this.documents,
     );
   }
 
@@ -235,6 +342,8 @@ class PortalUser {
     'notifyLikes': notifyLikes,
     'notifyComments': notifyComments,
     'showInSearch': showInSearch,
+    if (documents.isNotEmpty)
+      'documents': [for (final d in documents) d.toJson()],
   };
 
   factory PortalUser.fromJson(Map<String, dynamic> json) {
@@ -280,6 +389,10 @@ class PortalUser {
       notifyLikes: json['notifyLikes'] != false,
       notifyComments: json['notifyComments'] != false,
       showInSearch: json['showInSearch'] != false,
+      documents: [
+        for (final d in (json['documents'] as List<dynamic>?) ?? const [])
+          if (d is Map<String, dynamic>) UserDocument.fromJson(d),
+      ],
     );
   }
 }

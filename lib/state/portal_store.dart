@@ -266,8 +266,9 @@ class PortalStore extends ChangeNotifier {
   void _onRealtimeScope(String scope) {
     if (_disposed) return;
     if (scope == 'portal' || scope == 'all') {
-      if (_lastPortalVersion != null)
+      if (_lastPortalVersion != null) {
         _lastPortalVersion = _lastPortalVersion! + 1;
+      }
       _realtimePortalTimer?.cancel();
       _realtimePortalTimer = Timer(
         const Duration(milliseconds: 250),
@@ -1282,6 +1283,62 @@ class PortalStore extends ChangeNotifier {
       return ok;
     } on Object {
       return false;
+    }
+  }
+
+  Future<String?> saveMyDocuments(List<UserDocument> docs) async {
+    final me = _currentUser;
+    if (me == null) return 'Silakan masuk dahulu.';
+    final prev = me;
+    final next = me.copyWith(documents: List.unmodifiable(docs));
+    _replaceUser(next);
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) return null;
+    try {
+      final res = await api.saveMyDocuments(token, docs);
+      if (res.error != null) {
+        _replaceUser(prev);
+        return res.error;
+      }
+      if (res.user != null) {
+        final localDataById = {
+          for (final d in docs)
+            if (d.data.isNotEmpty) d.id: d.data,
+        };
+        final hydrated = res.user!.copyWith(
+          documents: [
+            for (final d in res.user!.documents)
+              d.data.isEmpty && localDataById.containsKey(d.id)
+                  ? d.copyWith(data: localDataById[d.id])
+                  : d,
+          ],
+        );
+        _replaceUser(hydrated);
+      }
+      return null;
+    } on Object {
+      _replaceUser(prev);
+      return 'Gagal terhubung ke server saat menyimpan dokumen.';
+    }
+  }
+
+  Future<UserDocument?> loadDocumentFile(
+    String userId,
+    UserDocument doc,
+  ) async {
+    if (doc.data.isNotEmpty) return doc;
+    final local = userById(userId)?.documents
+        .where((d) => d.id == doc.id && d.data.isNotEmpty)
+        .firstOrNull;
+    if (local != null) return local;
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) return null;
+    try {
+      return await api.fetchUserDocument(token, userId, doc.id);
+    } on Object {
+      return null;
     }
   }
 

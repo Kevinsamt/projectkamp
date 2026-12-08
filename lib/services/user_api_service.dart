@@ -272,6 +272,58 @@ class UserApiService {
         : null;
   }
 
+  Future<({PortalUser? user, String? error})> saveMyDocuments(
+    String token,
+    List<UserDocument> docs,
+  ) async {
+    final res = await _client
+        .patch(
+          Uri.parse('$_baseUrl/me'),
+          headers: _headers(token),
+          body: jsonEncode({
+            'documents': [for (final d in docs) d.toJson()],
+          }),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 200) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final rawUser = data['user'];
+      return (
+        user: rawUser is Map<String, dynamic>
+            ? PortalUser.fromJson(rawUser)
+            : null,
+        error: null,
+      );
+    }
+    if (res.statusCode == 413) {
+      return (user: null, error: 'Ukuran dokumen terlalu besar untuk dikirim.');
+    }
+    return (
+      user: null,
+      error: 'Gagal menyimpan dokumen (HTTP ${res.statusCode}).',
+    );
+  }
+
+  Future<UserDocument?> fetchUserDocument(
+    String token,
+    String userId,
+    String docId,
+  ) async {
+    final res = await _client
+        .get(
+          Uri.parse(
+            '$_baseUrl/users/${Uri.encodeComponent(userId)}/documents/${Uri.encodeComponent(docId)}',
+          ),
+          headers: _headers(token),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body);
+    if (data is! Map<String, dynamic>) return null;
+    final raw = data['document'];
+    return raw is Map<String, dynamic> ? UserDocument.fromJson(raw) : null;
+  }
+
   Future<({bool ok, String? error, String? otpPhone})> deleteSelf(
     String token, {
     String? otpProof,
