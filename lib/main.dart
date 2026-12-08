@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/about_pamas_page.dart';
 import 'package:sambung_app/screens/admin/admin_shell.dart';
@@ -149,14 +150,18 @@ ThemeData _buildTheme() {
     primary: AppColors.brand,
     onPrimary: Colors.white,
     secondary: AppColors.accent,
+    tertiary: AppColors.teal,
+    onTertiary: Colors.white,
     error: AppColors.danger,
     surface: AppColors.surface,
   );
+  // Tipografi Crimson Glass: judul Mulish (lewat headingStyle), isi Instrument
+  // Sans sebagai font dasar. Dari google_fonts, tanpa aset font lokal.
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.background,
-    fontFamily: 'Plus Jakarta Sans',
+    fontFamily: GoogleFonts.instrumentSans().fontFamily,
     fontFamilyFallback: const ['Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.surface,
@@ -406,21 +411,17 @@ class _PortalShellState extends State<PortalShell> {
               context,
               onOpenProfile: () => _selectTab(4),
             ),
-            center: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (var i = 0; i < _navTabs.length; i++)
-                    _DesktopTopNavItem(
-                      icon: _currentIndex == i
-                          ? _navTabs[i].$2
-                          : _navTabs[i].$1,
-                      label: _navTabs[i].$3,
-                      selected: _currentIndex == i,
-                      onTap: () => _selectTab(i),
-                    ),
-                ],
-              ),
+            center: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < _navTabs.length; i++)
+                  _DesktopTopNavItem(
+                    icon: _currentIndex == i ? _navTabs[i].$2 : _navTabs[i].$1,
+                    label: _navTabs[i].$3,
+                    selected: _currentIndex == i,
+                    onTap: () => _selectTab(i),
+                  ),
+              ],
             ),
             extraActions: [
               if (user == null)
@@ -501,15 +502,19 @@ class _DesktopTopNavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = selected ? AppColors.brand : AppColors.textSecondary;
     return Padding(
-      padding: const EdgeInsets.only(right: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 3),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        borderRadius: BorderRadius.circular(999),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
             color: selected ? AppColors.brandSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.control),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? AppColors.brandBorder : Colors.transparent,
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

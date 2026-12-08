@@ -6,6 +6,92 @@ import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 
+/// Kartu hero "glass": latar gradien merek→teal dengan glow radial lembut, lalu
+/// panel putih transparan (faux-glass, tanpa BackdropFilter agar ringan di web).
+/// Isinya tetap terbaca karena tint putih ~0.86. Dipakai di dashboard.
+class GlassHeroCard extends StatelessWidget {
+  const GlassHeroCard({
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    super.key,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  // Glow radial lembut (tepi memudar) sebagai pengganti blur — murah di web.
+  Widget _blob(double size, Color color) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: RadialGradient(
+        colors: [color, color.withValues(alpha: 0)],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppRadius.card);
+    final inner = BorderRadius.circular(AppRadius.card - 3);
+    // Tanpa BackdropFilter: gradien + glow radial + panel putih transparan.
+    // Tampilan "glass" dipertahankan, tapi jauh lebih ringan di-render.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33A10019),
+            blurRadius: 26,
+            offset: Offset(0, 12),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(
+          children: [
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFFB4042A), AppColors.brand, Color(0xFF6E0320)],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              right: -30,
+              top: -34,
+              child: _blob(130, AppColors.teal.withValues(alpha: 0.7)),
+            ),
+            Positioned(
+              left: -28,
+              bottom: -30,
+              child: _blob(110, Colors.white.withValues(alpha: 0.22)),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(7),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.86),
+                  borderRadius: inner,
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.65)),
+                ),
+                padding: padding,
+                child: child,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Tautan kembali ke halaman informasi PAMAS (hanya versi web). Bila ada,
 /// [PortalTopBar] menampilkan tombol info di samping notifikasi.
 class PortalInfoLink extends InheritedWidget {
@@ -160,73 +246,107 @@ class PortalTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final onInfo = initials == null ? PortalInfoLink.maybeOf(context) : null;
     final compact = MediaQuery.sizeOf(context).width < 600;
-    return DecoratedBox(
+
+    final trailing = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ...extraActions,
+        if (onInfo != null)
+          IconButton(
+            key: const Key('top-bar-info'),
+            tooltip: 'Tentang PAMAS',
+            onPressed: onInfo,
+            icon: const Icon(
+              Icons.info_outline_rounded,
+              color: AppColors.textSecondary,
+              size: 21,
+            ),
+          ),
+        if (initials == null)
+          NotificationBell(
+            onTap: onNotificationsTap ?? () {},
+            color: AppColors.textSecondary,
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: InkWell(
+              key: const Key('top-bar-avatar'),
+              onTap: onAvatarTap,
+              customBorder: const CircleBorder(),
+              child: CircleAvatar(
+                radius: 17,
+                backgroundColor: AppColors.brandSoft,
+                child: Text(
+                  initials!,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.brand,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+
+    // Tiga zona seimbang: merek (kiri) · navigasi (tengah) · aksi (kanan).
+    final barRow = center != null
+        ? Row(
+            children: [
+              PamasBrandMark(compact: compact),
+              Expanded(child: Center(child: center!)),
+              trailing,
+            ],
+          )
+        : Row(
+            children: [
+              PamasBrandMark(compact: compact),
+              const Spacer(),
+              trailing,
+            ],
+          );
+
+    return Container(
       decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.brand, width: 3),
-          bottom: BorderSide(color: AppColors.border),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white, Color(0xFFFFF7F7)],
         ),
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x0F5A0C16),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
-      child: PortalPageFrame(
-        padding: EdgeInsets.fromLTRB(16, 10, 12, bottom == null ? 10 : 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Garis aksen tipis merek→teal (identitas Crimson Glass).
+          Container(
+            height: 2.5,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [AppColors.brand, Color(0xFFE23D57), AppColors.teal],
+              ),
+            ),
+          ),
+          PortalPageFrame(
+            padding: EdgeInsets.fromLTRB(16, 10, 12, bottom == null ? 10 : 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                PamasBrandMark(compact: compact),
-                if (center != null) ...[
-                  const SizedBox(width: 24),
-                  Expanded(child: center!),
-                ] else
-                  const Spacer(),
-                ...extraActions,
-                if (onInfo != null)
-                  IconButton(
-                    key: const Key('top-bar-info'),
-                    tooltip: 'Tentang PAMAS',
-                    onPressed: onInfo,
-                    icon: const Icon(
-                      Icons.info_outline_rounded,
-                      color: AppColors.textSecondary,
-                      size: 21,
-                    ),
-                  ),
-                if (initials == null)
-                  NotificationBell(
-                    onTap: onNotificationsTap ?? () {},
-                    color: AppColors.textSecondary,
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: InkWell(
-                      key: const Key('top-bar-avatar'),
-                      onTap: onAvatarTap,
-                      customBorder: const CircleBorder(),
-                      child: CircleAvatar(
-                        radius: 17,
-                        backgroundColor: AppColors.brandSoft,
-                        child: Text(
-                          initials!,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.brand,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                barRow,
+                if (bottom != null) ...[const SizedBox(height: 10), bottom!],
               ],
             ),
-            if (bottom != null) ...[
-              const SizedBox(height: 10),
-              bottom!,
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
