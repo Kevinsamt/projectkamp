@@ -265,36 +265,74 @@ class _JobDetailPageState extends State<JobDetailPage> {
         ),
         child: SafeArea(
           top: false,
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: SizedBox(
-                  height: 50,
-                  child: FilledButton(
-                    onPressed: isApplied
-                        ? null
-                        : () {
-                            widget.onApplyJob(job);
-                            setState(() {});
-                          },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.brand,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.control),
+              if (job.deadlineDate != null) ...[
+                Row(
+                  children: [
+                    Icon(
+                      job.isClosed
+                          ? Icons.lock_clock_rounded
+                          : Icons.schedule_rounded,
+                      size: 16,
+                      color: job.isClosed
+                          ? AppColors.brand
+                          : AppColors.textMuted,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        job.isClosed
+                            ? 'Pendaftaran ditutup (${formatTanggalId(job.deadlineMs)})'
+                            : 'Batas lamar: ${formatTanggalId(job.deadlineMs)}',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: job.isClosed
+                              ? AppColors.brand
+                              : AppColors.textMuted,
+                        ),
                       ),
                     ),
-                    child: Text(
-                      isApplied
-                          ? 'Lamaran Sudah Terkirim'
-                          : 'Kirim Lamaran Sekarang',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 50,
+                      child: FilledButton(
+                        onPressed: (isApplied || job.isClosed)
+                            ? null
+                            : () => widget.onApplyJob(job),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.brand,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: AppColors.border,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.control,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          job.isClosed
+                              ? 'Pendaftaran Ditutup'
+                              : isApplied
+                              ? 'Lamaran Sudah Terkirim'
+                              : 'Kirim Lamaran Sekarang',
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ),
             ],
           ),

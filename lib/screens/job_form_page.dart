@@ -44,6 +44,7 @@ class _JobFormPageState extends State<JobFormPage> {
   late String _workType = widget.initial?.workType ?? jobWorkTypes.first;
   late String _workMode = widget.initial?.workMode ?? jobWorkModes.first;
   late String _flyerData = widget.initial?.flyerData ?? '';
+  late int _deadlineMs = widget.initial?.deadlineMs ?? 0;
   bool _initializedCompany = false;
 
   @override
@@ -94,6 +95,7 @@ class _JobFormPageState extends State<JobFormPage> {
           requirements: _lines(_requirements),
           benefits: _lines(_benefits),
           flyerData: _flyerData,
+          deadlineMs: _deadlineMs,
         ),
       );
       return;
@@ -114,8 +116,27 @@ class _JobFormPageState extends State<JobFormPage> {
         requirements: _lines(_requirements),
         benefits: _lines(_benefits),
         flyerData: _flyerData,
+        deadlineMs: _deadlineMs,
       ),
     );
+  }
+
+  Future<void> _pickDeadline() async {
+    final now = DateTime.now();
+    final existing = _deadlineMs > 0
+        ? DateTime.fromMillisecondsSinceEpoch(_deadlineMs)
+        : now.add(const Duration(days: 30));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: existing.isBefore(now) ? now : existing,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365 * 3)),
+      helpText: 'Batas tutup pendaftaran',
+    );
+    if (picked == null) return;
+    // Akhir hari terpilih (23:59:59) agar lamaran hari itu masih bisa masuk.
+    final endOfDay = DateTime(picked.year, picked.month, picked.day, 23, 59, 59);
+    setState(() => _deadlineMs = endOfDay.millisecondsSinceEpoch);
   }
 
   String? _required(String? value, String label) =>
@@ -323,6 +344,61 @@ class _JobFormPageState extends State<JobFormPage> {
               initialData: _flyerData,
               onChanged: (data) => _flyerData = data,
               hint: 'Punya desain/flyer lowongan? Unggah di sini (opsional).',
+            ),
+            const SizedBox(height: 16),
+            Text('Batas pendaftaran', style: headingStyle(14)),
+            const SizedBox(height: 6),
+            InkWell(
+              onTap: _pickDeadline,
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.event_rounded,
+                      size: 20,
+                      color: AppColors.brand,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _deadlineMs > 0
+                            ? 'Ditutup ${formatTanggalId(_deadlineMs)}'
+                            : 'Tanpa batas (selalu buka)',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: _deadlineMs > 0
+                              ? AppColors.textPrimary
+                              : AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                    if (_deadlineMs > 0)
+                      IconButton(
+                        onPressed: () => setState(() => _deadlineMs = 0),
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        color: AppColors.textMuted,
+                        tooltip: 'Hapus batas',
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Setelah tanggal ini, pelamar tidak bisa mengirim lamaran lagi.',
+              style: bodyMutedStyle(size: 11.5, color: AppColors.textMuted),
             ),
             const SizedBox(height: 18),
             SizedBox(

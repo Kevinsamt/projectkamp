@@ -806,13 +806,25 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         return send(res, 200, result);
       }
       if (parts.length === 2 && parts[1] === 'apply' && req.method === 'POST') {
-        const result = portal.applyJob(actor, jobId);
         if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const body = await readJson(req, 3 * 1024 * 1024).catch(() => ({}));
+        const result = portal.applyJob(actor, jobId, body?.coverLetter);
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error === 'closed') return send(res, 409, { error: 'closed' });
         if (result.error === 'already_applied') return send(res, 409, { error: 'already_applied' });
         broadcastEvent('portal');
         return send(res, 201, result);
+      }
+      if (parts.length === 3 && parts[1] === 'applicants' && parts[2] === 'cover-letter' && req.method === 'GET') {
+        if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+          return send(res, 403, { error: 'forbidden' });
+        }
+        const applicantId = decodeURIComponent(url.searchParams.get('userId') || '');
+        const result = portal.applicantCoverLetter(actor, applicantId, jobId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        return send(res, 200, { coverLetter: result.coverLetter });
       }
     }
 

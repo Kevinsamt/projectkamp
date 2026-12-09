@@ -14,6 +14,7 @@ import 'package:sambung_app/screens/profile_tab.dart';
 import 'package:sambung_app/screens/training_tab.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/apply_job_sheet.dart';
 import 'package:sambung_app/widgets/portal_navigation.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
@@ -317,11 +318,30 @@ class _PortalShellState extends State<PortalShell> {
       reason: 'Masuk dulu untuk mengirim lamaran ke ${job.company}.',
     );
     if (!ok || !mounted) return;
-    if (PortalScope.read(context).applyJob(job)) {
+    if (job.isClosed) {
+      showPortalSnackBar(
+        context,
+        'Maaf, masa pendaftaran "${job.title}" sudah ditutup.',
+      );
+      return;
+    }
+    final choice = await showApplyJobSheet(context, job);
+    if (choice == null || !mounted) return;
+    final store = PortalScope.read(context);
+    final res = await store.applyJob(job, coverLetter: choice.coverLetter);
+    if (!mounted) return;
+    if (res.ok) {
       showPortalSnackBar(
         context,
         'Lamaran untuk ${job.title} berhasil dikirim.',
       );
+    } else {
+      showPortalSnackBar(context, switch (res.error) {
+        'closed' => 'Masa pendaftaran sudah ditutup.',
+        'already_applied' => 'Kamu sudah pernah melamar lowongan ini.',
+        'forbidden' => 'Akun belum bisa melamar. Lengkapi verifikasi dulu.',
+        _ => 'Gagal mengirim lamaran. Coba lagi.',
+      });
     }
   }
 

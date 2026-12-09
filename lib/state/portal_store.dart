@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/services/doc_picker.dart';
 import 'package:sambung_app/services/media_service.dart';
 import 'package:sambung_app/services/otp_service.dart';
 import 'package:sambung_app/services/realtime_events.dart';
@@ -651,10 +653,44 @@ class PortalStore extends ChangeNotifier {
     }
   }
 
-  /// Mengembalikan `false` bila sudah pernah melamar.
-  bool applyJob(JobItem job) {
-    if (!(_currentUser?.canParticipate ?? false)) return false;
-    if (!appliedJobIds.add(job.id)) return false;
+  /// Melamar lowongan, dengan surat lamaran (PDF) opsional.
+  ///
+  /// Mengembalikan `ok=false` beserta `error`:
+  /// - `forbidden`  : akun belum boleh melamar
+  /// - `closed`     : masa pendaftaran sudah ditutup
+  /// - `already_applied` : sudah pernah melamar
+  Future<({bool ok, String? error})> applyJob(
+    JobItem job, {
+    PickedDocumentFile? coverLetter,
+  }) async {
+    if (!(_currentUser?.canParticipate ?? false)) {
+      return (ok: false, error: 'forbidden');
+    }
+    if (job.isClosed) return (ok: false, error: 'closed');
+    if (appliedJobIds.contains(job.id)) {
+      return (ok: false, error: 'already_applied');
+    }
+
+    final api = userApi;
+    final token = _authToken;
+
+    // Online: tunggu server agar error (closed/already) tertangani akurat.
+    if (api != null && token != null) {
+      final res = await api.applyJob(
+        token,
+        job.id,
+        coverLetter: coverLetter == null
+            ? null
+            : {
+                'data': base64Encode(coverLetter.bytes),
+                'name': coverLetter.name,
+                'mimeType': coverLetter.mimeType,
+              },
+      );
+      if (!res.ok) return res;
+    }
+
+    appliedJobIds.add(job.id);
     applications.insert(
       0,
       ApplicationItem(
@@ -663,15 +699,20 @@ class PortalStore extends ChangeNotifier {
         appliedAt: 'Baru saja',
         stepIndex: 0,
         appliedAtMs: DateTime.now().millisecondsSinceEpoch,
+        coverLetterName: coverLetter?.name ?? '',
       ),
     );
     notifyListeners();
+    return (ok: true, error: null);
+  }
+
+  /// Ambil lampiran surat lamaran seorang pelamar (khusus admin/staff).
+  Future<({String data, String name, String mimeType})?>
+  fetchApplicantCoverLetter(String userId, String jobId) async {
     final api = userApi;
     final token = _authToken;
-    if (api != null && token != null) {
-      unawaited(api.applyJob(token, job.id).catchError((_) {}));
-    }
-    return true;
+    if (api == null || token == null) return null;
+    return api.fetchApplicantCoverLetter(token, userId, jobId);
   }
 
   Future<bool> withdrawApplication(String jobId) async {
@@ -2158,6 +2199,7 @@ class JobDraft {
     required this.requirements,
     required this.benefits,
     this.flyerData = '',
+    this.deadlineMs = 0,
   });
 
   final String title;
@@ -2173,6 +2215,9 @@ class JobDraft {
 
   /// Flyer/desain lowongan (base64 gambar terkompres), opsional.
   final String flyerData;
+
+  /// Batas tutup pendaftaran (epoch ms). 0 = tanpa batas.
+  final int deadlineMs;
 
   JobItem toJob({required String id, required String postedAgo}) {
     final partner = company.partner;
@@ -2205,6 +2250,7 @@ class JobDraft {
       benefits: benefits,
       verified: partner != null,
       flyerData: flyerData,
+      deadlineMs: deadlineMs,
     );
   }
 }

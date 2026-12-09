@@ -1,5 +1,10 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/services/doc_picker.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
@@ -210,6 +215,7 @@ class _ApplicantTile extends StatelessWidget {
                     ],
                   ],
                 ),
+                _ApplicantActions(applicant: a),
               ],
             ),
           ),
@@ -247,6 +253,203 @@ class _ApplicantTile extends StatelessWidget {
                       ),
                   ],
                 ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Baris aksi pelamar: penanda surat lamaran + tombol unduh berkas (ZIP).
+class _ApplicantActions extends StatefulWidget {
+  const _ApplicantActions({required this.applicant});
+
+  final JobApplicant applicant;
+
+  @override
+  State<_ApplicantActions> createState() => _ApplicantActionsState();
+}
+
+class _ApplicantActionsState extends State<_ApplicantActions> {
+  bool _busy = false;
+
+  static String _safe(String name) {
+    final cleaned = name
+        .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return cleaned.isEmpty ? 'berkas' : cleaned;
+  }
+
+  static String _folder(UserDocumentKind kind) => switch (kind) {
+    UserDocumentKind.cv => 'cv',
+    UserDocumentKind.portfolio => 'portofolio',
+    UserDocumentKind.certificate => 'sertifikat',
+  };
+
+  static String _kindLabel(UserDocumentKind kind) => switch (kind) {
+    UserDocumentKind.cv => 'CV',
+    UserDocumentKind.portfolio => 'Portofolio',
+    UserDocumentKind.certificate => 'Sertifikat',
+  };
+
+  Future<void> _download() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final store = PortalScope.read(context);
+    final a = widget.applicant;
+    try {
+      final archive = Archive();
+      var fileCount = 0;
+      final notes = <String>[];
+
+      // 1. Surat lamaran (bila ada).
+      if (a.hasCoverLetter) {
+        final cover = await store.fetchApplicantCoverLetter(a.userId, a.jobId);
+        if (cover != null && cover.data.isNotEmpty) {
+          try {
+            final bytes = base64Decode(cover.data);
+            archive.addFile(
+              ArchiveFile(
+                'surat-lamaran/${_safe(cover.name)}',
+                bytes.length,
+                bytes,
+              ),
+            );
+            fileCount++;
+          } catch (_) {}
+        }
+      }
+
+      // 2. CV & dokumen karier (berkas unduh; tautan dicatat di ringkasan).
+      final docs =
+          store.userById(a.userId)?.documents ?? const <UserDocument>[];
+      for (final d in docs) {
+        if (d.isLinkOnly) {
+          if (d.url.isNotEmpty) {
+            notes.add('${_kindLabel(d.kind)}: ${d.title} -> ${d.url}');
+          }
+          continue;
+        }
+        if (!d.hasFile) continue;
+        final full = await store.loadDocumentFile(a.userId, d);
+        if (full == null || full.data.isEmpty) {
+          if ((full ?? d).url.isNotEmpty) {
+            notes.add('${_kindLabel(d.kind)}: ${d.title} -> ${(full ?? d).url}');
+          }
+          continue;
+        }
+        try {
+          final bytes = base64Decode(full.data);
+          final fname = _safe(
+            full.fileName.isNotEmpty ? full.fileName : full.title,
+          );
+          archive.addFile(
+            ArchiveFile('${_folder(d.kind)}/$fname', bytes.length, bytes),
+          );
+          fileCount++;
+        } catch (_) {}
+      }
+
+      // 3. Ringkasan data pelamar.
+      final sb = StringBuffer()
+        ..writeln('Ringkasan Pelamar - Portal PAMAS')
+        ..writeln('================================')
+        ..writeln('Nama        : ${a.applicantName}')
+        ..writeln('Universitas : ${a.applicantUniversity}')
+        ..writeln('WhatsApp    : ${a.applicantWhatsapp}')
+        ..writeln('Lowongan    : ${a.jobTitle} (${a.company})')
+        ..writeln('Status      : ${a.status}')
+        ..writeln('Melamar     : ${a.appliedAt}')
+        ..writeln(
+          'Surat lamaran: ${a.hasCoverLetter ? a.coverLetterName : "tidak dilampirkan"}',
+        );
+      if (notes.isNotEmpty) {
+        sb
+          ..writeln()
+          ..writeln('Tautan dokumen (bukan berkas):');
+        for (final n in notes) {
+          sb.writeln('- $n');
+        }
+      }
+      final sumBytes = utf8.encode(sb.toString());
+      archive.addFile(ArchiveFile('ringkasan.txt', sumBytes.length, sumBytes));
+
+      final zip = ZipEncoder().encodeBytes(archive);
+      final fname = 'lamaran-${_safe(a.applicantName)}.zip';
+      final ok = await openDocumentBytes(
+        bytes: Uint8List.fromList(zip),
+        fileName: fname,
+        mimeType: 'application/zip',
+      );
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? 'Berkas "$fname" disiapkan ($fileCount berkas).'
+                : 'Gagal menyiapkan berkas.',
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Gagal menyiapkan berkas.')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.applicant;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          if (a.hasCoverLetter) ...[
+            const Icon(
+              Icons.description_rounded,
+              size: 14,
+              color: AppColors.teal,
+            ),
+            const SizedBox(width: 4),
+            const Text(
+              'Surat lamaran',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: AppColors.teal,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          SizedBox(
+            height: 30,
+            child: OutlinedButton.icon(
+              onPressed: _busy ? null : _download,
+              icon: _busy
+                  ? const SizedBox(
+                      width: 13,
+                      height: 13,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.download_rounded, size: 15),
+              label: Text(_busy ? 'Menyiapkan…' : 'Unduh ZIP'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.brand,
+                side: const BorderSide(color: AppColors.brandBorder),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                textStyle: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

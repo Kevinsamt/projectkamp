@@ -364,6 +364,25 @@ export const MAX_COMMENT_LENGTH = 500;
 export const MAX_POST_MEDIA = 4;
 // Flyer lowongan/pelatihan: gambar base64 terkompres (~700KB biner -> ~950K char).
 export const MAX_FLYER_CHARS = 1_000_000;
+// Surat lamaran (PDF/gambar) base64; berkas <=1,5MB biner -> ~2,05M char.
+export const MAX_COVER_LETTER_CHARS = 2_200_000;
+
+// Batas tutup pendaftaran lowongan (epoch ms). 0 = tanpa batas/selalu buka.
+function _sanitizeDeadlineMs(raw) {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+
+// Bersihkan lampiran surat lamaran: {data(base64), name, mimeType}. null bila kosong.
+function _sanitizeCoverLetter(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = typeof raw.data === 'string' ? raw.data.slice(0, MAX_COVER_LETTER_CHARS) : '';
+  if (!data) return null;
+  const name = String(raw.name ?? 'surat-lamaran.pdf').trim().slice(0, 160) || 'surat-lamaran.pdf';
+  const mimeType =
+    String(raw.mimeType ?? 'application/pdf').trim().slice(0, 100) || 'application/pdf';
+  return { data, name, mimeType };
+}
 export const MAX_POSTS_PER_USER = 200;
 export const MAX_POSTS_PER_WINDOW = 10;
 export const POST_WINDOW_MS = 10 * 60 * 1000;
@@ -573,7 +592,12 @@ export class PortalDataStore {
         ? (this.savedByUser[uid] ?? []).filter((id) => liveJobIds.has(id))
         : [],
       applications: uid
-        ? (this.applicationsByUser[uid] ?? []).filter((a) => liveJobIds.has(a?.job?.id))
+        ? (this.applicationsByUser[uid] ?? [])
+            .filter((a) => liveJobIds.has(a?.job?.id))
+            .map(({ coverLetter, ...rest }) => ({
+              ...rest,
+              coverLetterName: coverLetter?.name ?? '',
+            }))
         : [],
       trainingSubmissions: visibleSubmissions,
       trainingProgress: uid ? (this.trainingProgressByUser[uid] ?? {}) : {},
@@ -611,6 +635,7 @@ export class PortalDataStore {
         typeof job.flyerData === 'string'
           ? job.flyerData.slice(0, MAX_FLYER_CHARS)
           : '',
+      deadlineMs: _sanitizeDeadlineMs(job.deadlineMs),
       id: job.id || `job-${Date.now()}-${randomBytes(2).toString('hex')}`,
       postedAgo: 'Baru saja',
       postedAtMs: this.now(),
@@ -760,6 +785,9 @@ export class PortalDataStore {
         typeof safePatch.flyerData === 'string'
           ? safePatch.flyerData.slice(0, MAX_FLYER_CHARS)
           : '';
+    }
+    if ('deadlineMs' in safePatch) {
+      safePatch.deadlineMs = _sanitizeDeadlineMs(safePatch.deadlineMs);
     }
     this.jobs[idx] = { ...this.jobs[idx], ...safePatch, id: jobId };
     this._save();
@@ -1097,24 +1125,44 @@ export class PortalDataStore {
     return { savedJobIds: this.savedByUser[actor.id] };
   }
 
-  applyJob(actor, jobId) {
+  applyJob(actor, jobId, coverLetter = null) {
     if (!actor || actor.status !== 'active' || actor.role !== 'anggota') {
       return { error: 'forbidden' };
     }
     const job = this.jobs.find((j) => j.id === jobId);
     if (!job) return { error: 'not_found' };
+    const deadlineMs = _sanitizeDeadlineMs(job.deadlineMs);
+    if (deadlineMs && this.now() > deadlineMs) return { error: 'closed' };
     const apps = this.applicationsByUser[actor.id] ?? [];
     if (apps.some((a) => a.job?.id === jobId)) return { error: 'already_applied' };
+    const cover = _sanitizeCoverLetter(coverLetter);
     const entry = {
       job,
       status: 'Terkirim',
       appliedAt: 'Baru saja',
       appliedAtMs: this.now(),
       stepIndex: 0,
+      ...(cover ? { coverLetter: cover } : {}),
     };
     this.applicationsByUser[actor.id] = [entry, ...apps];
     this._save();
-    return { application: entry };
+    // Jangan kirim balik data base64 besar ke klien yang melamar.
+    const { coverLetter: _c, ...safeEntry } = entry;
+    return {
+      application: { ...safeEntry, coverLetterName: cover ? cover.name : '' },
+    };
+  }
+
+  /** Ambil lampiran surat lamaran seorang pelamar (khusus admin/staff). */
+  applicantCoverLetter(actor, userId, jobId) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const apps = this.applicationsByUser[String(userId || '')];
+    if (!apps) return { error: 'not_found' };
+    const app = apps.find((a) => a.job?.id === jobId);
+    if (!app || !app.coverLetter?.data) return { error: 'not_found' };
+    return { coverLetter: app.coverLetter };
   }
 
   withdrawApplication(actor, jobId) {
@@ -1173,6 +1221,7 @@ export class PortalDataStore {
           appliedAt: a.appliedAt ?? '',
           appliedAtMs: a.appliedAtMs ?? 0,
           stepIndex: a.stepIndex ?? 0,
+          coverLetterName: a.coverLetter?.name ?? '',
         });
       }
     }

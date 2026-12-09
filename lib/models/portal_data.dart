@@ -562,6 +562,7 @@ class JobItem {
     this.verified = true,
     this.logoImage = '',
     this.flyerData = '',
+    this.deadlineMs = 0,
   });
 
   final String id;
@@ -586,6 +587,17 @@ class JobItem {
   /// Flyer/desain lowongan (base64 gambar terkompres), opsional. Diunggah staff.
   final String flyerData;
 
+  /// Batas tutup pendaftaran (epoch ms). 0 = tanpa batas / selalu buka.
+  final int deadlineMs;
+
+  /// true bila ada batas waktu dan sudah terlewati (pendaftaran ditutup).
+  bool get isClosed =>
+      deadlineMs > 0 && DateTime.now().millisecondsSinceEpoch > deadlineMs;
+
+  /// Sisa waktu pendaftaran bila ada deadline; null bila tanpa batas.
+  DateTime? get deadlineDate =>
+      deadlineMs > 0 ? DateTime.fromMillisecondsSinceEpoch(deadlineMs) : null;
+
   JobItem copyWith({
     String? title,
     String? company,
@@ -602,6 +614,7 @@ class JobItem {
     List<String>? requirements,
     List<String>? benefits,
     String? flyerData,
+    int? deadlineMs,
   }) {
     return JobItem(
       id: id,
@@ -623,6 +636,7 @@ class JobItem {
       benefits: benefits ?? this.benefits,
       verified: verified,
       flyerData: flyerData ?? this.flyerData,
+      deadlineMs: deadlineMs ?? this.deadlineMs,
     );
   }
 
@@ -646,6 +660,7 @@ class JobItem {
     'benefits': benefits,
     'verified': verified,
     'flyerData': flyerData,
+    'deadlineMs': deadlineMs,
   };
 
   factory JobItem.fromJson(Map<String, dynamic> json) {
@@ -682,8 +697,21 @@ class JobItem {
       ],
       verified: json['verified'] != false,
       flyerData: '${json['flyerData'] ?? ''}',
+      deadlineMs: (json['deadlineMs'] as num?)?.toInt() ?? 0,
     );
   }
+}
+
+const _namaBulanId = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+];
+
+/// Format tanggal singkat Indonesia, mis. "9 Des 2026". Kosong bila ms <= 0.
+String formatTanggalId(int ms) {
+  if (ms <= 0) return '';
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  return '${d.day} ${_namaBulanId[d.month - 1]} ${d.year}';
 }
 
 /// Decode gambar base64 (flyer dsb.) jadi bytes; null bila kosong/tak valid.
@@ -1303,6 +1331,7 @@ class JobApplicant {
     required this.applicantUniversity,
     required this.applicantWhatsapp,
     this.stepIndex = 0,
+    this.coverLetterName = '',
   });
 
   final String userId;
@@ -1315,6 +1344,11 @@ class JobApplicant {
   final String applicantUniversity;
   final String applicantWhatsapp;
   final int stepIndex;
+
+  /// Nama berkas surat lamaran yang dikirim pelamar (kosong bila tidak ada).
+  final String coverLetterName;
+
+  bool get hasCoverLetter => coverLetterName.isNotEmpty;
 
   factory JobApplicant.fromJson(Map<String, dynamic> json) => JobApplicant(
     userId: '${json['userId'] ?? ''}',
@@ -1330,6 +1364,7 @@ class JobApplicant {
     applicantUniversity: '${json['applicantUniversity'] ?? ''}',
     applicantWhatsapp: '${json['applicantWhatsapp'] ?? ''}',
     stepIndex: (json['stepIndex'] as num?)?.toInt() ?? 0,
+    coverLetterName: '${json['coverLetterName'] ?? ''}',
   );
 }
 
@@ -1340,6 +1375,7 @@ class ApplicationItem {
     required this.appliedAt,
     required this.stepIndex,
     this.appliedAtMs = 0,
+    this.coverLetterName = '',
   });
 
   final JobItem job;
@@ -1347,6 +1383,11 @@ class ApplicationItem {
   final String appliedAt;
   final int stepIndex;
   final int appliedAtMs;
+
+  /// Nama berkas surat lamaran yang dikirim (kosong bila tidak melampirkan).
+  final String coverLetterName;
+
+  bool get hasCoverLetter => coverLetterName.isNotEmpty;
 
   factory ApplicationItem.fromJson(Map<String, dynamic> json) =>
       ApplicationItem(
@@ -1358,6 +1399,7 @@ class ApplicationItem {
         ),
         stepIndex: (json['stepIndex'] as num?)?.toInt() ?? 0,
         appliedAtMs: (json['appliedAtMs'] as num?)?.toInt() ?? 0,
+        coverLetterName: '${json['coverLetterName'] ?? ''}',
       );
 }
 

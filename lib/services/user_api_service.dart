@@ -697,12 +697,51 @@ class UserApiService {
       )
       .timeout(_timeout);
 
-  Future<void> applyJob(String token, String jobId) => _client
-      .post(
-        Uri.parse('$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/apply'),
-        headers: _headers(token),
-      )
-      .timeout(_timeout);
+  /// Melamar; `coverLetter` opsional berisi {data(base64), name, mimeType}.
+  /// Mengembalikan ok=false dengan error 'closed'/'already_applied' bila gagal.
+  Future<({bool ok, String? error})> applyJob(
+    String token,
+    String jobId, {
+    Map<String, dynamic>? coverLetter,
+  }) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/apply'),
+          headers: _headers(token),
+          body: jsonEncode({'coverLetter': ?coverLetter}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 201) return (ok: true, error: null);
+    String? err;
+    try {
+      final d = jsonDecode(res.body);
+      if (d is Map && d['error'] is String) err = d['error'] as String;
+    } catch (_) {}
+    return (ok: false, error: err ?? 'http_${res.statusCode}');
+  }
+
+  /// Ambil lampiran surat lamaran seorang pelamar (khusus admin/staff).
+  Future<({String data, String name, String mimeType})?>
+  fetchApplicantCoverLetter(String token, String userId, String jobId) async {
+    final res = await _client
+        .get(
+          Uri.parse(
+            '$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/applicants/cover-letter'
+            '?userId=${Uri.encodeComponent(userId)}',
+          ),
+          headers: _headers(token),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body);
+    final cl = data is Map ? data['coverLetter'] : null;
+    if (cl is! Map || '${cl['data'] ?? ''}'.isEmpty) return null;
+    return (
+      data: '${cl['data']}',
+      name: '${cl['name'] ?? 'surat-lamaran.pdf'}',
+      mimeType: '${cl['mimeType'] ?? 'application/pdf'}',
+    );
+  }
 
   Future<bool> withdrawApplication(String token, String jobId) async {
     final res = await _client
