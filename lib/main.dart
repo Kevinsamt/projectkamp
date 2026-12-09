@@ -368,14 +368,23 @@ class _PortalShellState extends State<PortalShell> {
     required bool isDesktop,
   }) => switch (index) {
     0 => HomeTab(showTopBar: !isDesktop, onNavigateTab: _selectTab),
-    1 => JobsTab(
-      jobs: jobs,
-      savedJobIds: savedIds,
-      appliedJobIds: appliedIds,
-      initialQuery: '',
-      onToggleSave: _toggleSave,
-      onApplyJob: _applyJob,
-    ),
+    1 =>
+      user == null
+          ? const GuestPrompt(
+              title: 'Lowongan',
+              message:
+                  'Masuk sebagai anggota PAMAS untuk melihat dan melamar '
+                  'lowongan kerja dari perusahaan mitra.',
+              icon: Icons.work_outline_rounded,
+            )
+          : JobsTab(
+              jobs: jobs,
+              savedJobIds: savedIds,
+              appliedJobIds: appliedIds,
+              initialQuery: '',
+              onToggleSave: _toggleSave,
+              onApplyJob: _applyJob,
+            ),
     2 =>
       user == null
           ? const GuestPrompt(
@@ -396,7 +405,16 @@ class _PortalShellState extends State<PortalShell> {
                 onApplyJob: _applyJob,
               ),
             ),
-    3 => TrainingTab(trainings: store.trainings),
+    3 =>
+      user == null
+          ? const GuestPrompt(
+              title: 'Pelatihan',
+              message:
+                  'Masuk sebagai anggota PAMAS untuk melihat pelatihan & '
+                  'kelas yang tersedia.',
+              icon: Icons.menu_book_outlined,
+            )
+          : TrainingTab(trainings: store.trainings),
     _ =>
       user == null
           ? const GuestPrompt(

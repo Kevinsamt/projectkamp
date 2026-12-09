@@ -1,9 +1,8 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/services/applicant_bundle.dart';
 import 'package:sambung_app/services/doc_picker.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -280,17 +279,70 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
     return cleaned.isEmpty ? 'berkas' : cleaned;
   }
 
-  static String _folder(UserDocumentKind kind) => switch (kind) {
-    UserDocumentKind.cv => 'cv',
-    UserDocumentKind.portfolio => 'portofolio',
-    UserDocumentKind.certificate => 'sertifikat',
-  };
-
   static String _kindLabel(UserDocumentKind kind) => switch (kind) {
     UserDocumentKind.cv => 'CV',
     UserDocumentKind.portfolio => 'Portofolio',
     UserDocumentKind.certificate => 'Sertifikat',
   };
+
+  /// Susun data-diri.txt dari data pendaftaran pelamar.
+  static String _dataDiri(JobApplicant a, PortalUser? u, List<String> notes) {
+    String row(String k, String v) =>
+        '${k.padRight(15)}: ${v.trim().isEmpty ? "-" : v.trim()}';
+    final sb = StringBuffer()
+      ..writeln('DATA DIRI PELAMAR - PORTAL PAMAS')
+      ..writeln('================================')
+      ..writeln(row('Nama', a.applicantName));
+    if (u != null) {
+      final ttl = [
+        u.birthPlace,
+        u.birthDate != null
+            ? formatTanggalId(u.birthDate!.millisecondsSinceEpoch)
+            : '',
+      ].where((s) => s.isNotEmpty).join(', ');
+      sb
+        ..writeln(row('Email', u.email))
+        ..writeln(row('WhatsApp', u.whatsapp))
+        ..writeln(row('NIK', u.nik))
+        ..writeln(row('Jenis Kelamin', u.gender?.label ?? ''))
+        ..writeln(row('TTL', ttl))
+        ..writeln(row('Domisili', u.city))
+        ..writeln(row('Universitas', u.university))
+        ..writeln(row('Pendidikan', u.education))
+        ..writeln(row('Tahun Lulus', u.graduationYear))
+        ..writeln(row('Keahlian', u.skills))
+        ..writeln(row('Preferensi', u.workPreference))
+        ..writeln(row('Pengalaman', u.experience))
+        ..writeln(row('Ringkasan', u.summary));
+    } else {
+      sb
+        ..writeln(row('Universitas', a.applicantUniversity))
+        ..writeln(row('WhatsApp', a.applicantWhatsapp));
+    }
+    sb
+      ..writeln()
+      ..writeln('LAMARAN')
+      ..writeln('----------------------------------------')
+      ..writeln(row('Lowongan', a.jobTitle))
+      ..writeln(row('Perusahaan', a.company))
+      ..writeln(row('Status', a.status))
+      ..writeln(row('Waktu Lamar', a.appliedAt))
+      ..writeln(
+        row(
+          'Surat Lamaran',
+          a.hasCoverLetter ? a.coverLetterName : 'tidak dilampirkan',
+        ),
+      );
+    if (notes.isNotEmpty) {
+      sb
+        ..writeln()
+        ..writeln('TAUTAN DOKUMEN (bukan berkas):');
+      for (final n in notes) {
+        sb.writeln('- $n');
+      }
+    }
+    return sb.toString();
+  }
 
   Future<void> _download() async {
     if (_busy) return;
@@ -299,31 +351,25 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
     final store = PortalScope.read(context);
     final a = widget.applicant;
     try {
-      final archive = Archive();
-      var fileCount = 0;
+      final sources = <BundleSource>[];
       final notes = <String>[];
 
-      // 1. Surat lamaran (bila ada).
+      // 1. Surat lamaran (PDF) di urutan pertama.
       if (a.hasCoverLetter) {
         final cover = await store.fetchApplicantCoverLetter(a.userId, a.jobId);
         if (cover != null && cover.data.isNotEmpty) {
           try {
-            final bytes = base64Decode(cover.data);
-            archive.addFile(
-              ArchiveFile(
-                'surat-lamaran/${_safe(cover.name)}',
-                bytes.length,
-                bytes,
-              ),
+            sources.add(
+              BundleSource(bytes: base64Decode(cover.data), isPdf: true),
             );
-            fileCount++;
           } catch (_) {}
         }
       }
 
-      // 2. CV & dokumen karier (berkas unduh; tautan dicatat di ringkasan).
-      final docs =
-          store.userById(a.userId)?.documents ?? const <UserDocument>[];
+      // 2. CV, portofolio, sertifikat (urut sesuai jenis).
+      final user = store.userById(a.userId);
+      final docs = [...(user?.documents ?? const <UserDocument>[])]
+        ..sort((x, y) => x.kind.index.compareTo(y.kind.index));
       for (final d in docs) {
         if (d.isLinkOnly) {
           if (d.url.isNotEmpty) {
@@ -340,45 +386,19 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
           continue;
         }
         try {
-          final bytes = base64Decode(full.data);
-          final fname = _safe(
-            full.fileName.isNotEmpty ? full.fileName : full.title,
+          sources.add(
+            BundleSource(bytes: base64Decode(full.data), isPdf: full.isPdf),
           );
-          archive.addFile(
-            ArchiveFile('${_folder(d.kind)}/$fname', bytes.length, bytes),
-          );
-          fileCount++;
         } catch (_) {}
       }
 
-      // 3. Ringkasan data pelamar.
-      final sb = StringBuffer()
-        ..writeln('Ringkasan Pelamar - Portal PAMAS')
-        ..writeln('================================')
-        ..writeln('Nama        : ${a.applicantName}')
-        ..writeln('Universitas : ${a.applicantUniversity}')
-        ..writeln('WhatsApp    : ${a.applicantWhatsapp}')
-        ..writeln('Lowongan    : ${a.jobTitle} (${a.company})')
-        ..writeln('Status      : ${a.status}')
-        ..writeln('Melamar     : ${a.appliedAt}')
-        ..writeln(
-          'Surat lamaran: ${a.hasCoverLetter ? a.coverLetterName : "tidak dilampirkan"}',
-        );
-      if (notes.isNotEmpty) {
-        sb
-          ..writeln()
-          ..writeln('Tautan dokumen (bukan berkas):');
-        for (final n in notes) {
-          sb.writeln('- $n');
-        }
-      }
-      final sumBytes = utf8.encode(sb.toString());
-      archive.addFile(ArchiveFile('ringkasan.txt', sumBytes.length, sumBytes));
-
-      final zip = ZipEncoder().encodeBytes(archive);
+      final zip = await buildApplicantBundleZip(
+        documents: sources,
+        dataDiriText: _dataDiri(a, user, notes),
+      );
       final fname = 'lamaran-${_safe(a.applicantName)}.zip';
       final ok = await openDocumentBytes(
-        bytes: Uint8List.fromList(zip),
+        bytes: zip,
         fileName: fname,
         mimeType: 'application/zip',
       );
@@ -386,7 +406,7 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
         SnackBar(
           content: Text(
             ok
-                ? 'Berkas "$fname" disiapkan ($fileCount berkas).'
+                ? 'Berkas "$fname" disiapkan (${sources.length} dokumen).'
                 : 'Gagal menyiapkan berkas.',
           ),
         ),

@@ -218,6 +218,7 @@ class PortalUser {
     this.birthPlace = '',
     this.birthDate,
     this.city = '',
+    this.nik = '',
     this.educationLevel = '',
     this.major = '',
     this.graduationYear = '',
@@ -250,6 +251,10 @@ class PortalUser {
 
   /// Kota/kabupaten domisili.
   final String city;
+
+  /// NIK (Nomor Induk Kependudukan) 16 digit. Dipakai memverifikasi bahwa
+  /// pendaftar benar-benar anggota PAMAS. Hanya terlihat staff/admin.
+  final String nik;
 
   /// Jenjang terakhir (lihat [educationLevels]) dan jurusan.
   final String educationLevel;
@@ -312,6 +317,7 @@ class PortalUser {
     String? birthPlace,
     DateTime? birthDate,
     String? city,
+    String? nik,
     String? educationLevel,
     String? major,
     String? graduationYear,
@@ -337,6 +343,7 @@ class PortalUser {
       birthPlace: birthPlace ?? this.birthPlace,
       birthDate: birthDate ?? this.birthDate,
       city: city ?? this.city,
+      nik: nik ?? this.nik,
       educationLevel: educationLevel ?? this.educationLevel,
       major: major ?? this.major,
       graduationYear: graduationYear ?? this.graduationYear,
@@ -364,6 +371,7 @@ class PortalUser {
     'birthPlace': birthPlace,
     if (birthDate != null) 'birthDate': birthDate!.toIso8601String(),
     'city': city,
+    'nik': nik,
     'educationLevel': educationLevel,
     'major': major,
     'graduationYear': graduationYear,
@@ -408,6 +416,7 @@ class PortalUser {
           ? DateTime.tryParse(birthRaw)
           : null,
       city: '${json['city'] ?? ''}',
+      nik: '${json['nik'] ?? ''}',
       educationLevel: '${json['educationLevel'] ?? ''}',
       major: '${json['major'] ?? ''}',
       graduationYear: '${json['graduationYear'] ?? ''}',

@@ -1313,7 +1313,9 @@ export class PortalDataStore {
     if (!actor) return { error: 'unauthorized' };
     const post = this.posts.find((p) => p.id === postId);
     if (!post) return { error: 'not_found' };
-    const canDelete = actor.role === 'admin' || actor.role === 'staff' || post.authorId === actor.id;
+    // Keamanan: hanya admin/staff yang boleh menghapus postingan.
+    // Anggota (termasuk penulis) tidak bisa menghapus.
+    const canDelete = actor.role === 'admin' || actor.role === 'staff';
     if (!canDelete) return { error: 'forbidden' };
     this.posts = this.posts.filter((p) => p.id !== postId);
     for (let i = 0; i < this.reports.length; i++) {

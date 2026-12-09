@@ -280,6 +280,10 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
     status,
     university: sanitizeString(raw.university, 140),
     city: sanitizeString(raw.city, 100),
+    // NIK (KTP): hanya angka, maksimal 16 digit. Dipakai staff untuk
+    // memverifikasi keanggotaan PAMAS; tidak pernah ikut di publicUserView /
+    // anonymousUserView sehingga tak bocor ke anggota lain / publik.
+    nik: String(raw.nik ?? '').replace(/\D/g, '').slice(0, 16),
     educationLevel: sanitizeString(raw.educationLevel, 30),
     major: sanitizeString(raw.major, 120),
     graduationYear: sanitizeString(raw.graduationYear, 10),

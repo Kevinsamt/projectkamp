@@ -31,6 +31,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _name = TextEditingController();
   final _birthPlace = TextEditingController();
   final _city = TextEditingController();
+  final _nik = TextEditingController();
   Gender? _gender;
   DateTime? _birthDate;
   String? _genderError;
@@ -79,6 +80,7 @@ class _RegisterPageState extends State<RegisterPage> {
       _name,
       _birthPlace,
       _city,
+      _nik,
       _email,
       _phone,
       _password,
@@ -160,6 +162,7 @@ class _RegisterPageState extends State<RegisterPage> {
     birthPlace: _birthPlace.text,
     birthDate: _birthDate,
     city: _city.text,
+    nik: _nik.text.replaceAll(RegExp(r'\D'), ''),
     university: _university.text,
     educationLevel: _level ?? '',
     major: _major.text,
@@ -383,6 +386,24 @@ class _RegisterPageState extends State<RegisterPage> {
               hint: 'Medan',
             ),
             validator: (v) => _required(v, 'Domisili'),
+          ),
+          _gap(),
+          TextFormField(
+            key: const Key('register-nik'),
+            controller: _nik,
+            keyboardType: TextInputType.number,
+            maxLength: 16,
+            decoration: _decoration(
+              'NIK (KTP) *',
+              hint: '16 digit sesuai KTP',
+              helper: 'Dipakai staff untuk memverifikasi keanggotaan PAMAS',
+            ),
+            validator: (v) {
+              final digits = (v ?? '').replaceAll(RegExp(r'\D'), '');
+              if (digits.isEmpty) return 'NIK wajib diisi';
+              if (digits.length != 16) return 'NIK harus 16 digit';
+              return null;
+            },
           ),
         ],
       ),
@@ -613,6 +634,7 @@ class _RegisterPageState extends State<RegisterPage> {
                         '${_birthDate == null ? '' : formatDate(_birthDate!)}',
                   ),
                   row('Domisili', _city.text),
+                  row('NIK', _nik.text),
                   row('Email', _email.text),
                   row('WhatsApp', _phone.text),
                   row(

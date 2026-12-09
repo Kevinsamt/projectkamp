@@ -70,6 +70,26 @@ test('surat lamaran: disimpan, diambil admin/staff, tertutup untuk anggota', () 
   assert.equal(portal2.applicantCoverLetter(admin, 'u-andi', 'job-1').error, 'not_found');
 });
 
+test('hapus postingan: hanya admin/staff, penulis (anggota) ditolak', () => {
+  const portal = new PortalDataStore({ now: () => 1 });
+  portal.posts = [{ id: 'p1', authorId: 'u-andi' }];
+
+  // Penulis sendiri (anggota) TIDAK boleh menghapus.
+  assert.equal(
+    portal.deletePost({ id: 'u-andi', role: 'anggota' }, 'p1').error,
+    'forbidden',
+  );
+  assert.equal(portal.posts.length, 1);
+
+  // Staff boleh.
+  assert.equal(portal.deletePost({ id: 'stf', role: 'staff' }, 'p1').ok, true);
+  assert.equal(portal.posts.length, 0);
+
+  // Admin boleh.
+  portal.posts = [{ id: 'p2', authorId: 'u-budi' }];
+  assert.equal(portal.deletePost({ id: 'adm', role: 'admin' }, 'p2').ok, true);
+});
+
 test('allApplications & snapshot: bawa coverLetterName, tanpa data base64', () => {
   const portal = storeWithJob();
   portal.applyJob(anggota, 'job-1', {

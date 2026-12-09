@@ -98,7 +98,12 @@ class PostMediaGrid extends StatelessWidget {
 
     const gap = 3.0;
     if (media.length == 1) {
-      return AspectRatio(aspectRatio: 4 / 3, child: tile(0));
+      // Satu gambar/flyer: tampilkan dengan proporsi aslinya (tidak dipaksa
+      // 4:3 lalu ter-crop), dibatasi tinggi maksimal supaya tidak kegedean.
+      return _SingleMediaTile(
+        media: media[0],
+        onTap: () => openMediaViewer(context, media, 0),
+      );
     }
     if (media.length == 2) {
       return AspectRatio(
@@ -157,6 +162,97 @@ class PostMediaGrid extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Menampilkan satu foto/flyer pada postingan feed dengan rasio aslinya.
+///
+/// Video tetap memakai bingkai 4:3. Untuk foto, rasio asli dibaca dari gambar
+/// lalu dibatasi ([_minRatio]..[_maxRatio]) supaya flyer potret yang sangat
+/// tinggi tidak memenuhi layar, dan tinggi dibatasi [_maxHeight]. Hasilnya
+/// rata tengah sehingga proporsinya terjaga, bukan dipaksa melebar penuh.
+class _SingleMediaTile extends StatefulWidget {
+  const _SingleMediaTile({required this.media, required this.onTap});
+
+  final PostMedia media;
+  final VoidCallback onTap;
+
+  @override
+  State<_SingleMediaTile> createState() => _SingleMediaTileState();
+}
+
+class _SingleMediaTileState extends State<_SingleMediaTile> {
+  // Potret maksimal ~4:5, lanskap maksimal ~16:9.
+  static const double _minRatio = 0.8;
+  static const double _maxRatio = 16 / 9;
+  static const double _maxHeight = 460;
+
+  double? _ratio;
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+
+  ImageProvider? get _provider {
+    final m = widget.media;
+    if (m.bytes != null) return MemoryImage(m.bytes!);
+    if (m.assetPath != null) return AssetImage(m.assetPath!);
+    return null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.media.isVideo) return;
+    final provider = _provider;
+    if (provider == null) return;
+    final stream = provider.resolve(const ImageConfiguration());
+    if (stream.key == _stream?.key) return;
+    final listener = ImageStreamListener((info, _) {
+      final w = info.image.width.toDouble();
+      final h = info.image.height.toDouble();
+      if (!mounted || h <= 0 || w <= 0) return;
+      final r = w / h;
+      if (_ratio != r) setState(() => _ratio = r);
+    });
+    _detach();
+    _stream = stream;
+    _listener = listener;
+    stream.addListener(listener);
+  }
+
+  void _detach() {
+    if (_stream != null && _listener != null) {
+      _stream!.removeListener(_listener!);
+    }
+  }
+
+  @override
+  void dispose() {
+    _detach();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = widget.media.isVideo
+        ? 4 / 3
+        : (_ratio ?? 4 / 3).clamp(_minRatio, _maxRatio);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: _maxHeight),
+        child: AspectRatio(
+          aspectRatio: ratio,
+          child: GestureDetector(
+            key: const Key('post-media-0'),
+            onTap: widget.onTap,
+            child: ColoredBox(
+              color: const Color(0xFF0B1220),
+              child: MediaThumb(media: widget.media),
+            ),
+          ),
+        ),
       ),
     );
   }

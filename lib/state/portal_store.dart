@@ -1575,12 +1575,14 @@ class PortalStore extends ChangeNotifier {
 
   /// Hanya penulis atau admin yang boleh menghapus.
   bool canDeletePost(FeedPost post) {
+    // Keamanan: hanya admin/staff yang boleh menghapus. Anggota bisa membuat
+    // postingan tetapi tidak bisa menghapus (termasuk postingannya sendiri).
     final user = _currentUser;
-    return user != null && (user.canModerate || user.id == post.authorId);
+    return user != null && user.canModerate;
   }
 
-  /// Penulis menghapus postingannya sendiri, atau staff/admin menghapus
-  /// postingan yang tidak relevan (penulis diberi notifikasi).
+  /// Hanya staff/admin yang menghapus postingan yang tidak relevan
+  /// (penulis diberi notifikasi). Anggota tidak bisa menghapus.
   void deletePost(String postId) {
     final post = findPost(postId);
     if (post == null || !canDeletePost(post)) return;

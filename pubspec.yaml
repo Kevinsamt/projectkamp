@@ -42,6 +42,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   google_fonts: ^9.0.0
   archive: ^4.0.0
+  syncfusion_flutter_pdf: ^35.2.17
 
 dev_dependencies:
   flutter_test:

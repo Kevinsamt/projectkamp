@@ -619,6 +619,26 @@ class MemberReviewPage extends StatelessWidget {
                   '+${user.whatsapp}',
                   style: const TextStyle(fontSize: 13.5),
                 ),
+                if (user.nik.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.badge_outlined,
+                        size: 15,
+                        color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'NIK ${user.nik}',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
