@@ -1573,23 +1573,28 @@ test('#4 pelamar: allApplications, ubah status (admin saja) + notifikasi anggota
 
   // Anggota tidak boleh ubah status.
   assert.equal(
-    portal.setApplicationStatus({ id: 'u-andi', role: 'anggota' }, 'u-andi', 'job-1', 'Diterima').error,
+    portal.setApplicationStatus({ id: 'u-andi', role: 'anggota' }, 'u-andi', 'job-1', 'Ditinjau').error,
     'forbidden',
   );
-  // Admin boleh; status berubah & anggota dapat notifikasi.
-  const r = portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-1', 'Diterima');
+  // Admin hanya boleh status pra-wawancara; status berubah & anggota dapat notifikasi.
+  const r = portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-1', 'Ditinjau');
   assert.equal(r.ok, true);
   const snap = portal.snapshotFor({ id: 'u-andi' });
-  assert.equal(snap.applications[0].status, 'Diterima');
-  assert.ok(snap.notifications.some((n) => /Diterima/.test(n.message)));
-  // Staff juga boleh.
+  assert.equal(snap.applications[0].status, 'Ditinjau');
+  assert.ok(snap.notifications.some((n) => /Ditinjau/.test(n.message)));
+  // Staff juga boleh (tahap pra-wawancara lain).
   assert.equal(
-    portal.setApplicationStatus({ id: 's', role: 'staff' }, 'u-andi', 'job-1', 'Wawancara').ok,
+    portal.setApplicationStatus({ id: 's', role: 'staff' }, 'u-andi', 'job-1', 'Review HR').ok,
     true,
+  );
+  // Tahap wawancara & hasil dikunci bagi admin/staff (dikontrol anggota sendiri).
+  assert.equal(
+    portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-1', 'Diterima').error,
+    'interview_locked',
   );
   // Lamaran tak ada -> not_found.
   assert.equal(
-    portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-999', 'Diterima').error,
+    portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-999', 'Ditinjau').error,
     'not_found',
   );
 });
