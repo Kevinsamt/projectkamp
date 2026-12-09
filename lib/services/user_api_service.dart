@@ -17,6 +17,7 @@ class PortalSnapshot {
     this.trainings = const [],
     this.trainingSubmissions = const [],
     this.trainingProgress = const {},
+    this.chats = const [],
   });
 
   final List<JobItem> jobs;
@@ -29,6 +30,7 @@ class PortalSnapshot {
   final List<TrainingItem> trainings;
   final List<TrainingSubmission> trainingSubmissions;
   final Map<String, List<String>> trainingProgress;
+  final List<ChatThread> chats;
 
   factory PortalSnapshot.fromJson(Map<String, dynamic> json) {
     final rawProgress = json['trainingProgress'];
@@ -79,6 +81,10 @@ class PortalSnapshot {
       applications: [
         for (final a in (json['applications'] as List<dynamic>?) ?? const [])
           if (a is Map<String, dynamic>) ApplicationItem.fromJson(a),
+      ],
+      chats: [
+        for (final c in (json['chats'] as List<dynamic>?) ?? const [])
+          if (c is Map<String, dynamic>) ChatThread.fromJson(c),
       ],
     );
   }
@@ -918,4 +924,91 @@ class UserApiService {
   Future<void> markNotificationsRead(String token) => _client
       .post(Uri.parse('$_baseUrl/notifications/read'), headers: _headers(token))
       .timeout(_timeout);
+
+  // --------------------------------------------------- Customer Service chat
+
+  /// Anggota mengirim pesan ke CS (membuka / menyambung thread sendiri).
+  Future<({bool ok, String? error})> sendChatMessage(
+    String token,
+    String text,
+  ) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/chats'),
+          headers: _headers(token),
+          body: jsonEncode({'text': text}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 201) return (ok: true, error: null);
+    return (ok: false, error: _errorOf(res));
+  }
+
+  /// Anggota menyetujui / menolak permintaan chat dari staff.
+  Future<({bool ok, String? error})> respondChatRequest(
+    String token,
+    bool accept,
+  ) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/chats/respond'),
+          headers: _headers(token),
+          body: jsonEncode({'accept': accept}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 200) return (ok: true, error: null);
+    return (ok: false, error: _errorOf(res));
+  }
+
+  /// Staff mengirim pesan ke anggota (butuh thread sudah disetujui/open).
+  Future<({bool ok, String? error})> sendStaffChatMessage(
+    String token,
+    String userId,
+    String text,
+  ) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/chats/${Uri.encodeComponent(userId)}/send'),
+          headers: _headers(token),
+          body: jsonEncode({'text': text}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 201) return (ok: true, error: null);
+    return (ok: false, error: _errorOf(res));
+  }
+
+  /// Staff mengajukan untuk menghubungi anggota (butuh persetujuan anggota).
+  Future<({bool ok, String? error})> requestChat(
+    String token,
+    String userId,
+    String reason,
+  ) async {
+    final res = await _client
+        .post(
+          Uri.parse('$_baseUrl/chats/${Uri.encodeComponent(userId)}/request'),
+          headers: _headers(token),
+          body: jsonEncode({'reason': reason}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 201) return (ok: true, error: null);
+    return (ok: false, error: _errorOf(res));
+  }
+
+  /// Tandai thread sudah dibaca. [userId] null = thread milik anggota sendiri;
+  /// berisi id = staff menandai thread anggota tsb.
+  Future<void> markChatRead(String token, {String? userId}) {
+    final url = userId == null
+        ? '$_baseUrl/chats/read'
+        : '$_baseUrl/chats/${Uri.encodeComponent(userId)}/read';
+    return _client
+        .post(Uri.parse(url), headers: _headers(token))
+        .timeout(_timeout);
+  }
+
+  String _errorOf(http.Response res) {
+    try {
+      final d = jsonDecode(res.body);
+      if (d is Map && d['error'] is String) return d['error'] as String;
+    } catch (_) {}
+    return 'http_${res.statusCode}';
+  }
 }

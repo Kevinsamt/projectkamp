@@ -4,6 +4,7 @@ import 'package:sambung_app/screens/account_settings_page.dart';
 import 'package:sambung_app/screens/documents_page.dart';
 import 'package:sambung_app/screens/edit_profile_page.dart';
 import 'package:sambung_app/screens/cv_page.dart';
+import 'package:sambung_app/screens/support_chat_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:sambung_app/widgets/profile_details.dart';
@@ -205,6 +206,17 @@ class ProfileTab extends StatelessWidget {
                     builder: (_) => const DocumentsPage(
                       initialKind: UserDocumentKind.certificate,
                     ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _ProfileMenuTile(
+                icon: Icons.support_agent_rounded,
+                title: 'Customer Service',
+                subtitle: 'Chat dengan staff PAMAS untuk bantuan',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SupportChatPage(),
                   ),
                 ),
               ),

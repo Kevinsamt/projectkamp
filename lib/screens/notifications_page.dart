@@ -195,6 +195,11 @@ class _TypeIcon extends StatelessWidget {
         AppColors.brand,
         AppColors.brandSoft,
       ),
+      NotificationType.chat => (
+        Icons.support_agent_rounded,
+        AppColors.accent,
+        AppColors.brandSoft,
+      ),
     };
     return Container(
       width: 40,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/account_settings_page.dart';
 import 'package:sambung_app/screens/admin/admin_companies_page.dart';
+import 'package:sambung_app/screens/admin/admin_chat_tab.dart';
 import 'package:sambung_app/screens/admin/admin_jobs_tab.dart';
 import 'package:sambung_app/screens/admin/admin_posts_tab.dart';
 import 'package:sambung_app/screens/admin/admin_trainings_tab.dart';
@@ -12,7 +13,7 @@ import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
-enum _Page { dashboard, jobs, trainings, posts, members }
+enum _Page { dashboard, jobs, trainings, posts, members, chat }
 
 /// Panel pengelola PAMAS (masuk lewat OTP): pantau semua akun, kelola
 /// postingan anggota, dan unggah lowongan resmi.
@@ -52,12 +53,14 @@ class _AdminShellState extends State<AdminShell> {
         )
         .length;
     final reportedPosts = store.pendingReportsByPost.length;
+    final unreadChats = store.unreadChatCount;
     final pages = [
       _Page.dashboard,
       _Page.jobs,
       _Page.trainings,
       _Page.posts,
       _Page.members,
+      _Page.chat,
     ];
     final index = pages.indexOf(_page).clamp(0, pages.length - 1);
 
@@ -69,6 +72,7 @@ class _AdminShellState extends State<AdminShell> {
       _Page.trainings => const AdminTrainingsTab(),
       _Page.posts => const AdminPostsTab(),
       _Page.members => const AdminUsersTab(),
+      _Page.chat => const AdminChatTab(),
     };
 
     final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
@@ -105,6 +109,12 @@ class _AdminShellState extends State<AdminShell> {
         selected: Icons.group_rounded,
         label: 'Anggota',
         count: pendingMembers,
+      ),
+      _Page.chat => (
+        icon: Icons.support_agent_outlined,
+        selected: Icons.support_agent_rounded,
+        label: 'Chat CS',
+        count: unreadChats,
       ),
     };
 

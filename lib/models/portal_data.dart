@@ -963,6 +963,9 @@ enum NotificationType {
 
   /// Pengumuman prioritas: lowongan atau pelatihan baru dari admin/staff.
   announcement,
+
+  /// Pesan baru di Customer Service, atau permintaan chat dari staff.
+  chat,
 }
 
 /// Alasan yang bisa dipilih saat melaporkan postingan.
@@ -1094,6 +1097,127 @@ class AppNotification {
       isRead: json['isRead'] == true,
     );
   }
+}
+
+/// Status percakapan Customer Service antara anggota dan staff.
+enum ChatThreadStatus {
+  /// Percakapan aktif: kedua pihak boleh berkirim pesan.
+  open,
+
+  /// Staff mengajukan untuk menghubungi; menunggu persetujuan (ACC) anggota.
+  pending,
+
+  /// Anggota menolak permintaan staff. Staff tidak bisa mengirim pesan.
+  rejected;
+
+  static ChatThreadStatus fromApi(String? raw) => switch (raw) {
+    'pending' => ChatThreadStatus.pending,
+    'rejected' => ChatThreadStatus.rejected,
+    _ => ChatThreadStatus.open,
+  };
+
+  String get apiName => name;
+}
+
+/// Satu pesan dalam percakapan Customer Service.
+class ChatMessage {
+  const ChatMessage({
+    required this.id,
+    required this.senderId,
+    required this.senderRole,
+    required this.text,
+    required this.createdAgo,
+    this.createdAtMs = 0,
+  });
+
+  final String id;
+  final String senderId;
+
+  /// 'anggota' | 'staff' | 'admin'.
+  final String senderRole;
+  final String text;
+  final String createdAgo;
+  final int createdAtMs;
+
+  bool get fromStaff => senderRole == 'staff' || senderRole == 'admin';
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'senderId': senderId,
+    'senderRole': senderRole,
+    'text': text,
+    'createdAtMs': createdAtMs,
+  };
+
+  factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
+    id: '${json['id'] ?? ''}',
+    senderId: '${json['senderId'] ?? ''}',
+    senderRole: '${json['senderRole'] ?? 'anggota'}',
+    text: '${json['text'] ?? ''}',
+    createdAtMs: _msOf(json['createdAtMs']),
+    createdAgo: relativeLabelFromMs(
+      _msOf(json['createdAtMs']),
+      raw: '${json['createdAgo'] ?? ''}',
+    ),
+  );
+}
+
+/// Percakapan Customer Service milik satu anggota dengan staff PAMAS.
+///
+/// Aturan persetujuan: anggota boleh memulai kapan saja ([initiatedBy] =
+/// 'user', langsung [open]). Bila staff yang ingin menghubungi duluan
+/// ([initiatedBy] = 'staff'), percakapan mulai sebagai [pending] dan baru
+/// terbuka setelah anggota menyetujui ([awaitingUserConsent]).
+class ChatThread {
+  const ChatThread({
+    required this.id,
+    required this.userId,
+    required this.userName,
+    required this.initiatedBy,
+    required this.status,
+    this.requestReason = '',
+    this.messages = const [],
+    this.lastMessageMs = 0,
+    this.unreadForUser = 0,
+    this.unreadForStaff = 0,
+  });
+
+  final String id;
+  final String userId;
+  final String userName;
+
+  /// 'user' | 'staff' — siapa yang memulai percakapan.
+  final String initiatedBy;
+  final ChatThreadStatus status;
+
+  /// Alasan staff ingin menghubungi (ditampilkan ke anggota saat ACC).
+  final String requestReason;
+  final List<ChatMessage> messages;
+  final int lastMessageMs;
+  final int unreadForUser;
+  final int unreadForStaff;
+
+  /// Staff mengajukan dan masih menunggu persetujuan anggota.
+  bool get awaitingUserConsent =>
+      status == ChatThreadStatus.pending && initiatedBy == 'staff';
+
+  ChatMessage? get lastMessage => messages.isEmpty ? null : messages.last;
+
+  factory ChatThread.fromJson(Map<String, dynamic> json) => ChatThread(
+    id: '${json['id'] ?? ''}',
+    userId: '${json['userId'] ?? ''}',
+    userName: '${json['userName'] ?? ''}',
+    initiatedBy: '${json['initiatedBy'] ?? 'user'}',
+    status: ChatThreadStatus.fromApi('${json['status'] ?? 'open'}'),
+    requestReason: '${json['requestReason'] ?? ''}',
+    lastMessageMs: _msOf(json['lastMessageMs']),
+    unreadForUser: (json['unreadForUser'] as num?)?.toInt() ?? 0,
+    unreadForStaff: (json['unreadForStaff'] as num?)?.toInt() ?? 0,
+    messages: [
+      for (final m in (json['messages'] as List<dynamic>?) ?? const [])
+        if (m is Map<String, dynamic>) ChatMessage.fromJson(m),
+    ],
+  );
 }
 
 class TrainingModule {

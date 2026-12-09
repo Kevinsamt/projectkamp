@@ -589,6 +589,15 @@ export class UserStore {
       .map((u) => u.id);
   }
 
+  /// Id staff & admin aktif (penerima pesan Customer Service).
+  staffIds() {
+    return this.users
+      .filter(
+        (u) => (u.role === 'staff' || u.role === 'admin') && u.status !== 'banned',
+      )
+      .map((u) => u.id);
+  }
+
   findByContact(channel, contact) {
     const raw = sanitizeString(contact, 160);
     if (!raw) return null;

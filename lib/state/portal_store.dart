@@ -572,6 +572,9 @@ class PortalStore extends ChangeNotifier {
         _notifications
           ..removeWhere((n) => n.userId == _currentUser!.id)
           ..insertAll(0, snap.notifications);
+        _chats
+          ..clear()
+          ..addAll(snap.chats);
         _trainingSubmissions
           ..clear()
           ..addAll(snap.trainingSubmissions);
@@ -629,6 +632,7 @@ class PortalStore extends ChangeNotifier {
     savedJobIds.clear();
     appliedJobIds.clear();
     applications.clear();
+    _chats.clear();
     if (seedDemo && user?.id == 'u-andi' && sampleJobs.length > 1) {
       savedJobIds.add('job-1');
       applications.add(
@@ -1504,6 +1508,275 @@ class PortalStore extends ChangeNotifier {
         unawaited(api.markNotificationsRead(token).catchError((_) {}));
       }
     }
+  }
+
+  // ------------------------------------------------ Customer Service (chat)
+
+  final List<ChatThread> _chats = [];
+
+  List<ChatThread> get chats => List.unmodifiable(_chats);
+
+  /// Thread CS milik anggota yang login (null bila belum ada).
+  ChatThread? get myChat {
+    final uid = _currentUser?.id;
+    if (uid == null) return null;
+    for (final c in _chats) {
+      if (c.userId == uid) return c;
+    }
+    return null;
+  }
+
+  /// Permintaan chat dari staff yang menunggu persetujuan anggota.
+  ChatThread? get myPendingChatRequest {
+    final c = myChat;
+    return (c != null && c.awaitingUserConsent) ? c : null;
+  }
+
+  /// Thread untuk inbox staff (percakapan terbaru di atas).
+  List<ChatThread> get staffChatThreads {
+    final list = [..._chats];
+    list.sort((a, b) => b.lastMessageMs.compareTo(a.lastMessageMs));
+    return list;
+  }
+
+  ChatThread? chatForUser(String userId) {
+    for (final c in _chats) {
+      if (c.userId == userId) return c;
+    }
+    return null;
+  }
+
+  /// Jumlah hal CS yang perlu perhatian (badge).
+  int get unreadChatCount {
+    final user = _currentUser;
+    if (user == null) return 0;
+    if (user.canModerate) {
+      var n = 0;
+      for (final c in _chats) {
+        n += c.unreadForStaff;
+      }
+      return n;
+    }
+    final c = myChat;
+    if (c == null) return 0;
+    return c.unreadForUser + (c.awaitingUserConsent ? 1 : 0);
+  }
+
+  int _nowMs() => DateTime.now().millisecondsSinceEpoch;
+
+  ChatThread _rebuildChat(
+    ChatThread c, {
+    String? initiatedBy,
+    ChatThreadStatus? status,
+    String? requestReason,
+    List<ChatMessage>? messages,
+    int? lastMessageMs,
+    int? unreadForUser,
+    int? unreadForStaff,
+    String? userName,
+  }) => ChatThread(
+    id: c.id,
+    userId: c.userId,
+    userName: userName ?? c.userName,
+    initiatedBy: initiatedBy ?? c.initiatedBy,
+    status: status ?? c.status,
+    requestReason: requestReason ?? c.requestReason,
+    messages: messages ?? c.messages,
+    lastMessageMs: lastMessageMs ?? c.lastMessageMs,
+    unreadForUser: unreadForUser ?? c.unreadForUser,
+    unreadForStaff: unreadForStaff ?? c.unreadForStaff,
+  );
+
+  /// Anggota mengirim pesan ke CS (otomatis membuka/menyambung thread).
+  Future<({bool ok, String? error})> sendSupportMessage(String text) async {
+    final user = _currentUser;
+    final body = text.trim();
+    if (user == null) return (ok: false, error: 'not_signed_in');
+    if (body.isEmpty) return (ok: false, error: 'empty');
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) {
+      _localUserMessage(user, body);
+      return (ok: true, error: null);
+    }
+    final res = await api.sendChatMessage(token, body);
+    if (res.ok) await refreshPortalFromServer();
+    return res;
+  }
+
+  /// Anggota menyetujui / menolak permintaan chat dari staff.
+  Future<({bool ok, String? error})> respondToChatRequest(bool accept) async {
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) {
+      _localRespond(accept);
+      return (ok: true, error: null);
+    }
+    final res = await api.respondChatRequest(token, accept);
+    if (res.ok) await refreshPortalFromServer();
+    return res;
+  }
+
+  /// Staff mengirim pesan ke anggota (butuh thread sudah disetujui/open).
+  Future<({bool ok, String? error})> sendChatToUser(
+    String userId,
+    String text,
+  ) async {
+    final body = text.trim();
+    if (body.isEmpty) return (ok: false, error: 'empty');
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) {
+      _localStaffMessage(userId, body);
+      return (ok: true, error: null);
+    }
+    final res = await api.sendStaffChatMessage(token, userId, body);
+    if (res.ok) await refreshPortalFromServer();
+    return res;
+  }
+
+  /// Staff mengajukan untuk menghubungi anggota (butuh persetujuan anggota).
+  Future<({bool ok, String? error})> requestChatWithUser(
+    String userId,
+    String reason,
+  ) async {
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) {
+      _localRequest(userId, reason);
+      return (ok: true, error: null);
+    }
+    final res = await api.requestChat(token, userId, reason);
+    if (res.ok) await refreshPortalFromServer();
+    return res;
+  }
+
+  /// Tandai thread sudah dibaca. [userId] null = thread anggota sendiri;
+  /// berisi id = staff membaca thread anggota tsb.
+  void markChatRead({String? userId}) {
+    final targetId = userId ?? _currentUser?.id;
+    if (targetId != null) {
+      var changed = false;
+      for (var i = 0; i < _chats.length; i++) {
+        final c = _chats[i];
+        if (c.userId != targetId) continue;
+        _chats[i] = _rebuildChat(
+          c,
+          unreadForUser: userId == null ? 0 : null,
+          unreadForStaff: userId == null ? null : 0,
+        );
+        changed = true;
+      }
+      if (changed) notifyListeners();
+    }
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.markChatRead(token, userId: userId).catchError((_) {}));
+    }
+  }
+
+  void _localUserMessage(PortalUser user, String text) {
+    final ts = _nowMs();
+    final msg = ChatMessage(
+      id: _nextId('m'),
+      senderId: user.id,
+      senderRole: 'anggota',
+      text: text,
+      createdAgo: 'Baru saja',
+      createdAtMs: ts,
+    );
+    final idx = _chats.indexWhere((c) => c.userId == user.id);
+    if (idx == -1) {
+      _chats.insert(
+        0,
+        ChatThread(
+          id: _nextId('chat'),
+          userId: user.id,
+          userName: user.name,
+          initiatedBy: 'user',
+          status: ChatThreadStatus.open,
+          messages: [msg],
+          lastMessageMs: ts,
+        ),
+      );
+    } else {
+      final c = _chats[idx];
+      _chats[idx] = _rebuildChat(
+        c,
+        status: ChatThreadStatus.open,
+        messages: [...c.messages, msg],
+        lastMessageMs: ts,
+      );
+    }
+    notifyListeners();
+  }
+
+  void _localRespond(bool accept) {
+    final uid = _currentUser?.id;
+    if (uid == null) return;
+    final idx = _chats.indexWhere((c) => c.userId == uid);
+    if (idx == -1) return;
+    _chats[idx] = _rebuildChat(
+      _chats[idx],
+      status: accept ? ChatThreadStatus.open : ChatThreadStatus.rejected,
+    );
+    notifyListeners();
+  }
+
+  void _localStaffMessage(String userId, String text) {
+    final me = _currentUser;
+    if (me == null) return;
+    final idx = _chats.indexWhere((c) => c.userId == userId);
+    if (idx == -1) return;
+    final c = _chats[idx];
+    if (c.status != ChatThreadStatus.open) return;
+    final ts = _nowMs();
+    final msg = ChatMessage(
+      id: _nextId('m'),
+      senderId: me.id,
+      senderRole: me.role.name,
+      text: text,
+      createdAgo: 'Baru saja',
+      createdAtMs: ts,
+    );
+    _chats[idx] = _rebuildChat(
+      c,
+      messages: [...c.messages, msg],
+      lastMessageMs: ts,
+    );
+    notifyListeners();
+  }
+
+  void _localRequest(String userId, String reason) {
+    final ts = _nowMs();
+    final idx = _chats.indexWhere((c) => c.userId == userId);
+    final name = userById(userId)?.name ?? userId;
+    if (idx == -1) {
+      _chats.insert(
+        0,
+        ChatThread(
+          id: _nextId('chat'),
+          userId: userId,
+          userName: name,
+          initiatedBy: 'staff',
+          status: ChatThreadStatus.pending,
+          requestReason: reason.trim(),
+          lastMessageMs: ts,
+        ),
+      );
+    } else {
+      final c = _chats[idx];
+      if (c.status == ChatThreadStatus.open) return;
+      _chats[idx] = _rebuildChat(
+        c,
+        initiatedBy: 'staff',
+        status: ChatThreadStatus.pending,
+        requestReason: reason.trim(),
+        lastMessageMs: ts,
+      );
+    }
+    notifyListeners();
   }
 
   // --------------------------------------------------------- Notifikasi

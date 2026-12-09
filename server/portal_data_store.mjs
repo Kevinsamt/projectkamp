@@ -383,6 +383,17 @@ function _sanitizeCoverLetter(raw) {
     String(raw.mimeType ?? 'application/pdf').trim().slice(0, 100) || 'application/pdf';
   return { data, name, mimeType };
 }
+export const MAX_CHAT_CHARS = 2_000;
+
+// Bersihkan satu pesan/teks chat: buang karakter kontrol, potong panjang.
+function _sanitizeChatText(raw, maxLen = MAX_CHAT_CHARS) {
+  return String(raw ?? '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
 export const MAX_POSTS_PER_USER = 200;
 export const MAX_POSTS_PER_WINDOW = 10;
 export const POST_WINDOW_MS = 10 * 60 * 1000;
@@ -400,6 +411,8 @@ export class PortalDataStore {
     this.posts = [];
     this.reports = [];
     this.notifications = [];
+    // Percakapan Customer Service anggota <-> staff. Satu thread per anggota.
+    this.chats = [];
     this.savedByUser = {};
     this.applicationsByUser = {};
     this.trainingSubmissions = [];
@@ -472,6 +485,7 @@ export class PortalDataStore {
             }
             return true;
           });
+          this.chats = Array.isArray(parsed.chats) ? parsed.chats : [];
           this.savedByUser = { ...(parsed.savedByUser ?? {}) };
           this.applicationsByUser = { ...(parsed.applicationsByUser ?? {}) };
           this.trainingSubmissions = Array.isArray(parsed.trainingSubmissions)
@@ -548,6 +562,7 @@ export class PortalDataStore {
           posts: this.posts,
           reports: this.reports,
           notifications: this.notifications,
+          chats: this.chats,
           savedByUser: this.savedByUser,
           applicationsByUser: this.applicationsByUser,
           trainingSubmissions: this.trainingSubmissions,
@@ -601,7 +616,177 @@ export class PortalDataStore {
         : [],
       trainingSubmissions: visibleSubmissions,
       trainingProgress: uid ? (this.trainingProgressByUser[uid] ?? {}) : {},
+      // CS: staff/admin melihat semua thread; anggota hanya thread miliknya.
+      chats: isMod
+        ? this.chats.map((c) => this._chatView(c))
+        : uid
+          ? this.chats
+              .filter((c) => c.userId === uid)
+              .map((c) => this._chatView(c))
+          : [],
     };
+  }
+
+  /// Proyeksi satu thread chat + hitung pesan belum dibaca per sisi.
+  _chatView(c) {
+    const msgs = Array.isArray(c.messages) ? c.messages : [];
+    const lastReadUser = c.lastReadByUserMs ?? 0;
+    const lastReadStaff = c.lastReadByStaffMs ?? 0;
+    return {
+      id: c.id,
+      userId: c.userId,
+      userName: c.userName || '',
+      initiatedBy: c.initiatedBy || 'user',
+      status: c.status || 'open',
+      requestReason: c.requestReason || '',
+      lastMessageMs: c.lastMessageMs ?? 0,
+      messages: msgs,
+      unreadForUser: msgs.filter(
+        (m) => m.senderRole !== 'anggota' && (m.createdAtMs ?? 0) > lastReadUser,
+      ).length,
+      unreadForStaff: msgs.filter(
+        (m) => m.senderRole === 'anggota' && (m.createdAtMs ?? 0) > lastReadStaff,
+      ).length,
+    };
+  }
+
+  _findChatByUser(userId) {
+    return this.chats.find((c) => c.userId === userId) ?? null;
+  }
+
+  // ------------------------------------------------------------- Chat CS
+
+  /// Anggota mengirim pesan ke CS. Membuka thread bila belum ada; bila staff
+  /// sebelumnya mengajukan (pending) atau anggota pernah menolak (rejected),
+  /// mengirim pesan dianggap persetujuan sehingga thread menjadi open.
+  sendUserMessage(actor, text, userName = '') {
+    if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
+    if (actor.status && actor.status !== 'active') return { error: 'forbidden' };
+    const body = _sanitizeChatText(text);
+    if (!body) return { error: 'empty' };
+    if (!this._allowQuota(this.commentHits, `chat-${actor.id}`, 20, 60_000)) {
+      return { error: 'rate_limited' };
+    }
+    let thread = this._findChatByUser(actor.id);
+    const ts = this.now();
+    if (!thread) {
+      thread = {
+        id: `chat-${Date.now()}-${randomBytes(2).toString('hex')}`,
+        userId: actor.id,
+        userName: _sanitizeChatText(userName, 120) || actor.id,
+        initiatedBy: 'user',
+        status: 'open',
+        requestReason: '',
+        messages: [],
+        createdAtMs: ts,
+        lastMessageMs: ts,
+        lastReadByUserMs: ts,
+        lastReadByStaffMs: 0,
+      };
+      this.chats.unshift(thread);
+    }
+    // Pesan dari anggota selalu membuka percakapan (persetujuan implisit).
+    thread.status = 'open';
+    if (userName) thread.userName = _sanitizeChatText(userName, 120);
+    thread.messages.push({
+      id: `m-${Date.now()}-${randomBytes(2).toString('hex')}`,
+      senderId: actor.id,
+      senderRole: 'anggota',
+      text: body,
+      createdAtMs: ts,
+    });
+    thread.lastMessageMs = ts;
+    thread.lastReadByUserMs = ts;
+    this._save();
+    return { chat: this._chatView(thread), thread };
+  }
+
+  /// Staff/admin mengirim pesan ke anggota. Hanya boleh bila thread sudah
+  /// open (anggota memulai atau sudah menyetujui permintaan staff).
+  sendStaffMessage(actor, userId, text) {
+    if (!actor || (actor.role !== 'staff' && actor.role !== 'admin')) {
+      return { error: 'forbidden' };
+    }
+    const body = _sanitizeChatText(text);
+    if (!body) return { error: 'empty' };
+    const thread = this._findChatByUser(userId);
+    if (!thread) return { error: 'not_found' };
+    if (thread.status !== 'open') return { error: 'awaiting_consent' };
+    const ts = this.now();
+    thread.messages.push({
+      id: `m-${Date.now()}-${randomBytes(2).toString('hex')}`,
+      senderId: actor.id,
+      senderRole: actor.role,
+      text: body,
+      createdAtMs: ts,
+    });
+    thread.lastMessageMs = ts;
+    thread.lastReadByStaffMs = ts;
+    this._save();
+    return { chat: this._chatView(thread), thread };
+  }
+
+  /// Staff/admin mengajukan untuk menghubungi anggota. Thread menjadi pending
+  /// sampai anggota menyetujui. Bila sudah open, tidak perlu persetujuan lagi.
+  requestChat(actor, userId, reason = '', userName = '') {
+    if (!actor || (actor.role !== 'staff' && actor.role !== 'admin')) {
+      return { error: 'forbidden' };
+    }
+    let thread = this._findChatByUser(userId);
+    const ts = this.now();
+    if (thread && thread.status === 'open') {
+      return { chat: this._chatView(thread), thread, alreadyOpen: true };
+    }
+    if (!thread) {
+      thread = {
+        id: `chat-${Date.now()}-${randomBytes(2).toString('hex')}`,
+        userId,
+        userName: _sanitizeChatText(userName, 120) || userId,
+        initiatedBy: 'staff',
+        status: 'pending',
+        requestReason: _sanitizeChatText(reason, 300),
+        messages: [],
+        createdAtMs: ts,
+        lastMessageMs: ts,
+        lastReadByUserMs: 0,
+        lastReadByStaffMs: ts,
+      };
+      this.chats.unshift(thread);
+    } else {
+      // Thread rejected sebelumnya: staff boleh mengajukan ulang.
+      thread.initiatedBy = 'staff';
+      thread.status = 'pending';
+      thread.requestReason = _sanitizeChatText(reason, 300);
+      if (userName) thread.userName = _sanitizeChatText(userName, 120);
+      thread.lastMessageMs = ts;
+    }
+    this._save();
+    return { chat: this._chatView(thread), thread };
+  }
+
+  /// Anggota menyetujui (accept) atau menolak (reject) permintaan chat staff.
+  respondChatRequest(actor, accept) {
+    if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
+    const thread = this._findChatByUser(actor.id);
+    if (!thread || thread.status !== 'pending') return { error: 'not_found' };
+    thread.status = accept ? 'open' : 'rejected';
+    thread.lastMessageMs = this.now();
+    this._save();
+    return { chat: this._chatView(thread), thread, accepted: Boolean(accept) };
+  }
+
+  /// Tandai pesan sudah dibaca oleh sisi yang membuka ('user' | 'staff').
+  markChatRead(actor, userId) {
+    if (!actor) return { error: 'forbidden' };
+    const isMod = actor.role === 'staff' || actor.role === 'admin';
+    const targetUserId = isMod ? userId : actor.id;
+    if (!isMod && actor.role !== 'anggota') return { error: 'forbidden' };
+    const thread = this._findChatByUser(targetUserId);
+    if (!thread) return { error: 'not_found' };
+    if (isMod) thread.lastReadByStaffMs = this.now();
+    else thread.lastReadByUserMs = this.now();
+    this._save();
+    return { ok: true };
   }
 
   _notify(userId, type, message, extra = {}) {
