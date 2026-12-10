@@ -60,14 +60,14 @@ class _LandingPageState extends State<LandingPage> {
           final medium = constraints.maxWidth >= 640;
           final latestJobs = _LatestJobs(
             key: _lowonganKey,
-            jobs: jobs,
-            onOpenJobs: () => widget.onEnter(PortalEntry.lowongan),
+            jobsCount: jobs.length,
+            onSignIn: _signIn,
           );
           final hero = _Hero(
             wide: wide,
             jobsCount: jobs.length,
             postsCount: posts.length,
-            onJobs: () => widget.onEnter(PortalEntry.lowongan),
+            onSignIn: _signIn,
             onEnter: () => widget.onEnter(PortalEntry.beranda),
           );
           return CustomScrollView(
@@ -307,14 +307,14 @@ class _Hero extends StatelessWidget {
     required this.wide,
     required this.jobsCount,
     required this.postsCount,
-    required this.onJobs,
+    required this.onSignIn,
     required this.onEnter,
   });
 
   final bool wide;
   final int jobsCount;
   final int postsCount;
-  final VoidCallback onJobs;
+  final VoidCallback onSignIn;
   final VoidCallback onEnter;
 
   @override
@@ -346,8 +346,8 @@ class _Hero extends StatelessWidget {
         const SizedBox(height: 14),
         Text(
           'Lowongan kerja diunggah langsung oleh admin dari perusahaan mitra, '
-          'disertai ruang berbagi kabar sesama alumni dan mahasiswa. Semua '
-          'informasi dapat dilihat tanpa login.',
+          'disertai ruang berbagi kabar sesama alumni dan mahasiswa. Daftar '
+          'lowongan hanya bisa dilihat setelah masuk sebagai anggota.',
           style: bodyMutedStyle(size: wide ? 16 : 14.5),
         ),
         const SizedBox(height: 24),
@@ -357,15 +357,15 @@ class _Hero extends StatelessWidget {
           children: [
             FilledButton.icon(
               key: const Key('landing-jobs'),
-              onPressed: onJobs,
-              icon: const Icon(Icons.work_outline_rounded, size: 18),
+              onPressed: onSignIn,
+              icon: const Icon(Icons.lock_outline_rounded, size: 18),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 22,
                   vertical: 16,
                 ),
               ),
-              label: const Text('Lihat lowongan'),
+              label: const Text('Masuk untuk lihat lowongan'),
             ),
             OutlinedButton(
               key: const Key('landing-enter'),
@@ -421,11 +421,16 @@ class _LiveMetric extends StatelessWidget {
   }
 }
 
+/// Kartu terkunci — tamu tidak boleh melihat isi lowongan, hanya ajakan masuk.
 class _LatestJobs extends StatelessWidget {
-  const _LatestJobs({required this.jobs, required this.onOpenJobs, super.key});
+  const _LatestJobs({
+    required this.jobsCount,
+    required this.onSignIn,
+    super.key,
+  });
 
-  final List<JobItem> jobs;
-  final VoidCallback onOpenJobs;
+  final int jobsCount;
+  final VoidCallback onSignIn;
 
   @override
   Widget build(BuildContext context) {
@@ -435,103 +440,71 @@ class _LatestJobs extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 12, 12),
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
             child: Row(
               children: [
                 Expanded(
                   child: Text('Lowongan terbaru', style: headingStyle(16)),
                 ),
-                if (jobs.isNotEmpty)
-                  TextButton(
-                    key: const Key('landing-all-jobs'),
-                    onPressed: onOpenJobs,
-                    child: Text('Lihat semua (${jobs.length})'),
-                  ),
+                const Icon(
+                  Icons.lock_outline_rounded,
+                  size: 18,
+                  color: AppColors.textMuted,
+                ),
               ],
             ),
           ),
           const Divider(height: 1, color: AppColors.divider),
-          if (jobs.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  const Icon(
-                    Icons.work_outline_rounded,
-                    size: 28,
-                    color: AppColors.textMuted,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+            child: Column(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: AppColors.brandSoft,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.brandBorder),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Belum ada lowongan saat ini. Lowongan baru diunggah langsung '
-                    'oleh admin PAMAS.',
-                    textAlign: TextAlign.center,
-                    style: bodyMutedStyle(size: 13.5),
+                  child: const Icon(
+                    Icons.lock_outline_rounded,
+                    color: AppColors.brand,
+                    size: 24,
                   ),
-                ],
-              ),
-            )
-          else
-            for (var i = 0; i < jobs.length && i < 4; i++) ...[
-              if (i > 0) const Divider(height: 1, color: AppColors.divider),
-              _JobRow(job: jobs[i], onTap: onOpenJobs),
-            ],
-        ],
-      ),
-    );
-  }
-}
-
-class _JobRow extends StatelessWidget {
-  const _JobRow({required this.job, required this.onTap});
-
-  final JobItem job;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        child: Row(
-          children: [
-            CompanyLogoBox(
-              logoText: job.logoText,
-              logoSubtext: job.logoSubtext,
-              logoColor: job.logoColor,
-              logoImage: job.logoImage,
-              size: 40,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    job.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  jobsCount > 0
+                      ? 'Ada $jobsCount lowongan aktif'
+                      : 'Lowongan resmi PAMAS',
+                  style: headingStyle(15),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Daftar lowongan hanya bisa dilihat oleh anggota. '
+                  'Masuk dulu untuk melihat detail & melamar.',
+                  textAlign: TextAlign.center,
+                  style: bodyMutedStyle(size: 13.5),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  key: const Key('landing-jobs-locked'),
+                  onPressed: onSignIn,
+                  icon: const Icon(Icons.login_rounded, size: 18),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 14,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${job.company} · ${job.location}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: bodyMutedStyle(size: 12.5),
-                  ),
-                ],
-              ),
+                  label: const Text('Masuk sebagai anggota'),
+                ),
+              ],
             ),
-            const SizedBox(width: 10),
-            PortalTagChip(label: job.workMode),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
