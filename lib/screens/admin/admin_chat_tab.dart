@@ -346,6 +346,7 @@ class _StaffChatDetailPageState extends State<StaffChatDetailPage> {
           ),
           ChatComposer(
             enabled: open && (me?.canModerate ?? false),
+            confirmBeforeSend: true,
             onSend: _send,
           ),
         ],

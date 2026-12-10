@@ -163,7 +163,7 @@ class _MemberSearchPageState extends State<MemberSearchPage> {
               itemBuilder: (context, i) {
                 final user = results[i];
                 return ListTile(
-                  leading: InitialsAvatar(name: user.name),
+                  leading: UserAvatar(name: user.name, avatarData: user.avatarData),
                   title: Text(
                     user.name,
                     style: const TextStyle(fontWeight: FontWeight.w700),
@@ -224,7 +224,7 @@ class MemberProfilePage extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      InitialsAvatar(name: user.name, size: 62),
+                      UserAvatar(name: user.name, avatarData: user.avatarData, size: 62),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(

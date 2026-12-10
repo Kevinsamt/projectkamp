@@ -219,6 +219,7 @@ class PortalUser {
     this.birthDate,
     this.city = '',
     this.nik = '',
+    this.avatarData = '',
     this.educationLevel = '',
     this.major = '',
     this.graduationYear = '',
@@ -255,6 +256,11 @@ class PortalUser {
   /// NIK (Nomor Induk Kependudukan) 16 digit. Dipakai memverifikasi bahwa
   /// pendaftar benar-benar anggota PAMAS. Hanya terlihat staff/admin.
   final String nik;
+
+  /// Foto profil (base64 gambar terkompres). Kosong = pakai inisial.
+  final String avatarData;
+
+  bool get hasAvatar => avatarData.isNotEmpty;
 
   /// Jenjang terakhir (lihat [educationLevels]) dan jurusan.
   final String educationLevel;
@@ -318,6 +324,7 @@ class PortalUser {
     DateTime? birthDate,
     String? city,
     String? nik,
+    String? avatarData,
     String? educationLevel,
     String? major,
     String? graduationYear,
@@ -344,6 +351,7 @@ class PortalUser {
       birthDate: birthDate ?? this.birthDate,
       city: city ?? this.city,
       nik: nik ?? this.nik,
+      avatarData: avatarData ?? this.avatarData,
       educationLevel: educationLevel ?? this.educationLevel,
       major: major ?? this.major,
       graduationYear: graduationYear ?? this.graduationYear,
@@ -372,6 +380,7 @@ class PortalUser {
     if (birthDate != null) 'birthDate': birthDate!.toIso8601String(),
     'city': city,
     'nik': nik,
+    if (avatarData.isNotEmpty) 'avatarData': avatarData,
     'educationLevel': educationLevel,
     'major': major,
     'graduationYear': graduationYear,
@@ -417,6 +426,7 @@ class PortalUser {
           : null,
       city: '${json['city'] ?? ''}',
       nik: '${json['nik'] ?? ''}',
+      avatarData: '${json['avatarData'] ?? ''}',
       educationLevel: '${json['educationLevel'] ?? ''}',
       major: '${json['major'] ?? ''}',
       graduationYear: '${json['graduationYear'] ?? ''}',
@@ -1097,6 +1107,73 @@ class AppNotification {
       isRead: json['isRead'] == true,
     );
   }
+}
+
+/// Satu baris log aktivitas sistem (untuk panel admin #7.2).
+class ActivityLogEntry {
+  const ActivityLogEntry({
+    required this.id,
+    required this.type,
+    required this.actorName,
+    required this.actorRole,
+    required this.detail,
+    required this.createdAgo,
+    this.atMs = 0,
+  });
+
+  final String id;
+
+  /// login | password | whatsapp | email | post | lain.
+  final String type;
+  final String actorName;
+  final String actorRole;
+  final String detail;
+  final String createdAgo;
+  final int atMs;
+
+  factory ActivityLogEntry.fromJson(Map<String, dynamic> json) => ActivityLogEntry(
+    id: '${json['id'] ?? ''}',
+    type: '${json['type'] ?? 'lain'}',
+    actorName: '${json['actorName'] ?? ''}',
+    actorRole: '${json['actorRole'] ?? ''}',
+    detail: '${json['detail'] ?? ''}',
+    atMs: _msOf(json['atMs']),
+    createdAgo: relativeLabelFromMs(_msOf(json['atMs'])),
+  );
+}
+
+/// Catatan pembatalan lamaran oleh anggota (untuk panel admin).
+class JobCancellation {
+  const JobCancellation({
+    required this.id,
+    required this.userName,
+    required this.jobTitle,
+    required this.company,
+    required this.reason,
+    required this.createdAgo,
+    this.createdAtMs = 0,
+  });
+
+  final String id;
+  final String userName;
+  final String jobTitle;
+  final String company;
+  final String reason;
+  final String createdAgo;
+  final int createdAtMs;
+
+  factory JobCancellation.fromJson(Map<String, dynamic> json) => JobCancellation(
+    id: '${json['id'] ?? ''}',
+    userName: '${json['userName'] ?? ''}',
+    jobTitle: '${json['jobTitle'] ?? ''}',
+    company: '${json['company'] ?? ''}',
+    reason: '${json['reason'] ?? ''}',
+    createdAtMs: _msOf(json['createdAtMs']),
+    createdAgo: relativeLabelFromMs(
+      _msOf(json['createdAtMs']),
+      raw: '${json['createdAgo'] ?? ''}',
+    ),
+  );
 }
 
 /// Status percakapan Customer Service antara anggota dan staff.

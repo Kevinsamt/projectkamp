@@ -39,6 +39,45 @@ class InitialsAvatar extends StatelessWidget {
   }
 }
 
+/// Avatar pengguna: menampilkan foto profil bila ada, selain itu inisial.
+class UserAvatar extends StatelessWidget {
+  const UserAvatar({
+    required this.name,
+    this.avatarData = '',
+    this.size = 42,
+    super.key,
+  });
+
+  final String name;
+  final String avatarData;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = avatarData.isEmpty ? null : decodeBase64Image(avatarData);
+    if (bytes == null) {
+      return InitialsAvatar(name: name, size: size);
+    }
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.brandBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Image.memory(
+        bytes,
+        fit: BoxFit.cover,
+        width: size,
+        height: size,
+        cacheWidth: (size * 3).round(),
+        gaplessPlayback: true,
+      ),
+    );
+  }
+}
+
 /// Buka halaman tulis postingan (minta login dulu bila tamu).
 Future<void> openCreatePost(BuildContext context) async {
   final ok = await ensureCanParticipate(
@@ -159,6 +198,42 @@ class _CreatePostPageState extends State<CreatePostPage> {
     if (!mounted) return;
     setState(() => _media.addAll(result.media));
     if (result.messages.isNotEmpty) _showInfo(result.messages.join('\n'));
+  }
+
+  /// Konfirmasi sadar sebelum publikasi (aturan verifikasi #9).
+  Future<void> _confirmAndPublish() async {
+    final isAnnouncement = widget.isAnnouncement;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text(
+          isAnnouncement ? 'Publikasikan pengumuman?' : 'Publikasikan postingan?',
+          style: headingStyle(17),
+        ),
+        content: Text(
+          isAnnouncement
+              ? 'Pengumuman akan tampil di Beranda semua anggota PAMAS.'
+              : 'Postingan akan tampil di Beranda dan bisa dilihat anggota '
+                    'PAMAS. Lanjutkan?',
+          style: bodyMutedStyle(size: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Periksa lagi'),
+          ),
+          FilledButton(
+            key: const Key('post-publish-confirm'),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Publikasikan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    Navigator.of(context).pop((_controller.text, _category, List.of(_media)));
   }
 
   void _showInfo(String message) {
@@ -361,11 +436,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton(
               key: const Key('post-publish'),
-              onPressed: canPost
-                  ? () => Navigator.of(
-                      context,
-                    ).pop((_controller.text, _category, List.of(_media)))
-                  : null,
+              onPressed: canPost ? _confirmAndPublish : null,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.brand,
                 padding: const EdgeInsets.symmetric(horizontal: 14),

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/account_settings_page.dart';
 import 'package:sambung_app/screens/admin/admin_companies_page.dart';
+import 'package:sambung_app/screens/admin/admin_cancellations_page.dart';
 import 'package:sambung_app/screens/admin/admin_chat_tab.dart';
+import 'package:sambung_app/screens/admin/admin_logs_page.dart';
 import 'package:sambung_app/screens/admin/admin_jobs_tab.dart';
 import 'package:sambung_app/screens/admin/admin_posts_tab.dart';
 import 'package:sambung_app/screens/admin/admin_trainings_tab.dart';
@@ -539,6 +541,32 @@ class _Dashboard extends StatelessWidget {
                       subtitle:
                           'Tinjau laporan & hapus postingan yang tidak relevan',
                       onTap: () => onNavigate(_Page.posts),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _QuickAction(
+                      icon: Icons.cancel_schedule_send_rounded,
+                      color: AppColors.amber,
+                      title:
+                          'Pembatalan lamaran (${store.cancellations.length})',
+                      subtitle: 'Lihat alasan anggota membatalkan lamaran',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminCancellationsPage(),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _QuickAction(
+                      icon: Icons.history_rounded,
+                      color: AppColors.blue,
+                      title: 'Log aktivitas',
+                      subtitle:
+                          'Riwayat login, ubah sandi/WA/email & buat postingan',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminLogsPage(),
+                        ),
+                      ),
                     ),
                     const Divider(height: 1, color: AppColors.divider),
                     _QuickAction(

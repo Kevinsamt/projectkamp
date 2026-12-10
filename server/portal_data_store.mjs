@@ -413,6 +413,10 @@ export class PortalDataStore {
     this.notifications = [];
     // Percakapan Customer Service anggota <-> staff. Satu thread per anggota.
     this.chats = [];
+    // Riwayat pembatalan lamaran (alasan dari anggota) untuk panel admin.
+    this.cancellations = [];
+    // Log aktivitas sistem (login, ubah sandi/WA/email, buat postingan).
+    this.activityLog = [];
     this.savedByUser = {};
     this.applicationsByUser = {};
     this.trainingSubmissions = [];
@@ -486,6 +490,12 @@ export class PortalDataStore {
             return true;
           });
           this.chats = Array.isArray(parsed.chats) ? parsed.chats : [];
+          this.cancellations = Array.isArray(parsed.cancellations)
+            ? parsed.cancellations
+            : [];
+          this.activityLog = Array.isArray(parsed.activityLog)
+            ? parsed.activityLog
+            : [];
           this.savedByUser = { ...(parsed.savedByUser ?? {}) };
           this.applicationsByUser = { ...(parsed.applicationsByUser ?? {}) };
           this.trainingSubmissions = Array.isArray(parsed.trainingSubmissions)
@@ -563,6 +573,8 @@ export class PortalDataStore {
           reports: this.reports,
           notifications: this.notifications,
           chats: this.chats,
+          cancellations: this.cancellations,
+          activityLog: this.activityLog,
           savedByUser: this.savedByUser,
           applicationsByUser: this.applicationsByUser,
           trainingSubmissions: this.trainingSubmissions,
@@ -616,6 +628,10 @@ export class PortalDataStore {
         : [],
       trainingSubmissions: visibleSubmissions,
       trainingProgress: uid ? (this.trainingProgressByUser[uid] ?? {}) : {},
+      // Pembatalan lamaran: hanya staff/admin (panel admin).
+      cancellations: isMod ? this.cancellations : [],
+      // Log aktivitas: hanya staff/admin.
+      activityLog: isMod ? this.activityLog : [],
       // CS: staff/admin melihat semua thread; anggota hanya thread miliknya.
       chats: isMod
         ? this.chats.map((c) => this._chatView(c))
@@ -1350,7 +1366,7 @@ export class PortalDataStore {
     return { coverLetter: app.coverLetter };
   }
 
-  withdrawApplication(actor, jobId) {
+  withdrawApplication(actor, jobId, reason = '') {
     if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
     const applications = this.applicationsByUser[actor.id] ?? [];
     const index = applications.findIndex((application) => application.job?.id === jobId);
@@ -1359,10 +1375,27 @@ export class PortalDataStore {
     if (submittedAt && this.now() - submittedAt >= 24 * 60 * 60 * 1000) {
       return { error: 'withdrawal_window_closed' };
     }
+    const cleanReason = _sanitizeChatText(reason, 500);
+    // Alasan wajib (sesuai aturan pembatalan).
+    if (!cleanReason) return { error: 'reason_required' };
+    const withdrawn = applications[index];
     applications.splice(index, 1);
     this.applicationsByUser[actor.id] = [...applications];
+    // Catat pembatalan untuk panel admin (tanpa perlu persetujuan staff).
+    this.cancellations.unshift({
+      id: `cxl-${Date.now()}-${randomBytes(2).toString('hex')}`,
+      type: 'lamaran',
+      userId: actor.id,
+      userName: _sanitizeChatText(actor.name ?? '', 120) || actor.id,
+      jobId,
+      jobTitle: _sanitizeChatText(withdrawn?.job?.title ?? '', 160),
+      company: _sanitizeChatText(withdrawn?.job?.company ?? '', 160),
+      reason: cleanReason,
+      createdAtMs: this.now(),
+    });
+    if (this.cancellations.length > 500) this.cancellations.length = 500;
     this._save();
-    return { ok: true };
+    return { ok: true, cancellation: this.cancellations[0] };
   }
 
   updateMyApplicationStatus(actor, jobId, status) {
@@ -1448,6 +1481,24 @@ export class PortalDataStore {
     return { ok: true, application: apps[idx] };
   }
 
+  /// Catat satu aktivitas sistem untuk panel log admin (#7.2).
+  /// `type`: login | password | whatsapp | email | post. `detail`: ringkasan.
+  logActivity(type, actor, detail = '') {
+    if (!actor) return;
+    this.activityLog.unshift({
+      id: `log-${Date.now()}-${randomBytes(2).toString('hex')}`,
+      type: _sanitizeChatText(type, 20) || 'lain',
+      actorId: actor.id || '',
+      actorName: _sanitizeChatText(actor.name ?? '', 120) || actor.id || 'Sistem',
+      actorRole: actor.role || '',
+      detail: _sanitizeChatText(detail, 300),
+      atMs: this.now(),
+    });
+    // Batasi agar file data tidak membengkak tanpa batas.
+    if (this.activityLog.length > 1000) this.activityLog.length = 1000;
+    this._save();
+  }
+
   createPost(actor, { content, category, media = [] }) {
     if (!actor || actor.status !== 'active') return { error: 'forbidden' };
     const text = String(content ?? '').trim();
@@ -1491,6 +1542,11 @@ export class PortalDataStore {
     };
     this.posts.unshift(post);
     this._save();
+    this.logActivity(
+      'post',
+      actor,
+      `Membuat ${post.category === 'pengumuman' ? 'pengumuman' : 'postingan'}`,
+    );
     return { post };
   }
 

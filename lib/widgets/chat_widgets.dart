@@ -97,12 +97,16 @@ class ChatComposer extends StatefulWidget {
     required this.onSend,
     this.enabled = true,
     this.hint = 'Tulis pesan...',
+    this.confirmBeforeSend = false,
     super.key,
   });
 
   final Future<void> Function(String text) onSend;
   final bool enabled;
   final String hint;
+
+  /// Tampilkan konfirmasi sebelum pesan dikirim (aturan verifikasi #9).
+  final bool confirmBeforeSend;
 
   @override
   State<ChatComposer> createState() => _ChatComposerState();
@@ -121,6 +125,31 @@ class _ChatComposerState extends State<ChatComposer> {
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
+    if (widget.confirmBeforeSend) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: const Text('Kirim pesan ini?'),
+          content: Text(
+            text,
+            style: const TextStyle(fontSize: 14, height: 1.35),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Kirim'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
     setState(() => _sending = true);
     await widget.onSend(text);
     if (!mounted) return;

@@ -123,6 +123,7 @@ class _SupportChatPageState extends State<SupportChatPage> {
           ChatComposer(
             // Anggota selalu boleh mengirim (membuka/menyetujui percakapan).
             enabled: me != null && me.canParticipate,
+            confirmBeforeSend: true,
             onSend: _send,
           ),
         ],

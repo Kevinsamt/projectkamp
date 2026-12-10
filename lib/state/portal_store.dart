@@ -575,6 +575,14 @@ class PortalStore extends ChangeNotifier {
         _chats
           ..clear()
           ..addAll(snap.chats);
+        if (_currentUser?.canModerate ?? false) {
+          _cancellations
+            ..clear()
+            ..addAll(snap.cancellations);
+          _activityLog
+            ..clear()
+            ..addAll(snap.activityLog);
+        }
         _trainingSubmissions
           ..clear()
           ..addAll(snap.trainingSubmissions);
@@ -633,6 +641,8 @@ class PortalStore extends ChangeNotifier {
     appliedJobIds.clear();
     applications.clear();
     _chats.clear();
+    _cancellations.clear();
+    _activityLog.clear();
     if (seedDemo && user?.id == 'u-andi' && sampleJobs.length > 1) {
       savedJobIds.add('job-1');
       applications.add(
@@ -719,7 +729,7 @@ class PortalStore extends ChangeNotifier {
     return api.fetchApplicantCoverLetter(token, userId, jobId);
   }
 
-  Future<bool> withdrawApplication(String jobId) async {
+  Future<bool> withdrawApplication(String jobId, String reason) async {
     ApplicationItem? application;
     for (final item in applications) {
       if (item.job.id == jobId) {
@@ -728,6 +738,7 @@ class PortalStore extends ChangeNotifier {
       }
     }
     if (application == null) return false;
+    if (reason.trim().isEmpty) return false;
     if (application.appliedAtMs > 0 &&
         DateTime.now().millisecondsSinceEpoch - application.appliedAtMs >=
             const Duration(hours: 24).inMilliseconds) {
@@ -741,7 +752,7 @@ class PortalStore extends ChangeNotifier {
       notifyListeners();
       return true;
     }
-    final ok = await api.withdrawApplication(token, jobId);
+    final ok = await api.withdrawApplication(token, jobId, reason);
     if (ok) await refreshPortalFromServer();
     return ok;
   }
@@ -1515,6 +1526,16 @@ class PortalStore extends ChangeNotifier {
   final List<ChatThread> _chats = [];
 
   List<ChatThread> get chats => List.unmodifiable(_chats);
+
+  /// Pembatalan lamaran (hanya terisi untuk staff/admin).
+  final List<JobCancellation> _cancellations = [];
+
+  List<JobCancellation> get cancellations => List.unmodifiable(_cancellations);
+
+  /// Log aktivitas sistem (hanya terisi untuk staff/admin).
+  final List<ActivityLogEntry> _activityLog = [];
+
+  List<ActivityLogEntry> get activityLog => List.unmodifiable(_activityLog);
 
   /// Thread CS milik anggota yang login (null bila belum ada).
   ChatThread? get myChat {

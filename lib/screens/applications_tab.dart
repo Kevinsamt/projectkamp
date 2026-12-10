@@ -4,6 +4,82 @@ import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
+/// Konfirmasi + alasan wajib sebelum menarik kembali lamaran (aturan 7.3).
+/// Alasan disimpan & otomatis masuk ke panel admin.
+Future<void> _confirmWithdraw(
+  BuildContext context,
+  ApplicationItem application,
+) async {
+  final controller = TextEditingController();
+  final formKey = GlobalKey<FormState>();
+  final reason = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: Text('Tarik kembali lamaran?', style: headingStyle(17)),
+      content: Form(
+        key: formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Lamaran "${application.job.title}" akan dibatalkan. Tindakan '
+              'ini tidak bisa dibatalkan. Tuliskan alasan pembatalan '
+              '(wajib) — alasan akan diteruskan ke admin PAMAS.',
+              style: bodyMutedStyle(size: 12.5),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('withdraw-reason'),
+              controller: controller,
+              maxLines: 3,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'mis. Sudah diterima di tempat lain',
+                filled: true,
+                fillColor: AppColors.background,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                ),
+              ),
+              validator: (v) =>
+                  (v ?? '').trim().isEmpty ? 'Alasan wajib diisi' : null,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          key: const Key('withdraw-confirm'),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          onPressed: () {
+            if (formKey.currentState!.validate()) {
+              Navigator.of(ctx).pop(controller.text.trim());
+            }
+          },
+          child: const Text('Tarik kembali'),
+        ),
+      ],
+    ),
+  );
+  if (reason == null || reason.isEmpty || !context.mounted) return;
+  final ok = await PortalScope.read(
+    context,
+  ).withdrawApplication(application.job.id, reason);
+  if (!context.mounted) return;
+  showPortalSnackBar(
+    context,
+    ok
+        ? 'Lamaran berhasil ditarik kembali. Alasan diteruskan ke admin.'
+        : 'Lamaran sudah melewati batas 24 jam.',
+  );
+}
+
 class ApplicationsTab extends StatelessWidget {
   const ApplicationsTab({
     required this.applications,
@@ -225,18 +301,7 @@ class _ApplicationCard extends StatelessWidget {
                               application.appliedAtMs <
                           const Duration(hours: 24).inMilliseconds)
                     OutlinedButton.icon(
-                      onPressed: () async {
-                        final ok = await PortalScope.read(
-                          context,
-                        ).withdrawApplication(application.job.id);
-                        if (!context.mounted) return;
-                        showPortalSnackBar(
-                          context,
-                          ok
-                              ? 'Lamaran berhasil ditarik kembali.'
-                              : 'Lamaran sudah melewati batas 24 jam.',
-                        );
-                      },
+                      onPressed: () => _confirmWithdraw(context, application),
                       icon: const Icon(Icons.undo_rounded, size: 16),
                       label: const Text('Tarik kembali'),
                     ),

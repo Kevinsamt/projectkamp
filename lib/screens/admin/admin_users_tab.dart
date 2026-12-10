@@ -288,7 +288,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                             builder: (_) => MemberReviewPage(userId: users[i].id),
                           ),
                         ),
-                        leading: InitialsAvatar(name: users[i].name),
+                        leading: UserAvatar(name: users[i].name, avatarData: users[i].avatarData),
                         title: Text(
                           users[i].name,
                           style: const TextStyle(
@@ -574,7 +574,7 @@ class MemberReviewPage extends StatelessWidget {
         children: [
           Row(
             children: [
-              InitialsAvatar(name: user.name, size: 56),
+              UserAvatar(name: user.name, avatarData: user.avatarData, size: 56),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

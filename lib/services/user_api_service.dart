@@ -18,6 +18,8 @@ class PortalSnapshot {
     this.trainingSubmissions = const [],
     this.trainingProgress = const {},
     this.chats = const [],
+    this.cancellations = const [],
+    this.activityLog = const [],
   });
 
   final List<JobItem> jobs;
@@ -31,6 +33,8 @@ class PortalSnapshot {
   final List<TrainingSubmission> trainingSubmissions;
   final Map<String, List<String>> trainingProgress;
   final List<ChatThread> chats;
+  final List<JobCancellation> cancellations;
+  final List<ActivityLogEntry> activityLog;
 
   factory PortalSnapshot.fromJson(Map<String, dynamic> json) {
     final rawProgress = json['trainingProgress'];
@@ -85,6 +89,14 @@ class PortalSnapshot {
       chats: [
         for (final c in (json['chats'] as List<dynamic>?) ?? const [])
           if (c is Map<String, dynamic>) ChatThread.fromJson(c),
+      ],
+      cancellations: [
+        for (final c in (json['cancellations'] as List<dynamic>?) ?? const [])
+          if (c is Map<String, dynamic>) JobCancellation.fromJson(c),
+      ],
+      activityLog: [
+        for (final e in (json['activityLog'] as List<dynamic>?) ?? const [])
+          if (e is Map<String, dynamic>) ActivityLogEntry.fromJson(e),
       ],
     );
   }
@@ -749,11 +761,16 @@ class UserApiService {
     );
   }
 
-  Future<bool> withdrawApplication(String token, String jobId) async {
+  Future<bool> withdrawApplication(
+    String token,
+    String jobId,
+    String reason,
+  ) async {
     final res = await _client
-        .delete(
-          Uri.parse('$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/apply'),
+        .post(
+          Uri.parse('$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/withdraw'),
           headers: _headers(token),
+          body: jsonEncode({'reason': reason}),
         )
         .timeout(_timeout);
     return res.statusCode == 200;

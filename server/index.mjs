@@ -479,6 +479,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       const { token, expiresAt } = users.issueSession(result.user.id, {
         client: body.client,
       });
+      portal.logActivity('login', result.user, 'Masuk ke aplikasi');
       return send(res, 200, { token, expiresAt, user: result.user });
     }
 
@@ -518,6 +519,9 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (result.error === 'user_not_found') return send(res, 404, { error: 'user_not_found' });
       if (result.error === 'banned') return send(res, 403, { error: 'banned' });
       if (result.error) return send(res, 400, { error: result.error });
+      if (result.user) {
+        portal.logActivity('password', result.user, 'Reset kata sandi (lupa sandi)');
+      }
       broadcastEvent('portal');
       return send(res, 200, { ok: true });
     }
@@ -550,6 +554,11 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         return send(res, 403, { error: 'invalid_credentials' });
       }
       if (result.error) return send(res, 400, { error: result.error });
+      // Catat perubahan kredensial sensitif untuk log admin (#7.2).
+      const changes = result.changes ?? {};
+      if (changes.password) portal.logActivity('password', actor, 'Mengubah kata sandi');
+      if (changes.whatsapp) portal.logActivity('whatsapp', actor, 'Mengubah nomor WhatsApp');
+      if (changes.email) portal.logActivity('email', actor, 'Mengubah email');
       broadcastEvent('users');
       return send(res, 200, { user: result.user });
     }
@@ -815,6 +824,31 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         if (result.error === 'already_applied') return send(res, 409, { error: 'already_applied' });
         broadcastEvent('portal');
         return send(res, 201, result);
+      }
+      if (parts.length === 2 && parts[1] === 'withdraw' && req.method === 'POST') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const body = await readJson(req, 8 * 1024).catch(() => ({}));
+        const result = portal.withdrawApplication(actor, jobId, body?.reason);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error === 'reason_required') {
+          return send(res, 400, { error: 'reason_required' });
+        }
+        if (result.error === 'withdrawal_window_closed') {
+          return send(res, 409, { error: 'withdrawal_window_closed' });
+        }
+        // Pembatalan otomatis masuk ke panel admin (notifikasi + daftar).
+        portal.notifyMembers(
+          users.staffIds(),
+          'moderation',
+          `${actor.name || 'Anggota'} membatalkan lamaran` +
+            (result.cancellation?.jobTitle
+              ? ` "${result.cancellation.jobTitle}"`
+              : '') + '.',
+          {},
+        );
+        broadcastEvent('portal');
+        return send(res, 200, { ok: true });
       }
       if (parts.length === 3 && parts[1] === 'applicants' && parts[2] === 'cover-letter' && req.method === 'GET') {
         if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {

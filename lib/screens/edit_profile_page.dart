@@ -1,7 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/services/doc_picker.dart';
+import 'package:sambung_app/services/photo_compress_web.dart'
+    if (dart.library.io) 'package:sambung_app/services/photo_compress_io.dart'
+    as photo;
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/feed_widgets.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Anggota mengubah data profilnya sendiri (data diri, pendidikan, karier).
@@ -28,6 +35,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late final _summary = TextEditingController(text: _user.summary);
   late Gender? _gender = _user.gender;
   late DateTime? _birthDate = _user.birthDate;
+  late String _avatarData = _user.avatarData;
+  bool _pickingPhoto = false;
   late String? _level = educationLevels.contains(_user.educationLevel)
       ? _user.educationLevel
       : null;
@@ -51,6 +60,37 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto() async {
+    if (_pickingPhoto) return;
+    setState(() => _pickingPhoto = true);
+    try {
+      final picked = await pickDocumentFile();
+      if (picked == null) return;
+      final isImage =
+          picked.mimeType.startsWith('image/') ||
+          RegExp(r'\.(jpe?g|png|webp|gif|bmp)$', caseSensitive: false)
+              .hasMatch(picked.name);
+      if (!isImage) {
+        if (mounted) {
+          showPortalSnackBar(context, 'Pilih berkas gambar (JPG/PNG).');
+        }
+        return;
+      }
+      // Kompres & perkecil jadi foto profil kecil (hemat ukuran).
+      final optimized = await photo.compressPhoto(
+        picked.bytes,
+        maxDimension: 320,
+        quality: 72,
+      );
+      if (!mounted) return;
+      setState(() => _avatarData = base64Encode(optimized));
+    } catch (_) {
+      if (mounted) showPortalSnackBar(context, 'Gagal memuat foto.');
+    } finally {
+      if (mounted) setState(() => _pickingPhoto = false);
+    }
+  }
+
   Future<void> _pickBirthDate() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
@@ -72,6 +112,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         birthPlace: _birthPlace.text.trim(),
         birthDate: _birthDate,
         city: _city.text.trim(),
+        avatarData: _avatarData,
         university: _university.text.trim(),
         educationLevel: _level ?? '',
         major: _major.text.trim(),
@@ -157,6 +198,56 @@ class _EditProfilePageState extends State<EditProfilePage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
+            Center(
+              child: Column(
+                children: [
+                  Stack(
+                    children: [
+                      UserAvatar(
+                        name: _name.text.isEmpty ? _user.name : _name.text,
+                        avatarData: _avatarData,
+                        size: 96,
+                      ),
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Material(
+                          color: AppColors.brand,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            key: const Key('profile-pick-photo'),
+                            customBorder: const CircleBorder(),
+                            onTap: _pickingPhoto ? null : _pickPhoto,
+                            child: const Padding(
+                              padding: EdgeInsets.all(7),
+                              child: Icon(
+                                Icons.camera_alt_rounded,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _pickingPhoto ? null : _pickPhoto,
+                    child: Text(_pickingPhoto ? 'Memuat...' : 'Ganti foto'),
+                  ),
+                  if (_avatarData.isNotEmpty)
+                    TextButton(
+                      onPressed: () => setState(() => _avatarData = ''),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.danger,
+                      ),
+                      child: const Text('Hapus foto'),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
             _section('Data diri'),
             _field(_name, 'Nama lengkap', required: true),
             Wrap(

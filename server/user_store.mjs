@@ -284,6 +284,9 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
     // memverifikasi keanggotaan PAMAS; tidak pernah ikut di publicUserView /
     // anonymousUserView sehingga tak bocor ke anggota lain / publik.
     nik: String(raw.nik ?? '').replace(/\D/g, '').slice(0, 16),
+    // Foto profil (base64 terkompres di klien). Dibatasi ~300KB.
+    avatarData:
+      typeof raw.avatarData === 'string' ? raw.avatarData.slice(0, 400_000) : '',
     educationLevel: sanitizeString(raw.educationLevel, 30),
     major: sanitizeString(raw.major, 120),
     graduationYear: sanitizeString(raw.graduationYear, 10),
@@ -343,6 +346,7 @@ export function publicUserView(user) {
     role: user.role,
     status: user.status,
     university: user.university || '',
+    avatarData: user.avatarData || '',
     city: user.city || '',
     educationLevel: user.educationLevel || '',
     major: user.major || '',
@@ -750,7 +754,14 @@ export class UserStore {
     this.users[idx] = merged;
     if (wantsNewPassword) this.revokeUserSessions(actor.id, { exceptToken: currentToken });
     this._save();
-    return { user: safeUserView(merged) };
+    return {
+      user: safeUserView(merged),
+      changes: {
+        email: emailChanged,
+        whatsapp: waChanged,
+        password: wantsNewPassword,
+      },
+    };
   }
 
   getDocumentFor(actor, targetUserId, docId) {

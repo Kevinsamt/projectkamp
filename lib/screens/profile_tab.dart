@@ -6,6 +6,7 @@ import 'package:sambung_app/screens/edit_profile_page.dart';
 import 'package:sambung_app/screens/cv_page.dart';
 import 'package:sambung_app/screens/support_chat_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/feed_widgets.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:sambung_app/widgets/profile_details.dart';
 
@@ -47,23 +48,10 @@ class ProfileTab extends StatelessWidget {
                 decoration: portalCardDecoration(elevated: true),
                 child: Row(
                   children: [
-                    Container(
-                      width: 62,
-                      height: 62,
-                      decoration: BoxDecoration(
-                        color: AppColors.brandSoft,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.brandBorder),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        user.initials,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.accent,
-                        ),
-                      ),
+                    UserAvatar(
+                      name: user.name,
+                      avatarData: user.avatarData,
+                      size: 62,
                     ),
                     const SizedBox(width: 14),
                     Expanded(
