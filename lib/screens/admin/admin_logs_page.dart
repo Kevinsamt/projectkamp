@@ -24,6 +24,7 @@ class _AdminLogsPageState extends State<AdminLogsPage> {
     'whatsapp': 'WhatsApp',
     'email': 'Email',
     'post': 'Postingan',
+    'training': 'Pelatihan',
   };
 
   @override
@@ -166,6 +167,8 @@ class _LogRow extends StatelessWidget {
         return (Icons.alternate_email_rounded, AppColors.blue);
       case 'post':
         return (Icons.post_add_rounded, AppColors.brand);
+      case 'training':
+        return (Icons.school_rounded, AppColors.emerald);
       default:
         return (Icons.history_rounded, AppColors.textMuted);
     }

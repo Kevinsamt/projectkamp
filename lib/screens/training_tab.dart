@@ -152,6 +152,7 @@ class TrainingDetailPage extends StatelessWidget {
     final completedIds = store.completedModulesFor(item.id);
     final progress = store.progressForTraining(item);
     final isDark = item.darkBanner;
+    final registered = store.isRegisteredForTraining(item.id);
 
     TrainingModule? nextModule;
     for (final m in modules) {
@@ -391,37 +392,241 @@ class TrainingDetailPage extends StatelessWidget {
         ),
         child: SafeArea(
           top: false,
-          child: SizedBox(
-            height: 50,
-            child: FilledButton(
-              onPressed: nextModule == null
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => TrainingModulePage(
-                          trainingId: item.id,
-                          trainingTitle: item.title,
-                          module: nextModule!,
-                        ),
+          child: registered
+              ? _registeredBottomBar(context, item, nextModule, progress)
+              : SizedBox(
+                  height: 50,
+                  child: FilledButton.icon(
+                    key: const Key('training-register'),
+                    onPressed: () => _confirmRegister(context, item),
+                    icon: const Icon(Icons.how_to_reg_rounded, size: 18),
+                    label: const Text(
+                      'Daftar Pelatihan',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-              child: Text(
-                nextModule == null
-                    ? 'Modul Belum Tersedia'
-                    : progress >= 1.0
-                    ? 'Tinjau Ulang Modul'
-                    : 'Buka Modul: ${nextModule.title}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
+                  ),
                 ),
+        ),
+      ),
+    );
+  }
+
+  Widget _registeredBottomBar(
+    BuildContext context,
+    TrainingItem item,
+    TrainingModule? nextModule,
+    double progress,
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            const Icon(
+              Icons.verified_rounded,
+              size: 16,
+              color: AppColors.emerald,
+            ),
+            const SizedBox(width: 6),
+            const Expanded(
+              child: Text(
+                'Anda sudah terdaftar di pelatihan ini.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.emerald,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => _confirmCancel(context, item),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.danger,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 32),
+              ),
+              child: const Text('Batal daftar'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 50,
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: nextModule == null
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TrainingModulePage(
+                        trainingId: item.id,
+                        trainingTitle: item.title,
+                        module: nextModule,
+                      ),
+                    ),
+                  ),
+            child: Text(
+              nextModule == null
+                  ? 'Modul Belum Tersedia'
+                  : progress >= 1.0
+                  ? 'Tinjau Ulang Modul'
+                  : 'Buka Modul: ${nextModule.title}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  /// Pendaftaran dua langkah (#4): konfirmasi lalu verifikasi dengan centang,
+  /// agar tidak mendaftar tanpa sengaja.
+  Future<void> _confirmRegister(BuildContext context, TrainingItem item) async {
+    final can = await ensureCanParticipate(
+      context,
+      reason: 'Masuk sebagai anggota terverifikasi untuk mendaftar pelatihan.',
+    );
+    if (!can || !context.mounted) return;
+
+    // Langkah 1: konfirmasi ringkasan.
+    final lanjut = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text('Daftar pelatihan?', style: headingStyle(17)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.title,
+              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${item.instructor} · ${item.duration}',
+              style: bodyMutedStyle(size: 12.5),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Anda akan terdaftar sebagai peserta pelatihan ini.',
+              style: bodyMutedStyle(size: 12.5),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            key: const Key('training-register-next'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Lanjut'),
+          ),
+        ],
       ),
+    );
+    if (lanjut != true || !context.mounted) return;
+
+    // Langkah 2: verifikasi dengan centang (pencegah pendaftaran tak sengaja).
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        var checked = false;
+        return StatefulBuilder(
+          builder: (ctx, setLocal) => AlertDialog(
+            backgroundColor: AppColors.surface,
+            title: Text('Verifikasi pendaftaran', style: headingStyle(17)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Centang untuk mengonfirmasi pendaftaran "${item.title}".',
+                  style: bodyMutedStyle(size: 12.5),
+                ),
+                const SizedBox(height: 6),
+                CheckboxListTile(
+                  key: const Key('training-register-check'),
+                  value: checked,
+                  onChanged: (v) => setLocal(() => checked = v ?? false),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text(
+                    'Saya yakin ingin mendaftar pelatihan ini.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                key: const Key('training-register-submit'),
+                onPressed: checked ? () => Navigator.of(ctx).pop(true) : null,
+                child: const Text('Kirim Pendaftaran'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final res = await PortalScope.read(context).registerForTraining(item.id);
+    if (!context.mounted) return;
+    showPortalSnackBar(
+      context,
+      res.ok
+          ? 'Pendaftaran pelatihan berhasil dikirim.'
+          : 'Gagal mendaftar pelatihan. Coba lagi.',
+    );
+  }
+
+  Future<void> _confirmCancel(BuildContext context, TrainingItem item) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text('Batalkan pendaftaran?', style: headingStyle(17)),
+        content: Text(
+          'Pendaftaran Anda di "${item.title}" akan dibatalkan.',
+          style: bodyMutedStyle(size: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Tidak'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final res = await PortalScope.read(
+      context,
+    ).registerForTraining(item.id, register: false);
+    if (!context.mounted) return;
+    showPortalSnackBar(
+      context,
+      res.ok ? 'Pendaftaran dibatalkan.' : 'Gagal membatalkan. Coba lagi.',
     );
   }
 }

@@ -143,6 +143,7 @@ class PortalStore extends ChangeNotifier {
     if (!seedDemo) _users.clear();
     _trainingSubmissions.clear();
     _trainingProgress.clear();
+    _registeredTrainingIds.clear();
     _resetPersonalData(null);
     notifyListeners();
   }
@@ -590,6 +591,9 @@ class PortalStore extends ChangeNotifier {
         for (final entry in snap.trainingProgress.entries) {
           _trainingProgress[entry.key] = Set<String>.from(entry.value);
         }
+        _registeredTrainingIds
+          ..clear()
+          ..addAll(snap.registeredTrainingIds);
       }
       notifyListeners();
     } on Object {
@@ -643,6 +647,7 @@ class PortalStore extends ChangeNotifier {
     _chats.clear();
     _cancellations.clear();
     _activityLog.clear();
+    _registeredTrainingIds.clear();
     if (seedDemo && user?.id == 'u-andi' && sampleJobs.length > 1) {
       savedJobIds.add('job-1');
       applications.add(
@@ -937,6 +942,9 @@ class PortalStore extends ChangeNotifier {
   final List<TrainingSubmission> _trainingSubmissions = [];
   final Map<String, Set<String>> _trainingProgress = {};
 
+  /// Id pelatihan yang sudah didaftari anggota yang login.
+  final Set<String> _registeredTrainingIds = {};
+
   List<TrainingItem> get trainings => List.unmodifiable(_trainings);
 
   List<TrainingSubmission> get trainingSubmissions =>
@@ -944,6 +952,45 @@ class PortalStore extends ChangeNotifier {
 
   Set<String> completedModulesFor(String trainingId) =>
       Set.unmodifiable(_trainingProgress[trainingId] ?? const <String>{});
+
+  bool isRegisteredForTraining(String trainingId) =>
+      _registeredTrainingIds.contains(trainingId);
+
+  /// Anggota mendaftar ([register]=true) atau membatalkan pendaftaran pelatihan.
+  Future<({bool ok, String? error})> registerForTraining(
+    String trainingId, {
+    bool register = true,
+  }) async {
+    final user = _currentUser;
+    if (user == null) return (ok: false, error: 'not_signed_in');
+    // Optimistik lokal.
+    if (register) {
+      _registeredTrainingIds.add(trainingId);
+    } else {
+      _registeredTrainingIds.remove(trainingId);
+    }
+    notifyListeners();
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) return (ok: true, error: null);
+    final res = await api.registerTraining(
+      token,
+      trainingId,
+      register: register,
+    );
+    if (res.ok) {
+      await refreshPortalFromServer();
+    } else {
+      // Kembalikan state bila gagal.
+      if (register) {
+        _registeredTrainingIds.remove(trainingId);
+      } else {
+        _registeredTrainingIds.add(trainingId);
+      }
+      notifyListeners();
+    }
+    return res;
+  }
 
   double progressForTraining(TrainingItem item) {
     final modules = item.effectiveModules;

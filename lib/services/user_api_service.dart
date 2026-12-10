@@ -17,6 +17,7 @@ class PortalSnapshot {
     this.trainings = const [],
     this.trainingSubmissions = const [],
     this.trainingProgress = const {},
+    this.registeredTrainingIds = const {},
     this.chats = const [],
     this.cancellations = const [],
     this.activityLog = const [],
@@ -32,6 +33,7 @@ class PortalSnapshot {
   final List<TrainingItem> trainings;
   final List<TrainingSubmission> trainingSubmissions;
   final Map<String, List<String>> trainingProgress;
+  final Set<String> registeredTrainingIds;
   final List<ChatThread> chats;
   final List<JobCancellation> cancellations;
   final List<ActivityLogEntry> activityLog;
@@ -66,6 +68,11 @@ class PortalSnapshot {
           if (s is Map<String, dynamic>) TrainingSubmission.fromJson(s),
       ],
       trainingProgress: parsedProgress,
+      registeredTrainingIds: {
+        for (final id
+            in (json['registeredTrainingIds'] as List<dynamic>?) ?? const [])
+          '$id',
+      },
       posts: [
         for (final p in (json['posts'] as List<dynamic>?) ?? const [])
           if (p is Map<String, dynamic>) FeedPost.fromJson(p),
@@ -611,6 +618,25 @@ class UserApiService {
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     final list = (data['completedModuleIds'] as List<dynamic>?) ?? const [];
     return {for (final id in list) '$id'};
+  }
+
+  /// Anggota mendaftar pelatihan. `register`=false membatalkan pendaftaran.
+  Future<({bool ok, String? error})> registerTraining(
+    String token,
+    String trainingId, {
+    bool register = true,
+  }) async {
+    final uri = Uri.parse(
+      '$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}/register',
+    );
+    final res = await (register
+            ? _client.post(uri, headers: _headers(token))
+            : _client.delete(uri, headers: _headers(token)))
+        .timeout(_timeout);
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      return (ok: true, error: null);
+    }
+    return (ok: false, error: _errorOf(res));
   }
 
   Future<({TrainingSubmission? submission, String? error})> submitTrainingTask(

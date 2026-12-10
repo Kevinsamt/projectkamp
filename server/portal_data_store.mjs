@@ -421,6 +421,8 @@ export class PortalDataStore {
     this.applicationsByUser = {};
     this.trainingSubmissions = [];
     this.trainingProgressByUser = {};
+    // Pendaftaran pelatihan per anggota: userId -> [trainingId, ...].
+    this.trainingRegistrationsByUser = {};
     this.postHits = new Map();
     this.commentHits = new Map();
     this._load();
@@ -506,6 +508,11 @@ export class PortalDataStore {
             typeof parsed.trainingProgressByUser === 'object'
               ? { ...parsed.trainingProgressByUser }
               : {};
+          this.trainingRegistrationsByUser =
+            parsed.trainingRegistrationsByUser &&
+            typeof parsed.trainingRegistrationsByUser === 'object'
+              ? { ...parsed.trainingRegistrationsByUser }
+              : {};
           if (!this.seedDemo) {
             if (this.savedByUser['u-andi']) {
               delete this.savedByUser['u-andi'];
@@ -553,6 +560,7 @@ export class PortalDataStore {
       this.applicationsByUser = {};
       this.trainingSubmissions = [];
       this.trainingProgressByUser = {};
+      this.trainingRegistrationsByUser = {};
     }
     this._save();
   }
@@ -579,6 +587,7 @@ export class PortalDataStore {
           applicationsByUser: this.applicationsByUser,
           trainingSubmissions: this.trainingSubmissions,
           trainingProgressByUser: this.trainingProgressByUser,
+          trainingRegistrationsByUser: this.trainingRegistrationsByUser,
         },
         null,
         2,
@@ -628,6 +637,11 @@ export class PortalDataStore {
         : [],
       trainingSubmissions: visibleSubmissions,
       trainingProgress: uid ? (this.trainingProgressByUser[uid] ?? {}) : {},
+      registeredTrainingIds: uid
+        ? (this.trainingRegistrationsByUser[uid] ?? []).filter((id) =>
+            this.trainings.some((t) => t.id === id),
+          )
+        : [],
       // Pembatalan lamaran: hanya staff/admin (panel admin).
       cancellations: isMod ? this.cancellations : [],
       // Log aktivitas: hanya staff/admin.
@@ -1141,6 +1155,32 @@ export class PortalDataStore {
     }
     this._save();
     return { ok: true };
+  }
+
+  /// Anggota mendaftar ke sebuah pelatihan (#4). Idempoten: mendaftar dua kali
+  /// tidak menimbulkan error, tetap satu entri.
+  registerTraining(actor, trainingId) {
+    if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
+    if (actor.status && actor.status !== 'active') return { error: 'forbidden' };
+    const training = this.trainings.find((t) => t.id === trainingId);
+    if (!training) return { error: 'not_found' };
+    const list = this.trainingRegistrationsByUser[actor.id] ?? [];
+    if (!list.includes(trainingId)) {
+      this.trainingRegistrationsByUser[actor.id] = [...list, trainingId];
+      this.logActivity('training', actor, `Mendaftar pelatihan "${training.title}"`);
+      this._save();
+    }
+    return { ok: true, registeredTrainingIds: this.trainingRegistrationsByUser[actor.id] };
+  }
+
+  /// Anggota membatalkan pendaftaran pelatihan.
+  withdrawTraining(actor, trainingId) {
+    if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
+    const list = this.trainingRegistrationsByUser[actor.id] ?? [];
+    if (!list.includes(trainingId)) return { error: 'not_found' };
+    this.trainingRegistrationsByUser[actor.id] = list.filter((id) => id !== trainingId);
+    this._save();
+    return { ok: true, registeredTrainingIds: this.trainingRegistrationsByUser[actor.id] };
   }
 
   completeTrainingModule(actor, trainingId, moduleId, completed = true) {

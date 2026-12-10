@@ -739,6 +739,23 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         broadcastEvent('portal');
         return send(res, 200, { ok: true });
       }
+      // Anggota mendaftar / batal daftar pelatihan (#4).
+      if (parts.length === 2 && parts[1] === 'register' && req.method === 'POST') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const result = portal.registerTraining(actor, trainingId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        broadcastEvent('portal');
+        return send(res, 201, { registeredTrainingIds: result.registeredTrainingIds });
+      }
+      if (parts.length === 2 && parts[1] === 'register' && req.method === 'DELETE') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const result = portal.withdrawTraining(actor, trainingId);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        broadcastEvent('portal');
+        return send(res, 200, { registeredTrainingIds: result.registeredTrainingIds });
+      }
       if (parts.length === 4 && parts[1] === 'modules' && parts[3] === 'complete' && req.method === 'POST') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });
         const moduleId = decodeURIComponent(parts[2] || '');
