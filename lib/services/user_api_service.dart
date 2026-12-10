@@ -961,13 +961,15 @@ class UserApiService {
   }
 
   /// Anggota menyetujui / menolak permintaan chat dari staff.
+  /// Staff/CS menerima (accept) atau menolak permintaan chat dari anggota.
   Future<({bool ok, String? error})> respondChatRequest(
     String token,
+    String userId,
     bool accept,
   ) async {
     final res = await _client
         .post(
-          Uri.parse('$_baseUrl/chats/respond'),
+          Uri.parse('$_baseUrl/chats/${Uri.encodeComponent(userId)}/respond'),
           headers: _headers(token),
           body: jsonEncode({'accept': accept}),
         )
@@ -987,23 +989,6 @@ class UserApiService {
           Uri.parse('$_baseUrl/chats/${Uri.encodeComponent(userId)}/send'),
           headers: _headers(token),
           body: jsonEncode({'text': text}),
-        )
-        .timeout(_timeout);
-    if (res.statusCode == 201) return (ok: true, error: null);
-    return (ok: false, error: _errorOf(res));
-  }
-
-  /// Staff mengajukan untuk menghubungi anggota (butuh persetujuan anggota).
-  Future<({bool ok, String? error})> requestChat(
-    String token,
-    String userId,
-    String reason,
-  ) async {
-    final res = await _client
-        .post(
-          Uri.parse('$_baseUrl/chats/${Uri.encodeComponent(userId)}/request'),
-          headers: _headers(token),
-          body: jsonEncode({'reason': reason}),
         )
         .timeout(_timeout);
     if (res.statusCode == 201) return (ok: true, error: null);

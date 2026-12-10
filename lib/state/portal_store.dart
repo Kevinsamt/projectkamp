@@ -1547,12 +1547,6 @@ class PortalStore extends ChangeNotifier {
     return null;
   }
 
-  /// Permintaan chat dari staff yang menunggu persetujuan anggota.
-  ChatThread? get myPendingChatRequest {
-    final c = myChat;
-    return (c != null && c.awaitingUserConsent) ? c : null;
-  }
-
   /// Thread untuk inbox staff (percakapan terbaru di atas).
   List<ChatThread> get staffChatThreads {
     final list = [..._chats];
@@ -1580,7 +1574,7 @@ class PortalStore extends ChangeNotifier {
     }
     final c = myChat;
     if (c == null) return 0;
-    return c.unreadForUser + (c.awaitingUserConsent ? 1 : 0);
+    return c.unreadForUser;
   }
 
   int _nowMs() => DateTime.now().millisecondsSinceEpoch;
@@ -1625,15 +1619,18 @@ class PortalStore extends ChangeNotifier {
     return res;
   }
 
-  /// Anggota menyetujui / menolak permintaan chat dari staff.
-  Future<({bool ok, String? error})> respondToChatRequest(bool accept) async {
+  /// Staff/CS menerima (accept) atau menolak permintaan chat dari anggota.
+  Future<({bool ok, String? error})> respondToChatRequest(
+    String userId,
+    bool accept,
+  ) async {
     final api = userApi;
     final token = _authToken;
     if (api == null || token == null) {
-      _localRespond(accept);
+      _localRespond(userId, accept);
       return (ok: true, error: null);
     }
-    final res = await api.respondChatRequest(token, accept);
+    final res = await api.respondChatRequest(token, userId, accept);
     if (res.ok) await refreshPortalFromServer();
     return res;
   }
@@ -1652,22 +1649,6 @@ class PortalStore extends ChangeNotifier {
       return (ok: true, error: null);
     }
     final res = await api.sendStaffChatMessage(token, userId, body);
-    if (res.ok) await refreshPortalFromServer();
-    return res;
-  }
-
-  /// Staff mengajukan untuk menghubungi anggota (butuh persetujuan anggota).
-  Future<({bool ok, String? error})> requestChatWithUser(
-    String userId,
-    String reason,
-  ) async {
-    final api = userApi;
-    final token = _authToken;
-    if (api == null || token == null) {
-      _localRequest(userId, reason);
-      return (ok: true, error: null);
-    }
-    final res = await api.requestChat(token, userId, reason);
     if (res.ok) await refreshPortalFromServer();
     return res;
   }
@@ -1716,7 +1697,7 @@ class PortalStore extends ChangeNotifier {
           userId: user.id,
           userName: user.name,
           initiatedBy: 'user',
-          status: ChatThreadStatus.open,
+          status: ChatThreadStatus.pending,
           messages: [msg],
           lastMessageMs: ts,
         ),
@@ -1725,7 +1706,11 @@ class PortalStore extends ChangeNotifier {
       final c = _chats[idx];
       _chats[idx] = _rebuildChat(
         c,
-        status: ChatThreadStatus.open,
+        // Selama belum diterima CS, tetap menunggu (pending); bila sudah open,
+        // tetap open.
+        status: c.status == ChatThreadStatus.open
+            ? ChatThreadStatus.open
+            : ChatThreadStatus.pending,
         messages: [...c.messages, msg],
         lastMessageMs: ts,
       );
@@ -1733,10 +1718,9 @@ class PortalStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _localRespond(bool accept) {
-    final uid = _currentUser?.id;
-    if (uid == null) return;
-    final idx = _chats.indexWhere((c) => c.userId == uid);
+  /// Staff/CS menerima/menolak permintaan chat anggota (optimistik lokal).
+  void _localRespond(String userId, bool accept) {
+    final idx = _chats.indexWhere((c) => c.userId == userId);
     if (idx == -1) return;
     _chats[idx] = _rebuildChat(
       _chats[idx],
@@ -1766,37 +1750,6 @@ class PortalStore extends ChangeNotifier {
       messages: [...c.messages, msg],
       lastMessageMs: ts,
     );
-    notifyListeners();
-  }
-
-  void _localRequest(String userId, String reason) {
-    final ts = _nowMs();
-    final idx = _chats.indexWhere((c) => c.userId == userId);
-    final name = userById(userId)?.name ?? userId;
-    if (idx == -1) {
-      _chats.insert(
-        0,
-        ChatThread(
-          id: _nextId('chat'),
-          userId: userId,
-          userName: name,
-          initiatedBy: 'staff',
-          status: ChatThreadStatus.pending,
-          requestReason: reason.trim(),
-          lastMessageMs: ts,
-        ),
-      );
-    } else {
-      final c = _chats[idx];
-      if (c.status == ChatThreadStatus.open) return;
-      _chats[idx] = _rebuildChat(
-        c,
-        initiatedBy: 'staff',
-        status: ChatThreadStatus.pending,
-        requestReason: reason.trim(),
-        lastMessageMs: ts,
-      );
-    }
     notifyListeners();
   }
 

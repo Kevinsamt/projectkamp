@@ -672,9 +672,9 @@ export class PortalDataStore {
 
   // ------------------------------------------------------------- Chat CS
 
-  /// Anggota mengirim pesan ke CS. Membuka thread bila belum ada; bila staff
-  /// sebelumnya mengajukan (pending) atau anggota pernah menolak (rejected),
-  /// mengirim pesan dianggap persetujuan sehingga thread menjadi open.
+  /// Anggota memulai / melanjutkan chat ke Customer Service. Thread baru masuk
+  /// status "pending" (menunggu CS menerima). Anggota boleh terus mengirim
+  /// pesan selagi menunggu; staff baru bisa membalas setelah menerima (ACC).
   sendUserMessage(actor, text, userName = '') {
     if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
     if (actor.status && actor.status !== 'active') return { error: 'forbidden' };
@@ -691,7 +691,7 @@ export class PortalDataStore {
         userId: actor.id,
         userName: _sanitizeChatText(userName, 120) || actor.id,
         initiatedBy: 'user',
-        status: 'open',
+        status: 'pending',
         requestReason: '',
         messages: [],
         createdAtMs: ts,
@@ -701,8 +701,9 @@ export class PortalDataStore {
       };
       this.chats.unshift(thread);
     }
-    // Pesan dari anggota selalu membuka percakapan (persetujuan implisit).
-    thread.status = 'open';
+    // Selama CS belum menerima (atau pernah menolak), pesan anggota membuat
+    // thread menunggu persetujuan CS lagi. Bila sudah open, tetap open.
+    if (thread.status !== 'open') thread.status = 'pending';
     if (userName) thread.userName = _sanitizeChatText(userName, 120);
     thread.messages.push({
       id: `m-${Date.now()}-${randomBytes(2).toString('hex')}`,
@@ -742,53 +743,23 @@ export class PortalDataStore {
     return { chat: this._chatView(thread), thread };
   }
 
-  /// Staff/admin mengajukan untuk menghubungi anggota. Thread menjadi pending
-  /// sampai anggota menyetujui. Bila sudah open, tidak perlu persetujuan lagi.
-  requestChat(actor, userId, reason = '', userName = '') {
+  /// Staff/admin menerima (accept) atau menolak (reject) permintaan chat dari
+  /// anggota. Setelah diterima, thread menjadi open dan staff bisa membalas.
+  respondChatRequest(actor, userId, accept) {
     if (!actor || (actor.role !== 'staff' && actor.role !== 'admin')) {
       return { error: 'forbidden' };
     }
-    let thread = this._findChatByUser(userId);
-    const ts = this.now();
-    if (thread && thread.status === 'open') {
-      return { chat: this._chatView(thread), thread, alreadyOpen: true };
-    }
-    if (!thread) {
-      thread = {
-        id: `chat-${Date.now()}-${randomBytes(2).toString('hex')}`,
-        userId,
-        userName: _sanitizeChatText(userName, 120) || userId,
-        initiatedBy: 'staff',
-        status: 'pending',
-        requestReason: _sanitizeChatText(reason, 300),
-        messages: [],
-        createdAtMs: ts,
-        lastMessageMs: ts,
-        lastReadByUserMs: 0,
-        lastReadByStaffMs: ts,
-      };
-      this.chats.unshift(thread);
-    } else {
-      // Thread rejected sebelumnya: staff boleh mengajukan ulang.
-      thread.initiatedBy = 'staff';
-      thread.status = 'pending';
-      thread.requestReason = _sanitizeChatText(reason, 300);
-      if (userName) thread.userName = _sanitizeChatText(userName, 120);
-      thread.lastMessageMs = ts;
-    }
-    this._save();
-    return { chat: this._chatView(thread), thread };
-  }
-
-  /// Anggota menyetujui (accept) atau menolak (reject) permintaan chat staff.
-  respondChatRequest(actor, accept) {
-    if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
-    const thread = this._findChatByUser(actor.id);
+    const thread = this._findChatByUser(userId);
     if (!thread || thread.status !== 'pending') return { error: 'not_found' };
     thread.status = accept ? 'open' : 'rejected';
     thread.lastMessageMs = this.now();
     this._save();
-    return { chat: this._chatView(thread), thread, accepted: Boolean(accept) };
+    return {
+      chat: this._chatView(thread),
+      thread,
+      accepted: Boolean(accept),
+      userId,
+    };
   }
 
   /// Tandai pesan sudah dibaca oleh sisi yang membuka ('user' | 'staff').

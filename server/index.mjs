@@ -954,25 +954,6 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       const parts = rest.split('/');
       const seg0 = decodeURIComponent(parts[0] || '');
 
-      // Anggota menyetujui / menolak permintaan chat staff.
-      if (parts.length === 1 && seg0 === 'respond' && req.method === 'POST') {
-        if (!actor) return send(res, 401, { error: 'unauthorized' });
-        const body = await readJson(req, 4 * 1024);
-        const result = portal.respondChatRequest(actor, body?.accept === true);
-        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
-        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
-        if (result.accepted) {
-          portal.notifyMembers(
-            users.staffIds(),
-            'chat',
-            `${actor.name || 'Anggota'} menyetujui permintaan chat Anda.`,
-            { userId: actor.id },
-          );
-        }
-        broadcastEvent('portal');
-        return send(res, 200, { chat: result.chat });
-      }
-
       // Anggota / staff menandai pesan sudah dibaca.
       if (parts.length === 1 && seg0 === 'read' && req.method === 'POST') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });
@@ -1001,28 +982,23 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         return send(res, 201, { chat: result.chat });
       }
 
-      // Staff mengajukan untuk menghubungi anggota (butuh persetujuan anggota).
-      if (parts.length === 2 && parts[1] === 'request' && req.method === 'POST') {
+      // Staff/admin menerima (ACC) atau menolak permintaan chat dari anggota.
+      if (parts.length === 2 && parts[1] === 'respond' && req.method === 'POST') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });
-        const body = await readJson(req, 8 * 1024);
-        const target = users.findById(seg0);
-        const result = portal.requestChat(
-          actor,
-          seg0,
-          body?.reason,
-          target?.name || '',
-        );
+        const body = await readJson(req, 4 * 1024);
+        const result = portal.respondChatRequest(actor, seg0, body?.accept === true);
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
-        if (!result.alreadyOpen) {
-          portal.notifyMembers(
-            [seg0],
-            'chat',
-            'Staff PAMAS ingin menghubungi Anda lewat chat. Setujui untuk mulai.',
-            { userId: seg0 },
-          );
-        }
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        portal.notifyMembers(
+          [seg0],
+          'chat',
+          result.accepted
+            ? 'Customer Service PAMAS menerima percakapan Anda. Silakan lanjut chat.'
+            : 'Customer Service PAMAS belum dapat melayani percakapan Anda saat ini.',
+          { userId: seg0 },
+        );
         broadcastEvent('portal');
-        return send(res, 201, { chat: result.chat });
+        return send(res, 200, { chat: result.chat });
       }
 
       // Staff menandai thread anggota sudah dibaca.

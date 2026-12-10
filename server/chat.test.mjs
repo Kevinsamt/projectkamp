@@ -10,50 +10,55 @@ function store() {
   return new PortalDataStore({ seedDemo: false, now: () => 1_000 });
 }
 
-test('anggota memulai chat: thread open, staff bisa membalas', () => {
+test('anggota memulai chat: thread menunggu CS (pending), bukan langsung open', () => {
   const p = store();
   const u = anggota('u-1', 'Andi');
   const r = p.sendUserMessage(u, 'Halo min', 'Andi');
-  assert.equal(r.chat.status, 'open');
+  assert.equal(r.chat.status, 'pending');
+  assert.equal(r.chat.initiatedBy, 'user');
   assert.equal(r.chat.messages.length, 1);
-  const reply = p.sendStaffMessage(staff, 'u-1', 'Halo Andi');
-  assert.equal(reply.error, undefined);
-  assert.equal(reply.chat.messages.length, 2);
 });
 
-test('staff tidak bisa chat tanpa persetujuan anggota', () => {
+test('CS belum menerima -> staff tidak bisa membalas', () => {
   const p = store();
-  const req = p.requestChat(staff, 'u-2', 'verifikasi', 'Budi');
-  assert.equal(req.chat.status, 'pending');
-  assert.equal(req.chat.initiatedBy, 'staff');
-  const blocked = p.sendStaffMessage(staff, 'u-2', 'hai');
+  p.sendUserMessage(anggota('u-1', 'Andi'), 'Halo', 'Andi');
+  const blocked = p.sendStaffMessage(staff, 'u-1', 'hai');
   assert.equal(blocked.error, 'awaiting_consent');
 });
 
-test('anggota ACC permintaan staff -> staff boleh chat', () => {
+test('CS menerima (ACC) -> thread open, staff boleh membalas', () => {
   const p = store();
-  p.requestChat(staff, 'u-2', 'verifikasi', 'Budi');
-  const acc = p.respondChatRequest(anggota('u-2', 'Budi'), true);
+  p.sendUserMessage(anggota('u-1', 'Andi'), 'Halo', 'Andi');
+  const acc = p.respondChatRequest(staff, 'u-1', true);
   assert.equal(acc.chat.status, 'open');
-  const ok = p.sendStaffMessage(staff, 'u-2', 'hai budi');
+  assert.equal(acc.accepted, true);
+  const ok = p.sendStaffMessage(staff, 'u-1', 'Halo Andi');
   assert.equal(ok.error, undefined);
+  assert.equal(ok.chat.messages.length, 2);
 });
 
-test('anggota menolak -> staff tetap tidak bisa chat', () => {
+test('CS menolak -> thread rejected, staff tetap tidak bisa membalas', () => {
   const p = store();
-  p.requestChat(staff, 'u-3', 'x', 'Citra');
-  const rej = p.respondChatRequest(anggota('u-3', 'Citra'), false);
+  p.sendUserMessage(anggota('u-2', 'Budi'), 'Halo', 'Budi');
+  const rej = p.respondChatRequest(staff, 'u-2', false);
   assert.equal(rej.chat.status, 'rejected');
-  const blocked = p.sendStaffMessage(staff, 'u-3', 'y');
+  const blocked = p.sendStaffMessage(staff, 'u-2', 'y');
   assert.equal(blocked.error, 'awaiting_consent');
 });
 
-test('anggota mengirim pesan membuka kembali thread yang ditolak', () => {
+test('anggota mengirim lagi setelah ditolak -> kembali pending (ajukan ulang)', () => {
   const p = store();
-  p.requestChat(staff, 'u-3', 'x', 'Citra');
-  p.respondChatRequest(anggota('u-3', 'Citra'), false);
-  const reopen = p.sendUserMessage(anggota('u-3', 'Citra'), 'Oke lanjut', 'Citra');
-  assert.equal(reopen.chat.status, 'open');
+  p.sendUserMessage(anggota('u-2', 'Budi'), 'Halo', 'Budi');
+  p.respondChatRequest(staff, 'u-2', false);
+  const again = p.sendUserMessage(anggota('u-2', 'Budi'), 'Mohon dibantu', 'Budi');
+  assert.equal(again.chat.status, 'pending');
+});
+
+test('anggota tidak bisa menerima/menolak (hanya staff/admin)', () => {
+  const p = store();
+  p.sendUserMessage(anggota('u-1', 'Andi'), 'Halo', 'Andi');
+  const bad = p.respondChatRequest(anggota('u-1', 'Andi'), 'u-1', true);
+  assert.equal(bad.error, 'forbidden');
 });
 
 test('anggota hanya melihat thread miliknya; staff melihat semua', () => {

@@ -1181,10 +1181,10 @@ enum ChatThreadStatus {
   /// Percakapan aktif: kedua pihak boleh berkirim pesan.
   open,
 
-  /// Staff mengajukan untuk menghubungi; menunggu persetujuan (ACC) anggota.
+  /// Anggota sudah mengirim; menunggu CS menerima (ACC) sebelum dibalas.
   pending,
 
-  /// Anggota menolak permintaan staff. Staff tidak bisa mengirim pesan.
+  /// CS menolak percakapan. Anggota bisa mengirim lagi untuk mengajukan ulang.
   rejected;
 
   static ChatThreadStatus fromApi(String? raw) => switch (raw) {
@@ -1241,10 +1241,10 @@ class ChatMessage {
 
 /// Percakapan Customer Service milik satu anggota dengan staff PAMAS.
 ///
-/// Aturan persetujuan: anggota boleh memulai kapan saja ([initiatedBy] =
-/// 'user', langsung [open]). Bila staff yang ingin menghubungi duluan
-/// ([initiatedBy] = 'staff'), percakapan mulai sebagai [pending] dan baru
-/// terbuka setelah anggota menyetujui ([awaitingUserConsent]).
+/// Aturan persetujuan: anggota yang memulai chat ke CS ([initiatedBy] =
+/// 'user'). Thread mulai sebagai [pending] (menunggu CS), dan baru [open]
+/// setelah staff/CS menerima ([awaitingStaffConsent]). Staff hanya bisa
+/// membalas setelah thread open.
 class ChatThread {
   const ChatThread({
     required this.id,
@@ -1267,16 +1267,16 @@ class ChatThread {
   final String initiatedBy;
   final ChatThreadStatus status;
 
-  /// Alasan staff ingin menghubungi (ditampilkan ke anggota saat ACC).
+  /// Tidak dipakai lagi pada alur baru (anggota yang memulai). Dipertahankan
+  /// agar kompatibel dengan data lama.
   final String requestReason;
   final List<ChatMessage> messages;
   final int lastMessageMs;
   final int unreadForUser;
   final int unreadForStaff;
 
-  /// Staff mengajukan dan masih menunggu persetujuan anggota.
-  bool get awaitingUserConsent =>
-      status == ChatThreadStatus.pending && initiatedBy == 'staff';
+  /// Anggota sudah mengirim pesan dan masih menunggu CS menerima (ACC).
+  bool get awaitingStaffConsent => status == ChatThreadStatus.pending;
 
   ChatMessage? get lastMessage => messages.isEmpty ? null : messages.last;
 

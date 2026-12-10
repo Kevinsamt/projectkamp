@@ -7,8 +7,8 @@ import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Chat Customer Service milik anggota dengan staff PAMAS.
 ///
-/// Anggota bebas memulai chat kapan saja. Bila staff yang mengajukan duluan,
-/// muncul permintaan yang harus disetujui (ACC) sebelum percakapan terbuka.
+/// Anggota yang memulai chat ke CS dan bisa mengirim kapan saja. Pesan masuk
+/// status "menunggu" sampai CS menerima (ACC); setelah itu CS membalas.
 class SupportChatPage extends StatefulWidget {
   const SupportChatPage({super.key});
 
@@ -18,7 +18,6 @@ class SupportChatPage extends StatefulWidget {
 
 class _SupportChatPageState extends State<SupportChatPage> {
   final _scroll = ScrollController();
-  bool _respondingConsent = false;
 
   @override
   void initState() {
@@ -59,28 +58,12 @@ class _SupportChatPageState extends State<SupportChatPage> {
     _jumpToBottom();
   }
 
-  Future<void> _respondConsent(bool accept) async {
-    setState(() => _respondingConsent = true);
-    final store = PortalScope.read(context);
-    final res = await store.respondToChatRequest(accept);
-    if (!mounted) return;
-    setState(() => _respondingConsent = false);
-    if (res.ok) {
-      showPortalSnackBar(
-        context,
-        accept
-            ? 'Permintaan chat disetujui. Silakan mulai percakapan.'
-            : 'Permintaan chat ditolak.',
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
     final me = store.currentUser;
     final chat = store.myChat;
-    final pending = chat?.awaitingUserConsent ?? false;
+    final waiting = chat?.awaitingStaffConsent ?? false;
     final rejected = chat?.status == ChatThreadStatus.rejected;
 
     return Scaffold(
@@ -98,30 +81,34 @@ class _SupportChatPageState extends State<SupportChatPage> {
       ),
       body: Column(
         children: [
-          if (pending) _consentBanner(chat!),
+          if (waiting)
+            _statusBanner(
+              icon: Icons.hourglass_top_rounded,
+              color: AppColors.amber,
+              text:
+                  'Pesan terkirim. Menunggu Customer Service menerima '
+                  'percakapan untuk membalas.',
+            ),
+          if (rejected)
+            _statusBanner(
+              icon: Icons.info_outline_rounded,
+              color: AppColors.danger,
+              text:
+                  'CS belum dapat melayani percakapan ini. Kirim pesan lagi '
+                  'untuk mengajukan ulang.',
+            ),
           Expanded(
             child: ChatMessageList(
               controller: _scroll,
               messages: chat?.messages ?? const [],
               isMine: (m) => !m.fromStaff,
-              emptyHint: pending
-                  ? 'Staff ingin menghubungi Anda. Setujui dulu untuk '
-                        'memulai percakapan.'
-                  : 'Ada pertanyaan atau butuh bantuan? Kirim pesan ke staff '
-                        'PAMAS di bawah ini.',
+              emptyHint:
+                  'Ada pertanyaan atau butuh bantuan? Kirim pesan ke Customer '
+                  'Service PAMAS di bawah ini.',
             ),
           ),
-          if (rejected)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-              child: Text(
-                'Anda menolak permintaan staff. Mengirim pesan akan membuka '
-                'kembali percakapan.',
-                style: bodyMutedStyle(size: 12),
-              ),
-            ),
           ChatComposer(
-            // Anggota selalu boleh mengirim (membuka/menyetujui percakapan).
+            // Anggota selalu boleh mengirim ke CS.
             enabled: me != null && me.canParticipate,
             confirmBeforeSend: true,
             onSend: _send,
@@ -131,73 +118,25 @@ class _SupportChatPageState extends State<SupportChatPage> {
     );
   }
 
-  Widget _consentBanner(ChatThread chat) {
+  Widget _statusBanner({
+    required IconData icon,
+    required Color color,
+    required String text,
+  }) {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.brandSoft,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.brandBorder),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.support_agent_rounded,
-                size: 18,
-                color: AppColors.accent,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Staff PAMAS ingin menghubungi Anda',
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.brand,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (chat.requestReason.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              '"${chat.requestReason}"',
-              style: bodyMutedStyle(size: 12.5),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  key: const Key('chat-consent-accept'),
-                  onPressed: _respondingConsent
-                      ? null
-                      : () => _respondConsent(true),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
-                  ),
-                  child: const Text('Setujui'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  key: const Key('chat-consent-reject'),
-                  onPressed: _respondingConsent
-                      ? null
-                      : () => _respondConsent(false),
-                  child: const Text('Tolak'),
-                ),
-              ),
-            ],
-          ),
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: bodyMutedStyle(size: 12.5))),
         ],
       ),
     );
