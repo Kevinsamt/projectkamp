@@ -20,10 +20,15 @@ class _AdminLogsPageState extends State<AdminLogsPage> {
   static const _filters = <String, String>{
     'all': 'Semua',
     'login': 'Login',
+    'logout': 'Logout',
     'password': 'Kata sandi',
     'whatsapp': 'WhatsApp',
     'email': 'Email',
     'post': 'Postingan',
+    'post_delete': 'Hapus post',
+    'comment': 'Komentar',
+    'apply': 'Lamaran',
+    'cancel': 'Batal lamar',
     'training': 'Pelatihan',
   };
 
@@ -159,6 +164,16 @@ class _LogRow extends StatelessWidget {
     switch (type) {
       case 'login':
         return (Icons.login_rounded, AppColors.emerald);
+      case 'logout':
+        return (Icons.logout_rounded, AppColors.textMuted);
+      case 'comment':
+        return (Icons.mode_comment_rounded, AppColors.blue);
+      case 'apply':
+        return (Icons.send_rounded, AppColors.brand);
+      case 'cancel':
+        return (Icons.cancel_schedule_send_rounded, AppColors.amber);
+      case 'post_delete':
+        return (Icons.delete_rounded, AppColors.danger);
       case 'password':
         return (Icons.key_rounded, AppColors.amber);
       case 'whatsapp':

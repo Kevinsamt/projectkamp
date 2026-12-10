@@ -520,110 +520,127 @@ class _Dashboard extends StatelessWidget {
               const SizedBox(height: 22),
               Text('Aksi cepat', style: headingStyle(16)),
               const SizedBox(height: 10),
-              Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: portalCardDecoration(elevated: true),
-                child: Column(
-                  children: [
-                    _QuickAction(
-                      icon: Icons.manage_accounts_rounded,
-                      color: AppColors.emerald,
-                      title: 'Pantau akun',
-                      subtitle:
-                          'Verifikasi pendaftar, lihat profil, batasi akun',
-                      onTap: () => onNavigate(_Page.members),
-                    ),
-                    const Divider(height: 1, color: AppColors.divider),
-                    _QuickAction(
-                      icon: Icons.forum_rounded,
-                      color: AppColors.blue,
-                      title: 'Kelola postingan',
-                      subtitle:
-                          'Tinjau laporan & hapus postingan yang tidak relevan',
-                      onTap: () => onNavigate(_Page.posts),
-                    ),
-                    const Divider(height: 1, color: AppColors.divider),
-                    _QuickAction(
-                      icon: Icons.cancel_schedule_send_rounded,
-                      color: AppColors.amber,
-                      title:
-                          'Pembatalan lamaran (${store.cancellations.length})',
-                      subtitle: 'Lihat alasan anggota membatalkan lamaran',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AdminCancellationsPage(),
-                        ),
+
+              // Grup 1 — Anggota & komunitas.
+              _ActionGroup(
+                title: 'Anggota & Komunitas',
+                icon: Icons.groups_rounded,
+                actions: [
+                  _QuickAction(
+                    icon: Icons.manage_accounts_rounded,
+                    color: AppColors.emerald,
+                    title: 'Pantau akun',
+                    subtitle: 'Verifikasi pendaftar, lihat profil, batasi akun',
+                    onTap: () => onNavigate(_Page.members),
+                  ),
+                  _QuickAction(
+                    icon: Icons.upload_file_rounded,
+                    color: AppColors.emerald,
+                    title: 'Upload data anggota',
+                    subtitle: 'Impor daftar anggota PAMAS (CSV)',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminUploadPage(),
                       ),
                     ),
-                    const Divider(height: 1, color: AppColors.divider),
-                    _QuickAction(
-                      icon: Icons.history_rounded,
-                      color: AppColors.blue,
-                      title: 'Log aktivitas',
-                      subtitle:
-                          'Riwayat login, ubah sandi/WA/email & buat postingan',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AdminLogsPage(),
-                        ),
+                  ),
+                  _QuickAction(
+                    icon: Icons.forum_rounded,
+                    color: AppColors.blue,
+                    title: 'Kelola postingan',
+                    subtitle:
+                        'Tinjau laporan & hapus postingan yang tidak relevan',
+                    onTap: () => onNavigate(_Page.posts),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Grup 2 — Karier & lowongan.
+              _ActionGroup(
+                title: 'Karier & Lowongan',
+                icon: Icons.work_rounded,
+                actions: [
+                  _QuickAction(
+                    icon: Icons.post_add_rounded,
+                    color: AppColors.brand,
+                    title: 'Unggah lowongan',
+                    subtitle: 'Langsung tayang sebagai lowongan resmi',
+                    onTap: () => openAdminPostJob(context),
+                  ),
+                  _QuickAction(
+                    icon: Icons.business_rounded,
+                    color: AppColors.blue,
+                    title: 'Kelola perusahaan (MoU)',
+                    subtitle:
+                        'Tambah & edit profil PT mitra (${store.companies.length} terdaftar)',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminCompaniesPage(),
                       ),
                     ),
-                    const Divider(height: 1, color: AppColors.divider),
-                    _QuickAction(
-                      icon: Icons.post_add_rounded,
-                      color: AppColors.brand,
-                      title: 'Unggah lowongan',
-                      subtitle: 'Langsung tayang sebagai lowongan resmi',
-                      onTap: () => openAdminPostJob(context),
-                    ),
-                    const Divider(height: 1, color: AppColors.divider),
-                    _QuickAction(
-                      icon: Icons.business_rounded,
-                      color: AppColors.blue,
-                      title: 'Kelola perusahaan (MoU)',
-                      subtitle:
-                          'Tambah & edit profil PT mitra (${store.companies.length} terdaftar)',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AdminCompaniesPage(),
-                        ),
+                  ),
+                  _QuickAction(
+                    icon: Icons.assignment_ind_rounded,
+                    color: AppColors.purple,
+                    title: 'Pelamar lowongan',
+                    subtitle: 'Lihat pelamar per lowongan & ubah statusnya',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ApplicantsPage(),
                       ),
                     ),
-                    const Divider(height: 1, color: AppColors.divider),
-                    _QuickAction(
-                      icon: Icons.menu_book_rounded,
-                      color: AppColors.amber,
-                      title: 'Kelola kelas pelatihan',
-                      subtitle:
-                          'Tambah, ubah, atau hapus kelas kompetensi PAMAS (${store.trainings.length} aktif)',
-                      onTap: () => onNavigate(_Page.trainings),
-                    ),
-                    const Divider(height: 1, color: AppColors.divider),
-                    _QuickAction(
-                      icon: Icons.assignment_ind_rounded,
-                      color: AppColors.purple,
-                      title: 'Pelamar lowongan',
-                      subtitle: 'Lihat pelamar per lowongan & ubah statusnya',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const ApplicantsPage(),
-                        ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Grup 3 — Pelatihan.
+              _ActionGroup(
+                title: 'Pelatihan',
+                icon: Icons.menu_book_rounded,
+                actions: [
+                  _QuickAction(
+                    icon: Icons.menu_book_rounded,
+                    color: AppColors.amber,
+                    title: 'Kelola kelas pelatihan',
+                    subtitle:
+                        'Tambah, ubah, atau hapus kelas kompetensi PAMAS (${store.trainings.length} aktif)',
+                    onTap: () => onNavigate(_Page.trainings),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Grup 4 — Pemantauan & log.
+              _ActionGroup(
+                title: 'Pemantauan & Log',
+                icon: Icons.insights_rounded,
+                actions: [
+                  _QuickAction(
+                    icon: Icons.cancel_schedule_send_rounded,
+                    color: AppColors.amber,
+                    title: 'Pembatalan lamaran (${store.cancellations.length})',
+                    subtitle: 'Lihat alasan anggota membatalkan lamaran',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminCancellationsPage(),
                       ),
                     ),
-                    const Divider(height: 1, color: AppColors.divider),
-                    _QuickAction(
-                      icon: Icons.upload_file_rounded,
-                      color: AppColors.emerald,
-                      title: 'Upload data anggota',
-                      subtitle: 'Impor daftar anggota PAMAS (CSV)',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AdminUploadPage(),
-                        ),
+                  ),
+                  _QuickAction(
+                    icon: Icons.history_rounded,
+                    color: AppColors.blue,
+                    title: 'Log aktivitas',
+                    subtitle:
+                        'Riwayat login, logout, ubah sandi/WA/email & aktivitas',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminLogsPage(),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -767,6 +784,58 @@ class _StatCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Satu "folder panel" berisi judul grup + daftar aksi di dalam kartu.
+class _ActionGroup extends StatelessWidget {
+  const _ActionGroup({
+    required this.title,
+    required this.icon,
+    required this.actions,
+  });
+
+  final String title;
+  final IconData icon;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (var i = 0; i < actions.length; i++) {
+      if (i > 0) {
+        rows.add(const Divider(height: 1, color: AppColors.divider));
+      }
+      rows.add(actions[i]);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: AppColors.textMuted),
+              const SizedBox(width: 6),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: portalCardDecoration(elevated: true),
+          child: Column(children: rows),
+        ),
+      ],
     );
   }
 }

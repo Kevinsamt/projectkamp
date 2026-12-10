@@ -527,6 +527,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
     }
 
     if (req.method === 'POST' && path === '/api/auth/logout') {
+      if (actor) portal.logActivity('logout', actor, 'Keluar dari aplikasi');
       users.revokeSession(bearerToken);
       return send(res, 200, { ok: true });
     }

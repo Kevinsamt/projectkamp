@@ -1358,6 +1358,7 @@ export class PortalDataStore {
     };
     this.applicationsByUser[actor.id] = [entry, ...apps];
     this._save();
+    this.logActivity('apply', actor, `Melamar lowongan "${job.title}"`);
     // Jangan kirim balik data base64 besar ke klien yang melamar.
     const { coverLetter: _c, ...safeEntry } = entry;
     return {
@@ -1406,6 +1407,11 @@ export class PortalDataStore {
     });
     if (this.cancellations.length > 500) this.cancellations.length = 500;
     this._save();
+    this.logActivity(
+      'cancel',
+      actor,
+      `Membatalkan lamaran "${withdrawn?.job?.title ?? ''}"`,
+    );
     return { ok: true, cancellation: this.cancellations[0] };
   }
 
@@ -1584,6 +1590,11 @@ export class PortalDataStore {
       );
     }
     this._save();
+    this.logActivity(
+      'post_delete',
+      actor,
+      `Menghapus postingan ${post.authorName ? 'milik ' + post.authorName : ''}`.trim(),
+    );
     return { ok: true };
   }
 
@@ -1637,6 +1648,7 @@ export class PortalDataStore {
       );
     }
     this._save();
+    this.logActivity('comment', actor, 'Mengomentari sebuah postingan');
     return { post: this.posts[idx] };
   }
 

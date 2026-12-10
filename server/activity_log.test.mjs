@@ -36,6 +36,22 @@ test('log hanya terlihat oleh staff/admin, bukan anggota', () => {
   assert.equal(p.snapshotFor(null).activityLog.length, 0);
 });
 
+test('kejadian tambahan tercatat: apply, comment, cancel, post_delete', () => {
+  const p = new PortalDataStore({ seedDemo: false, now: () => 5 });
+  p.jobs = [{ id: 'job-1', title: 'Dev', company: 'PT X' }];
+  p.posts = [{ id: 'post-1', authorId: 'u-9', authorName: 'Budi', comments: [], likedBy: [] }];
+  const u = { id: 'u-1', role: 'anggota', name: 'Andi', status: 'active' };
+  p.applyJob(u, 'job-1');
+  p.addComment(u, 'post-1', 'mantap');
+  p.withdrawApplication(u, 'job-1', 'sudah diterima');
+  p.deletePost(staff, 'post-1');
+  const types = p.activityLog.map((e) => e.type);
+  assert.ok(types.includes('apply'));
+  assert.ok(types.includes('comment'));
+  assert.ok(types.includes('cancel'));
+  assert.ok(types.includes('post_delete'));
+});
+
 test('log entri terbaru di depan dan dibatasi 1000', () => {
   const p = new PortalDataStore({ seedDemo: false, now: () => 1 });
   for (let i = 0; i < 1005; i++) p.logActivity('login', staff, `#${i}`);
