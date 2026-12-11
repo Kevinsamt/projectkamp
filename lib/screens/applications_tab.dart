@@ -17,9 +17,9 @@ Future<void> _confirmWithdraw(
     context: context,
     builder: (ctx) => AlertDialog(
       backgroundColor: AppColors.surface,
-      title: MascotDialogTitle(
+      title: const MascotDialogTitle(
         title: 'Tarik kembali lamaran?',
-        subtitle: MascotAction.yakin.caption,
+        subtitle: 'Langkah 1 dari 2 · Isi alasan pembatalan',
         action: MascotAction.yakin,
       ),
       content: Form(
@@ -60,19 +60,31 @@ Future<void> _confirmWithdraw(
           child: const Text('Batal'),
         ),
         FilledButton(
-          key: const Key('withdraw-confirm'),
+          key: const Key('withdraw-next'),
           style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
           onPressed: () {
             if (formKey.currentState!.validate()) {
               Navigator.of(ctx).pop(controller.text.trim());
             }
           },
-          child: const Text('Tarik kembali'),
+          child: const Text('Lanjut'),
         ),
       ],
     ),
   );
   if (reason == null || reason.isEmpty || !context.mounted) return;
+  final confirmed = await showMascotFinalCheck(
+    context: context,
+    title: 'Yakin nih tarik kembali?',
+    message:
+        'Lamaran "${application.job.title}" di ${application.job.company} akan dibatalkan dan alasanmu diteruskan ke admin.',
+    checkLabel: 'Saya yakin ingin membatalkan lamaran ini.',
+    confirmLabel: 'Tarik kembali',
+    destructive: true,
+    checkKey: const Key('withdraw-confirm-check'),
+    confirmKey: const Key('withdraw-confirm'),
+  );
+  if (!confirmed || !context.mounted) return;
   final ok = await PortalScope.read(
     context,
   ).withdrawApplication(application.job.id, reason);
@@ -333,12 +345,30 @@ class _ApplicationCard extends StatelessWidget {
                   if (application.stepIndex == 1)
                     FilledButton.icon(
                       onPressed: () async {
+                        final ok = await showMascotTwoStepConfirm(
+                          context: context,
+                          title: 'Masuk tahap wawancara?',
+                          message:
+                              'Status lamaran "${application.job.title}" akan diperbarui ke tahap Wawancara.',
+                          confirmQuestion: 'Yakin nih lanjut ke Wawancara?',
+                          checkLabel:
+                              'Saya yakin sudah mendapat jadwal wawancara.',
+                          confirmLabel: 'Ya, Tandai Wawancara',
+                        );
+                        if (!ok || !context.mounted) return;
                         await PortalScope.read(
                           context,
                         ).updateMyApplicationStatus(
                           application.job.id,
                           'Wawancara',
                         );
+                        if (context.mounted) {
+                          showPortalSnackBar(
+                            context,
+                            'Status wawancara berhasil diperbarui!',
+                            mascot: MascotAction.horay,
+                          );
+                        }
                       },
                       icon: const Icon(Icons.event_available_rounded, size: 16),
                       label: const Text('Masuk wawancara'),
@@ -346,12 +376,31 @@ class _ApplicationCard extends StatelessWidget {
                   if (application.stepIndex == 2) ...[
                     FilledButton.icon(
                       onPressed: () async {
+                        final ok = await showMascotTwoStepConfirm(
+                          context: context,
+                          title: 'Tandai lamaran diterima?',
+                          message:
+                              'Status lamaran "${application.job.title}" akan diperbarui menjadi Diterima.',
+                          confirmQuestion: 'Yakin nih sudah Diterima?',
+                          checkLabel:
+                              'Saya yakin sudah menerima hasil kelulusan/penawaran.',
+                          confirmLabel: 'Ya, Sudah Diterima',
+                          step1Action: MascotAction.horay,
+                        );
+                        if (!ok || !context.mounted) return;
                         await PortalScope.read(
                           context,
                         ).updateMyApplicationStatus(
                           application.job.id,
                           'Diterima',
                         );
+                        if (context.mounted) {
+                          showPortalSnackBar(
+                            context,
+                            'Horay! Status diterima berhasil disimpan!',
+                            mascot: MascotAction.horay,
+                          );
+                        }
                       },
                       icon: const Icon(
                         Icons.check_circle_outline_rounded,

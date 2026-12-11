@@ -127,32 +127,16 @@ class _ChatComposerState extends State<ChatComposer> {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
     if (widget.confirmBeforeSend) {
-      final ok = await showDialog<bool>(
+      final ok = await showMascotTwoStepConfirm(
         context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          title: MascotDialogTitle(
-            title: 'Kirim pesan ini?',
-            subtitle: MascotAction.yakin.caption,
-          ),
-          content: Text(
-            text,
-            style: const TextStyle(fontSize: 14, height: 1.35),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Kirim'),
-            ),
-          ],
-        ),
+        title: 'Kirim pesan ini?',
+        message: text,
+        confirmQuestion: 'Yakin nih kirim pesan?',
+        checkLabel: 'Saya yakin pesan sudah sesuai dan siap dikirim.',
+        confirmLabel: 'Kirim',
+        step1Action: MascotAction.lambai,
       );
-      if (ok != true || !mounted) return;
+      if (!ok || !mounted) return;
     }
     setState(() => _sending = true);
     await widget.onSend(text);

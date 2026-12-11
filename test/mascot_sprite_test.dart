@@ -55,4 +55,52 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(MascotSprite), findsOneWidget);
   });
+
+  testWidgets('showMascotTwoStepConfirm menjalankan 2 langkah dengan maskot Yakin', (
+    tester,
+  ) async {
+    bool? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                result = await showMascotTwoStepConfirm(
+                  context: context,
+                  title: 'Kirim lamaran?',
+                  message: 'Posisi IT Developer',
+                  confirmQuestion: 'Yakin nih mau melamar?',
+                  checkLabel: 'Saya yakin berkas siap.',
+                  confirmLabel: 'Ya, Kirim',
+                  step1Key: const Key('test-step1'),
+                  checkKey: const Key('test-check'),
+                  confirmKey: const Key('test-confirm'),
+                );
+              },
+              child: const Text('Buka'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kirim lamaran?'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('test-step1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Yakin nih mau melamar?'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byKey(const Key('test-confirm'))).onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.byKey(const Key('test-check')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('test-confirm')));
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
+  });
 }

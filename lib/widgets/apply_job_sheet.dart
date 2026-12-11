@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/doc_picker.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 
 /// Menampilkan sheet konfirmasi lamaran dengan opsi lampiran surat lamaran (PDF).
 ///
@@ -71,6 +72,26 @@ class _ApplyJobSheetState extends State<_ApplyJobSheet> {
     return '${(bytes / 1024).ceil()} KB';
   }
 
+  Future<void> _submit() async {
+    final job = widget.job;
+    final attachmentNote = _file == null
+        ? 'Tanpa lampiran surat lamaran PDF.'
+        : 'Lampiran: ${_file!.name} (${_sizeLabel(_file!.bytes.length)}).';
+    final ok = await showMascotFinalCheck(
+      context: context,
+      title: 'Yakin nih mau melamar?',
+      message:
+          'Lamaran akan dikirim ke ${job.company} untuk posisi "${job.title}".\n$attachmentNote',
+      checkLabel: 'Saya yakin profil dan berkas lamaran saya sudah siap.',
+      confirmLabel: 'Ya, Kirim Lamaran',
+      checkKey: const Key('apply-confirm-check'),
+      confirmKey: const Key('apply-confirm-submit'),
+    );
+    if (ok && mounted) {
+      Navigator.of(context).pop((coverLetter: _file));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final job = widget.job;
@@ -105,15 +126,11 @@ class _ApplyJobSheetState extends State<_ApplyJobSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Kirim Lamaran', style: headingStyle(19)),
-              const SizedBox(height: 4),
-              Text(
-                '${job.title} · ${job.company}',
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w600,
-                ),
+              MascotDialogTitle(
+                title: 'Kirim Lamaran',
+                subtitle: 'Langkah 1 dari 2 · ${job.title} (${job.company})',
+                action: MascotAction.semangatLompat,
+                mascotSize: 44,
               ),
               if (job.deadlineDate != null) ...[
                 const SizedBox(height: 10),
@@ -186,8 +203,8 @@ class _ApplyJobSheetState extends State<_ApplyJobSheet> {
                     child: SizedBox(
                       height: 48,
                       child: FilledButton(
-                        onPressed: () =>
-                            Navigator.of(context).pop((coverLetter: _file)),
+                        key: const Key('apply-sheet-next'),
+                        onPressed: _picking ? null : _submit,
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.brand,
                           foregroundColor: Colors.white,
@@ -282,12 +299,10 @@ class _ApplyJobSheetState extends State<_ApplyJobSheet> {
         ),
         child: Row(
           children: [
-            Icon(
-              _picking
-                  ? Icons.hourglass_empty_rounded
-                  : Icons.upload_file_rounded,
-              color: AppColors.brand,
-            ),
+            if (_picking)
+              const MascotSprite(action: MascotAction.pleaseWait, size: 28)
+            else
+              const Icon(Icons.upload_file_rounded, color: AppColors.brand),
             const SizedBox(width: 10),
             Expanded(
               child: Text(

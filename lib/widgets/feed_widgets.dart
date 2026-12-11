@@ -201,41 +201,25 @@ class _CreatePostPageState extends State<CreatePostPage> {
     if (result.messages.isNotEmpty) _showInfo(result.messages.join('\n'));
   }
 
-  /// Konfirmasi sadar sebelum publikasi (aturan verifikasi #9).
+  /// Konfirmasi 2 langkah sebelum publikasi (aturan verifikasi #9).
   Future<void> _confirmAndPublish() async {
     final isAnnouncement = widget.isAnnouncement;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMascotTwoStepConfirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: MascotDialogTitle(
-          title: isAnnouncement
-              ? 'Publikasikan pengumuman?'
-              : 'Publikasikan postingan?',
-          subtitle: MascotAction.yakin.caption,
-        ),
-        content: Text(
-          isAnnouncement
-              ? 'Pengumuman akan tampil di Beranda semua anggota PAMAS.'
-              : 'Postingan akan tampil di Beranda dan bisa dilihat anggota '
-                    'PAMAS. Lanjutkan?',
-          style: bodyMutedStyle(size: 13),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Periksa lagi'),
-          ),
-          FilledButton(
-            key: const Key('post-publish-confirm'),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Publikasikan'),
-          ),
-        ],
-      ),
+      title: isAnnouncement
+          ? 'Publikasikan pengumuman?'
+          : 'Publikasikan postingan?',
+      message: isAnnouncement
+          ? 'Pengumuman akan tampil di Beranda semua anggota PAMAS.'
+          : 'Postingan akan tampil di Beranda dan bisa dilihat anggota PAMAS.',
+      confirmQuestion: isAnnouncement
+          ? 'Yakin nih publikasikan pengumuman?'
+          : 'Yakin nih mau posting?',
+      checkLabel: 'Saya yakin konten postingan sudah benar dan siap tampil.',
+      confirmLabel: 'Publikasikan',
+      confirmKey: const Key('post-publish-confirm'),
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     Navigator.of(context).pop((_controller.text, _category, List.of(_media)));
   }
 
@@ -348,12 +332,11 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                    const MascotSprite(
+                      action: MascotAction.pleaseWait,
+                      size: 30,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _processingLabel ?? 'Memproses...',
@@ -564,28 +547,17 @@ class _FeedPostCardState extends State<FeedPostCard> {
   }
 
   Future<void> _delete(PortalStore store) async {
-    final ok = await showDialog<bool>(
+    final ok = await showMascotTwoStepConfirm(
       context: context,
-      builder: (context) => AlertDialog(
-        title: MascotDialogTitle(
-          title: 'Hapus postingan?',
-          subtitle: MascotAction.yakin.caption,
-        ),
-        content: const Text('Postingan akan dihapus dari Beranda.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+      title: 'Hapus postingan?',
+      message: 'Postingan ini akan dihapus permanen dari Beranda PAMAS.',
+      confirmQuestion: 'Yakin nih hapus postingan?',
+      checkLabel: 'Saya yakin ingin menghapus postingan ini.',
+      confirmLabel: 'Hapus',
+      step1Action: MascotAction.yakin,
+      destructive: true,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
     store.deletePost(widget.post.id);
     showPortalSnackBar(context, 'Postingan dihapus.');
   }

@@ -305,3 +305,136 @@ class MascotStatusBanner extends StatelessWidget {
     );
   }
 }
+
+/// Langkah verifikasi akhir ("Yakin nih?") dengan maskot chibi [MascotAction.yakin]
+/// dan kotak centang kesadaran sebelum aksi dieksekusi.
+Future<bool> showMascotFinalCheck({
+  required BuildContext context,
+  required String title,
+  required String message,
+  required String checkLabel,
+  required String confirmLabel,
+  String subtitle = 'Langkah 2 dari 2 · Konfirmasi akhir',
+  bool destructive = false,
+  Key? checkKey,
+  Key? confirmKey,
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) {
+      var checked = false;
+      return StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: MascotDialogTitle(
+            title: title,
+            subtitle: subtitle,
+            action: MascotAction.yakin,
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(message, style: bodyMutedStyle(size: 13)),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                key: checkKey,
+                value: checked,
+                onChanged: (v) => setLocal(() => checked = v ?? false),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(checkLabel, style: const TextStyle(fontSize: 13)),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              key: confirmKey,
+              style: FilledButton.styleFrom(
+                backgroundColor: destructive
+                    ? AppColors.danger
+                    : AppColors.brand,
+              ),
+              onPressed: checked ? () => Navigator.of(ctx).pop(true) : null,
+              child: Text(confirmLabel),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+  return confirmed == true;
+}
+
+/// Konfirmasi 2 langkah dengan maskot chibi PAMAS:
+/// - Langkah 1: Ringkasan aksi + tombol `Lanjut`.
+/// - Langkah 2: Verifikasi akhir "Yakin nih?" dengan maskot `Yakin??` + centang.
+Future<bool> showMascotTwoStepConfirm({
+  required BuildContext context,
+  required String title,
+  required String message,
+  required String confirmQuestion,
+  required String checkLabel,
+  required String confirmLabel,
+  MascotAction step1Action = MascotAction.semangatLompat,
+  String nextLabel = 'Lanjut',
+  bool destructive = false,
+  Widget? extraStep1Content,
+  Key? step1Key,
+  Key? checkKey,
+  Key? confirmKey,
+}) async {
+  final next = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: MascotDialogTitle(
+        title: title,
+        subtitle: 'Langkah 1 dari 2 · Tinjau aksi',
+        action: step1Action,
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(message, style: bodyMutedStyle(size: 13)),
+          if (extraStep1Content != null) ...[
+            const SizedBox(height: 8),
+            extraStep1Content,
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          key: step1Key,
+          style: FilledButton.styleFrom(
+            backgroundColor: destructive ? AppColors.danger : AppColors.brand,
+          ),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(nextLabel),
+        ),
+      ],
+    ),
+  );
+  if (next != true || !context.mounted) return false;
+  return showMascotFinalCheck(
+    context: context,
+    title: confirmQuestion,
+    message: message,
+    checkLabel: checkLabel,
+    confirmLabel: confirmLabel,
+    destructive: destructive,
+    checkKey: checkKey,
+    confirmKey: confirmKey,
+  );
+}
+

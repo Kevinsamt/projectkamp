@@ -86,28 +86,17 @@ class _DocumentsPageState extends State<DocumentsPage> {
     PortalUser user,
     UserDocument doc,
   ) async {
-    final ok = await showDialog<bool>(
+    final ok = await showMascotTwoStepConfirm(
       context: context,
-      builder: (context) => AlertDialog(
-        title: MascotDialogTitle(
-          title: 'Hapus dokumen?',
-          subtitle: MascotAction.yakin.caption,
-        ),
-        content: Text('"${doc.title}" akan dihapus dari profilmu.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+      title: 'Hapus dokumen?',
+      message: '"${doc.title}" akan dihapus dari profilmu.',
+      confirmQuestion: 'Yakin nih hapus dokumen?',
+      checkLabel: 'Saya yakin ingin menghapus dokumen ini.',
+      confirmLabel: 'Hapus',
+      step1Action: MascotAction.yakin,
+      destructive: true,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
     final next = user.documents.where((d) => d.id != doc.id).toList();
     await _saveList(store, next, 'Dokumen dihapus.');
   }

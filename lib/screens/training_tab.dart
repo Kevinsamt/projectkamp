@@ -497,101 +497,19 @@ class TrainingDetailPage extends StatelessWidget {
     );
     if (!can || !context.mounted) return;
 
-    // Langkah 1: konfirmasi ringkasan.
-    final lanjut = await showDialog<bool>(
+    final confirmed = await showMascotTwoStepConfirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const MascotDialogTitle(
-          title: 'Daftar pelatihan?',
-          action: MascotAction.semangatLompat,
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              item.title,
-              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${item.instructor} · ${item.duration}',
-              style: bodyMutedStyle(size: 12.5),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Anda akan terdaftar sebagai peserta pelatihan ini.',
-              style: bodyMutedStyle(size: 12.5),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            key: const Key('training-register-next'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Lanjut'),
-          ),
-        ],
-      ),
+      title: 'Daftar pelatihan?',
+      message:
+          '${item.title} (${item.instructor} · ${item.duration}).\nAnda akan terdaftar sebagai peserta pelatihan ini.',
+      confirmQuestion: 'Yakin nih daftar pelatihan?',
+      checkLabel: 'Saya yakin ingin mendaftar pelatihan ini.',
+      confirmLabel: 'Kirim Pendaftaran',
+      step1Key: const Key('training-register-next'),
+      checkKey: const Key('training-register-check'),
+      confirmKey: const Key('training-register-submit'),
     );
-    if (lanjut != true || !context.mounted) return;
-
-    // Langkah 2: verifikasi dengan centang (pencegah pendaftaran tak sengaja).
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        var checked = false;
-        return StatefulBuilder(
-          builder: (ctx, setLocal) => AlertDialog(
-            backgroundColor: AppColors.surface,
-            title: MascotDialogTitle(
-              title: 'Verifikasi pendaftaran',
-              subtitle: MascotAction.yakin.caption,
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Centang untuk mengonfirmasi pendaftaran "${item.title}".',
-                  style: bodyMutedStyle(size: 12.5),
-                ),
-                const SizedBox(height: 6),
-                CheckboxListTile(
-                  key: const Key('training-register-check'),
-                  value: checked,
-                  onChanged: (v) => setLocal(() => checked = v ?? false),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: const Text(
-                    'Saya yakin ingin mendaftar pelatihan ini.',
-                    style: TextStyle(fontSize: 13),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                key: const Key('training-register-submit'),
-                onPressed: checked ? () => Navigator.of(ctx).pop(true) : null,
-                child: const Text('Kirim Pendaftaran'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
 
     final res = await PortalScope.read(context).registerForTraining(item.id);
     if (!context.mounted) return;
@@ -604,32 +522,17 @@ class TrainingDetailPage extends StatelessWidget {
   }
 
   Future<void> _confirmCancel(BuildContext context, TrainingItem item) async {
-    final ok = await showDialog<bool>(
+    final ok = await showMascotTwoStepConfirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: MascotDialogTitle(
-          title: 'Batalkan pendaftaran?',
-          subtitle: MascotAction.yakin.caption,
-        ),
-        content: Text(
-          'Pendaftaran Anda di "${item.title}" akan dibatalkan.',
-          style: bodyMutedStyle(size: 13),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Tidak'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Batalkan'),
-          ),
-        ],
-      ),
+      title: 'Batalkan pendaftaran?',
+      message: 'Pendaftaran Anda di "${item.title}" akan dibatalkan.',
+      confirmQuestion: 'Yakin nih batalkan pendaftaran?',
+      checkLabel: 'Saya yakin ingin membatalkan pendaftaran pelatihan ini.',
+      confirmLabel: 'Batalkan',
+      step1Action: MascotAction.yakin,
+      destructive: true,
     );
-    if (ok != true || !context.mounted) return;
+    if (!ok || !context.mounted) return;
     final res = await PortalScope.read(
       context,
     ).registerForTraining(item.id, register: false);
