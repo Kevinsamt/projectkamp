@@ -70,6 +70,14 @@ class MascotSprite extends StatefulWidget {
   @visibleForTesting
   static bool forceAnimateInTests = false;
 
+  /// Apakah animasi berulang aktif (mati otomatis di `WidgetTester` kecuali
+  /// [forceAnimateInTests] diaktifkan, agar `pumpAndSettle()` tidak timeout).
+  static bool get animationsActive =>
+      !WidgetsBinding.instance.runtimeType.toString().contains(
+        'TestWidgetsFlutterBinding',
+      ) ||
+      forceAnimateInTests;
+
   @override
   State<MascotSprite> createState() => _MascotSpriteState();
 }
@@ -79,13 +87,7 @@ class _MascotSpriteState extends State<MascotSprite>
   late final AnimationController _controller;
   ui.Image? _sheet = _MascotSheetCache.decoded;
 
-  bool get _isWidgetTest =>
-      WidgetsBinding.instance.runtimeType.toString().contains(
-        'TestWidgetsFlutterBinding',
-      );
-
-  bool get _shouldAnimate =>
-      !_isWidgetTest || MascotSprite.forceAnimateInTests;
+  bool get _shouldAnimate => MascotSprite.animationsActive;
 
   @override
   void initState() {

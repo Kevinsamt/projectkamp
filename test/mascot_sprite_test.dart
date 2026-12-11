@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sambung_app/screens/umkm_tab.dart';
 import 'package:sambung_app/widgets/mascot_sprite.dart';
 
 void main() {
@@ -102,5 +103,19 @@ void main() {
     await tester.tap(find.byKey(const Key('test-confirm')));
     await tester.pumpAndSettle();
     expect(result, isTrue);
+  });
+
+  testWidgets('UmkmTab menampilkan status In Building, crane chibi, & banner UMKM', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: UmkmTab())),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('UMKM PAMAS'), findsOneWidget);
+    expect(find.text('IN BUILDING'), findsOneWidget);
+    expect(find.text('Halaman UMKM Sedang Dibangun'), findsOneWidget);
+    expect(find.text('Ayo Borong UMKM Ini!'), findsOneWidget);
   });
 }

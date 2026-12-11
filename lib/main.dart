@@ -12,6 +12,7 @@ import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/screens/profile_tab.dart';
 import 'package:sambung_app/screens/training_tab.dart';
+import 'package:sambung_app/screens/umkm_tab.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/apply_job_sheet.dart';
@@ -357,6 +358,7 @@ class _PortalShellState extends State<PortalShell> {
     (Icons.work_outline_rounded, Icons.work_rounded, 'Lowongan'),
     (Icons.description_outlined, Icons.description_rounded, 'Lamaran'),
     (Icons.menu_book_outlined, Icons.menu_book_rounded, 'Pelatihan'),
+    (Icons.storefront_outlined, Icons.storefront_rounded, 'UMKM'),
     (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
   ];
 
@@ -417,6 +419,7 @@ class _PortalShellState extends State<PortalShell> {
               icon: Icons.menu_book_outlined,
             )
           : TrainingTab(trainings: store.trainings),
+    4 => const UmkmTab(),
     _ =>
       user == null
           ? const GuestPrompt(
@@ -449,7 +452,7 @@ class _PortalShellState extends State<PortalShell> {
           PortalTopBar(
             onNotificationsTap: () => openNotificationsPage(
               context,
-              onOpenProfile: () => _selectTab(4),
+              onOpenProfile: () => _selectTab(5),
             ),
             center: Wrap(
               alignment: WrapAlignment.center,
@@ -582,13 +585,7 @@ class _PortalBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
-  static const _items = [
-    (Icons.home_outlined, Icons.home_rounded, 'Beranda'),
-    (Icons.work_outline_rounded, Icons.work_rounded, 'Lowongan'),
-    (Icons.description_outlined, Icons.description_rounded, 'Lamaran'),
-    (Icons.menu_book_outlined, Icons.menu_book_rounded, 'Pelatihan'),
-    (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
-  ];
+  static const _items = _PortalShellState._navTabs;
 
   @override
   Widget build(BuildContext context) {
@@ -612,7 +609,7 @@ class _PortalBottomNavBar extends StatelessWidget {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
+                            horizontal: 10,
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
@@ -623,7 +620,7 @@ class _PortalBottomNavBar extends StatelessWidget {
                           ),
                           child: Icon(
                             currentIndex == i ? _items[i].$2 : _items[i].$1,
-                            size: 22,
+                            size: 21,
                             color: currentIndex == i
                                 ? AppColors.brand
                                 : AppColors.textSecondary,
@@ -635,7 +632,7 @@ class _PortalBottomNavBar extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 10.5,
                             fontWeight: currentIndex == i
                                 ? FontWeight.w700
                                 : FontWeight.w500,

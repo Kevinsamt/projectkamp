@@ -70,7 +70,7 @@ class HomeTab extends StatelessWidget {
             PortalTopBar(
               onNotificationsTap: () => openNotificationsPage(
                 context,
-                onOpenProfile: () => onNavigateTab(4),
+                onOpenProfile: () => onNavigateTab(5),
               ),
             ),
           Expanded(
@@ -137,7 +137,7 @@ class HomeTab extends StatelessWidget {
             child: PortalTopBar(
               onNotificationsTap: () => openNotificationsPage(
                 context,
-                onOpenProfile: () => onNavigateTab(4),
+                onOpenProfile: () => onNavigateTab(5),
               ),
             ),
           ),
@@ -232,7 +232,7 @@ class _DesktopProfileSidebar extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton(
-                    onPressed: () => onNavigateTab(4),
+                    onPressed: () => onNavigateTab(5),
                     child: const Text('Lihat profil'),
                   ),
                 ),
