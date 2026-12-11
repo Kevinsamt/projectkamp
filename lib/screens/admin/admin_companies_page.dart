@@ -9,6 +9,7 @@ import 'package:sambung_app/services/photo_compress_web.dart'
     as photo;
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Buka formulir tambah mitra perusahaan / MoU.
@@ -51,27 +52,18 @@ class _AdminCompaniesPageState extends State<AdminCompaniesPage> {
   }
 
   Future<void> _delete(PortalStore store, CompanyInfo company) async {
-    final ok = await showDialog<bool>(
+    final ok = await showMascotTwoStepConfirm(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Hapus perusahaan mitra?'),
-        content: Text(
+      title: 'Hapus perusahaan mitra?',
+      message:
           '"${company.name}" akan dihapus dari daftar mitra PAMAS. Lowongan yang sudah tayang tetap ada.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+      confirmQuestion: 'Yakin nih hapus perusahaan?',
+      checkLabel: 'Saya yakin ingin menghapus perusahaan mitra ini.',
+      confirmLabel: 'Hapus',
+      step1Action: MascotAction.yakin,
+      destructive: true,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
     store.deleteCompany(company.id);
     showPortalSnackBar(context, 'Perusahaan dihapus.');
   }

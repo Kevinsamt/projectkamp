@@ -8,6 +8,7 @@ import 'package:sambung_app/services/doc_picker.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/flyer_picker.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -157,27 +158,18 @@ class AdminTrainingsTab extends StatelessWidget {
     PortalStore store,
     TrainingItem training,
   ) async {
-    final ok = await showDialog<bool>(
+    final ok = await showMascotTwoStepConfirm(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Hapus kelas pelatihan?'),
-        content: Text(
+      title: 'Hapus kelas pelatihan?',
+      message:
           '"${training.title}" beserta modul & submissionnya akan dihapus dari portal.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+      confirmQuestion: 'Yakin nih hapus kelas pelatihan?',
+      checkLabel: 'Saya yakin ingin menghapus kelas pelatihan ini.',
+      confirmLabel: 'Hapus',
+      step1Action: MascotAction.yakin,
+      destructive: true,
     );
-    if (ok != true || !context.mounted) return;
+    if (!ok || !context.mounted) return;
     store.deleteTraining(training.id);
     showPortalSnackBar(context, 'Kelas pelatihan dihapus.');
   }

@@ -790,6 +790,17 @@ class _TrainingModulePageState extends State<TrainingModulePage> {
     );
     if (!ok || !mounted) return;
 
+    final confirmed = await showMascotTwoStepConfirm(
+      context: context,
+      title: 'Kirim tugas modul?',
+      message:
+          'Tugas untuk modul "${widget.module.title}" akan dikirim untuk dinilai admin/mentor.',
+      confirmQuestion: 'Yakin nih kirim tugas?',
+      checkLabel: 'Saya yakin jawaban/berkas tugas sudah siap dikirim.',
+      confirmLabel: 'Kirim Tugas',
+    );
+    if (!confirmed || !mounted) return;
+
     setState(() => _submitting = true);
     final picked = _pickedFile;
     final err = await store.submitTrainingTask(

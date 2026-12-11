@@ -215,7 +215,7 @@ class _ApplyJobSheetState extends State<_ApplyJobSheet> {
                           ),
                         ),
                         child: const Text(
-                          'Kirim Lamaran',
+                          'Lanjut Konfirmasi',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,

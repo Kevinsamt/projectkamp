@@ -5,6 +5,7 @@ import 'package:sambung_app/screens/job_form_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/admin_job_widgets.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Admin mengunggah lowongan; langsung tayang sebagai lowongan resmi.
@@ -186,25 +187,17 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
     PortalStore store,
     JobItem job,
   ) async {
-    final ok = await showDialog<bool>(
+    final ok = await showMascotTwoStepConfirm(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Hapus lowongan?'),
-        content: Text('"${job.title}" akan dihapus dari portal.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+      title: 'Hapus lowongan?',
+      message: '"${job.title}" akan dihapus dari portal.',
+      confirmQuestion: 'Yakin nih hapus lowongan?',
+      checkLabel: 'Saya yakin ingin menghapus lowongan ini.',
+      confirmLabel: 'Hapus',
+      step1Action: MascotAction.yakin,
+      destructive: true,
     );
-    if (ok != true || !context.mounted) return;
+    if (!ok || !context.mounted) return;
     store.deleteJob(job.id);
     showPortalSnackBar(context, 'Lowongan dihapus.');
   }

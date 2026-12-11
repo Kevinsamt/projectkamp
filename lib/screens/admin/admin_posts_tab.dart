@@ -3,6 +3,7 @@ import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Kelola postingan anggota. Admin juga melihat postingan yang dilaporkan
@@ -97,7 +98,10 @@ class _ReportedPost extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus postingan?'),
+        title: MascotDialogTitle(
+          title: 'Hapus postingan?',
+          subtitle: MascotAction.yakin.caption,
+        ),
         content: Text(
           'Postingan ${post.authorName} akan dihapus dan penulis diberi '
           'notifikasi.',
