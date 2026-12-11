@@ -12,11 +12,17 @@ import 'package:sambung_app/widgets/portal_widgets.dart';
 class HomeTab extends StatelessWidget {
   const HomeTab({
     required this.onNavigateTab,
+    this.onOpenLamaran,
+    this.onOpenPelatihan,
+    this.onOpenUmkm,
     this.showTopBar = true,
     super.key,
   });
 
   final ValueChanged<int> onNavigateTab;
+  final VoidCallback? onOpenLamaran;
+  final VoidCallback? onOpenPelatihan;
+  final VoidCallback? onOpenUmkm;
   final bool showTopBar;
 
   @override
@@ -29,6 +35,12 @@ class HomeTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Composer(onJobsTap: () => onNavigateTab(1)),
+        const SizedBox(height: 12),
+        _QuickNavStrip(
+          onLamaranTap: onOpenLamaran,
+          onPelatihanTap: onOpenPelatihan,
+          onUmkmTap: onOpenUmkm,
+        ),
         const SizedBox(height: 18),
         Row(
           children: [
@@ -70,7 +82,7 @@ class HomeTab extends StatelessWidget {
             PortalTopBar(
               onNotificationsTap: () => openNotificationsPage(
                 context,
-                onOpenProfile: () => onNavigateTab(5),
+                onOpenProfile: () => onNavigateTab(2),
               ),
             ),
           Expanded(
@@ -89,6 +101,7 @@ class HomeTab extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(vertical: 24),
                           child: _DesktopProfileSidebar(
                             onNavigateTab: onNavigateTab,
+                            onOpenLamaran: onOpenLamaran,
                           ),
                         ),
                       ),
@@ -137,7 +150,7 @@ class HomeTab extends StatelessWidget {
             child: PortalTopBar(
               onNotificationsTap: () => openNotificationsPage(
                 context,
-                onOpenProfile: () => onNavigateTab(5),
+                onOpenProfile: () => onNavigateTab(2),
               ),
             ),
           ),
@@ -167,9 +180,13 @@ class HomeTab extends StatelessWidget {
 }
 
 class _DesktopProfileSidebar extends StatelessWidget {
-  const _DesktopProfileSidebar({required this.onNavigateTab});
+  const _DesktopProfileSidebar({
+    required this.onNavigateTab,
+    this.onOpenLamaran,
+  });
 
   final ValueChanged<int> onNavigateTab;
+  final VoidCallback? onOpenLamaran;
 
   @override
   Widget build(BuildContext context) {
@@ -226,13 +243,13 @@ class _DesktopProfileSidebar extends StatelessWidget {
                 _SidebarStatRow(
                   label: 'Lamaran dikirim',
                   value: '${store.applications.length}',
-                  onTap: () => onNavigateTab(2),
+                  onTap: onOpenLamaran,
                 ),
                 const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton(
-                    onPressed: () => onNavigateTab(5),
+                    onPressed: () => onNavigateTab(2),
                     child: const Text('Lihat profil'),
                   ),
                 ),
@@ -304,6 +321,98 @@ class _SidebarStatRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _QuickNavStrip extends StatelessWidget {
+  const _QuickNavStrip({
+    this.onLamaranTap,
+    this.onPelatihanTap,
+    this.onUmkmTap,
+  });
+
+  final VoidCallback? onLamaranTap;
+  final VoidCallback? onPelatihanTap;
+  final VoidCallback? onUmkmTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (
+        key: const Key('quick-nav-lamaran'),
+        icon: Icons.description_outlined,
+        label: 'Lamaran',
+        color: AppColors.brand,
+        bg: AppColors.brandSoft,
+        onTap: onLamaranTap,
+      ),
+      (
+        key: const Key('quick-nav-pelatihan'),
+        icon: Icons.menu_book_outlined,
+        label: 'Pelatihan',
+        color: AppColors.teal,
+        bg: AppColors.tealSoft,
+        onTap: onPelatihanTap,
+      ),
+      (
+        key: const Key('quick-nav-umkm'),
+        icon: Icons.storefront_outlined,
+        label: 'UMKM',
+        color: AppColors.amber,
+        bg: AppColors.amberSoft,
+        onTap: onUmkmTap,
+      ),
+    ];
+
+    return Row(
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: InkWell(
+              key: items[i].key,
+              onTap: items[i].onTap,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
+                decoration: portalCardDecoration(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: items[i].bg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        items[i].icon,
+                        size: 20,
+                        color: items[i].color,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      items[i].label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

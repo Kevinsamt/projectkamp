@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sambung_app/main.dart';
 import 'package:sambung_app/screens/umkm_tab.dart';
+import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/widgets/mascot_sprite.dart';
 
 void main() {
@@ -117,5 +119,26 @@ void main() {
     expect(find.text('IN BUILDING'), findsOneWidget);
     expect(find.text('Halaman UMKM Sedang Dibangun'), findsOneWidget);
     expect(find.text('Ayo Borong UMKM Ini!'), findsOneWidget);
+  });
+
+  testWidgets('Navbar ringkas 3 tab & shortcut Lamaran/Pelatihan/UMKM di bawah postingan', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store, showLanding: false));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('quick-nav-lamaran')), findsOneWidget);
+    expect(find.byKey(const Key('quick-nav-pelatihan')), findsOneWidget);
+    expect(find.byKey(const Key('quick-nav-umkm')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('quick-nav-umkm')));
+    await tester.pumpAndSettle();
+    expect(find.text('Halaman UMKM Sedang Dibangun'), findsOneWidget);
   });
 }

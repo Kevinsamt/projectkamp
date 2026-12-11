@@ -356,11 +356,80 @@ class _PortalShellState extends State<PortalShell> {
   static const _navTabs = [
     (Icons.home_outlined, Icons.home_rounded, 'Beranda'),
     (Icons.work_outline_rounded, Icons.work_rounded, 'Lowongan'),
-    (Icons.description_outlined, Icons.description_rounded, 'Lamaran'),
-    (Icons.menu_book_outlined, Icons.menu_book_rounded, 'Pelatihan'),
-    (Icons.storefront_outlined, Icons.storefront_rounded, 'UMKM'),
     (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
   ];
+
+  void _openPortalSubpage({
+    required String title,
+    required Widget Function(BuildContext, PortalStore, PortalUser?) builder,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => Builder(
+          builder: (innerCtx) {
+            final store = PortalScope.of(innerCtx);
+            return Scaffold(
+              backgroundColor: AppColors.background,
+              appBar: AppBar(
+                backgroundColor: AppColors.surface,
+                surfaceTintColor: Colors.transparent,
+                title: Text(title, style: headingStyle(18)),
+                bottom: const PreferredSize(
+                  preferredSize: Size.fromHeight(1),
+                  child: Divider(height: 1, color: AppColors.divider),
+                ),
+              ),
+              body: builder(innerCtx, store, store.currentUser),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openLamaran() => _openPortalSubpage(
+    title: 'Lamaran Saya',
+    builder: (ctx, store, user) => user == null
+        ? const GuestPrompt(
+            title: 'Lamaran Saya',
+            message:
+                'Masuk untuk mengirim lamaran dan memantau progres seleksi.',
+            icon: Icons.description_outlined,
+          )
+        : ApplicationsTab(
+            applications: store.applications,
+            onBrowseJobs: () {
+              Navigator.of(ctx).pop();
+              _selectTab(1);
+            },
+            onOpenJob: (job) => openJobDetailPage(
+              context: ctx,
+              job: job,
+              savedJobIds: store.savedJobIds,
+              appliedJobIds: store.appliedJobIds,
+              onToggleSave: _toggleSave,
+              onApplyJob: _applyJob,
+            ),
+          ),
+  );
+
+  void _openPelatihan() => _openPortalSubpage(
+    title: 'Pelatihan',
+    builder: (ctx, store, user) => user == null
+        ? const GuestPrompt(
+            title: 'Pelatihan',
+            message:
+                'Masuk sebagai anggota PAMAS untuk melihat pelatihan & '
+                'kelas yang tersedia.',
+            icon: Icons.menu_book_outlined,
+          )
+        : TrainingTab(trainings: store.trainings),
+  );
+
+  void _openUmkm() => _openPortalSubpage(
+    title: 'UMKM PAMAS',
+    builder: (_, _, _) => const UmkmTab(),
+  );
 
   Widget _buildTab(
     int index, {
@@ -371,7 +440,13 @@ class _PortalShellState extends State<PortalShell> {
     required Set<String> appliedIds,
     required bool isDesktop,
   }) => switch (index) {
-    0 => HomeTab(showTopBar: !isDesktop, onNavigateTab: _selectTab),
+    0 => HomeTab(
+      showTopBar: !isDesktop,
+      onNavigateTab: _selectTab,
+      onOpenLamaran: _openLamaran,
+      onOpenPelatihan: _openPelatihan,
+      onOpenUmkm: _openUmkm,
+    ),
     1 =>
       user == null
           ? const GuestPrompt(
@@ -389,37 +464,6 @@ class _PortalShellState extends State<PortalShell> {
               onToggleSave: _toggleSave,
               onApplyJob: _applyJob,
             ),
-    2 =>
-      user == null
-          ? const GuestPrompt(
-              title: 'Lamaran Saya',
-              message:
-                  'Masuk untuk mengirim lamaran dan memantau progres seleksi.',
-              icon: Icons.description_outlined,
-            )
-          : ApplicationsTab(
-              applications: store.applications,
-              onBrowseJobs: () => _selectTab(1),
-              onOpenJob: (job) => openJobDetailPage(
-                context: context,
-                job: job,
-                savedJobIds: savedIds,
-                appliedJobIds: appliedIds,
-                onToggleSave: _toggleSave,
-                onApplyJob: _applyJob,
-              ),
-            ),
-    3 =>
-      user == null
-          ? const GuestPrompt(
-              title: 'Pelatihan',
-              message:
-                  'Masuk sebagai anggota PAMAS untuk melihat pelatihan & '
-                  'kelas yang tersedia.',
-              icon: Icons.menu_book_outlined,
-            )
-          : TrainingTab(trainings: store.trainings),
-    4 => const UmkmTab(),
     _ =>
       user == null
           ? const GuestPrompt(
@@ -452,7 +496,7 @@ class _PortalShellState extends State<PortalShell> {
           PortalTopBar(
             onNotificationsTap: () => openNotificationsPage(
               context,
-              onOpenProfile: () => _selectTab(5),
+              onOpenProfile: () => _selectTab(2),
             ),
             center: Wrap(
               alignment: WrapAlignment.center,
@@ -609,7 +653,7 @@ class _PortalBottomNavBar extends StatelessWidget {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
+                            horizontal: 14,
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
@@ -620,7 +664,7 @@ class _PortalBottomNavBar extends StatelessWidget {
                           ),
                           child: Icon(
                             currentIndex == i ? _items[i].$2 : _items[i].$1,
-                            size: 21,
+                            size: 22,
                             color: currentIndex == i
                                 ? AppColors.brand
                                 : AppColors.textSecondary,
@@ -632,7 +676,7 @@ class _PortalBottomNavBar extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 11,
                             fontWeight: currentIndex == i
                                 ? FontWeight.w700
                                 : FontWeight.w500,
