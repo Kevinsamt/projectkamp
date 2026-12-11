@@ -211,26 +211,7 @@ class _JobsTabState extends State<JobsTab> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              MascotStatusBanner(
-                action: MascotAction.umkm,
-                title: 'Ayo dukung UMKM & mitra PAMAS!',
-                subtitle:
-                    'Temukan peluang karier resmi dan kenali produk mitra yang bekerja sama dengan PAMAS.',
-                mascotSize: 54,
-                trailing: TextButton(
-                  onPressed: () => openCompaniesListPage(
-                    context: context,
-                    jobs: widget.jobs,
-                    savedJobIds: widget.savedJobIds,
-                    appliedJobIds: widget.appliedJobIds,
-                    onToggleSave: widget.onToggleSave,
-                    onApplyJob: widget.onApplyJob,
-                  ),
-                  child: const Text('Lihat Mitra'),
-                ),
-              ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Container(
                 padding: EdgeInsets.all(isDesktop ? 16 : 12),
                 decoration: portalCardDecoration(),
