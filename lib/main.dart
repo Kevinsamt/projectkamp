@@ -132,9 +132,11 @@ class _RootViewState extends State<_RootView> {
       key: const ValueKey('portal'),
       initialIndex: _entry == PortalEntry.lowongan ? 1 : 0,
       onLogout: widget.store.signOut,
-      onShowInfo: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const AboutPamasPage()),
-      ),
+      onShowInfo: widget.showLanding
+          ? () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const AboutPamasPage()))
+          : null,
     );
   }
 }
@@ -449,8 +451,10 @@ class _PortalShellState extends State<PortalShell> {
               context,
               onOpenProfile: () => _selectTab(4),
             ),
-            center: Row(
-              mainAxisSize: MainAxisSize.min,
+            center: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 4,
+              runSpacing: 2,
               children: [
                 for (var i = 0; i < _navTabs.length; i++)
                   _DesktopTopNavItem(
@@ -515,10 +519,7 @@ class _PortalShellState extends State<PortalShell> {
           : PortalInfoLink(onTap: widget.onShowInfo!, child: body),
       bottomNavigationBar: isDesktop
           ? null
-          : _PortalBottomNavBar(
-              currentIndex: _currentIndex,
-              onTap: _selectTab,
-            ),
+          : _PortalBottomNavBar(currentIndex: _currentIndex, onTap: _selectTab),
     );
   }
 }

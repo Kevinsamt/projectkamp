@@ -135,13 +135,6 @@ class _JobDetailPageState extends State<JobDetailPage> {
               ],
             ),
           ),
-          if (decodeBase64Image(job.flyerData) case final flyer?) ...[
-            const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              child: Image.memory(flyer, width: double.infinity, fit: BoxFit.cover),
-            ),
-          ],
           if (company != null) ...[
             const SizedBox(height: 16),
             InkWell(

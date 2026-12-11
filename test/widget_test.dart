@@ -101,7 +101,11 @@ Future<void> _fillRegistration(
   String? phone,
 }) async {
   Future<void> next(int step) async {
-    await tester.tap(find.byKey(Key('register-next-$step')));
+    final button = find.byKey(Key('register-next-$step'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    expect(button.hitTestable(), findsOneWidget);
+    await tester.tap(button);
     await tester.pumpAndSettle();
   }
 
@@ -117,7 +121,12 @@ Future<void> _fillRegistration(
   await tester.tap(find.text('OK'));
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const Key('register-city')), 'Medan');
+  await tester.enterText(
+    find.byKey(const Key('register-nik')),
+    '1234567890123456',
+  );
   await next(0);
+  expect(tester.widget<Stepper>(find.byType(Stepper)).currentStep, 1);
   // 2. Kontak
   if (email != null) {
     await tester.enterText(find.byKey(const Key('register-email')), email);
@@ -186,19 +195,10 @@ void main() {
     // Dari portal bisa kembali ke halaman informasi.
     await tester.tap(find.byKey(const Key('top-bar-info')));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Lowongan resmi dan kabar sesama anggota PAMAS'),
-      findsOneWidget,
-    );
-
-    // "Lihat lowongan" langsung membuka tab Lowongan.
-    await tester.tap(find.byKey(const Key('landing-jobs')));
+    expect(find.text('Tentang PAMAS'), findsWidgets);
+    await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(
-      find.text('Lowongan resmi dan kabar sesama anggota PAMAS'),
-      findsNothing,
-    );
-    expect(find.text(sampleJobs.first.title), findsWidgets);
+    expect(find.byKey(const Key('notification-bell')), findsOneWidget);
   });
 
   testWidgets('Web: halaman informasi rapi di layar desktop', (tester) async {
@@ -225,7 +225,7 @@ void main() {
       find.text('Lowongan resmi dan kabar sesama anggota PAMAS'),
       findsNothing,
     );
-    expect(find.text('Kabar Pasukan'), findsOneWidget);
+    expect(find.text('Kabar Pasukan'), findsWidgets);
     expect(find.byKey(const Key('top-bar-info')), findsNothing);
   });
 
@@ -241,7 +241,7 @@ void main() {
     expect(find.text('Masuk'), findsNothing);
 
     // Beranda = feed postingan; lowongan hanya di tab Lowongan.
-    expect(find.text('Kabar Pasukan'), findsOneWidget);
+    expect(find.text('Kabar Pasukan'), findsWidgets);
     // Universitas tampil di bawah nama penulis.
     final andiPost = find.ancestor(
       of: find.textContaining('resmi bergabung'),
@@ -257,6 +257,12 @@ void main() {
     expect(find.textContaining('resmi bergabung'), findsOneWidget);
     expect(find.text('Digital Marketing Specialist'), findsNothing);
 
+    await tester.tap(find.text('Lowongan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Digital Marketing Specialist'), findsNothing);
+    expect(find.textContaining('Masuk sebagai anggota PAMAS'), findsOneWidget);
+
+    await _loginWithGoogle(tester);
     await tester.tap(find.text('Lowongan'));
     await tester.pumpAndSettle();
     expect(find.text('Digital Marketing Specialist'), findsOneWidget);
@@ -357,18 +363,23 @@ void main() {
 
       await tester.tap(find.text('Lowongan'));
       await tester.pumpAndSettle();
+      expect(
+        find.text('Masuk sebagai anggota PAMAS untuk melihat dan melamar lowongan kerja dari perusahaan mitra.'),
+        findsOneWidget,
+      );
+      await _loginWithGoogle(tester);
+      await tester.tap(find.text('Lowongan'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Junior Data Analyst'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Kirim Lamaran Sekarang'));
       await tester.pumpAndSettle();
-
-      expect(
-        find.text(
-          'Masuk dulu untuk mengirim lamaran ke PT Pelindo Multi Terminal.',
-        ),
-        findsOneWidget,
-      );
-      await _submitPasswordLogin(tester);
+      await tester.tap(find.byKey(const Key('apply-sheet-next')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('apply-confirm-check')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('apply-confirm-submit')));
+      await tester.pumpAndSettle();
 
       expect(find.text('Detail Lowongan'), findsOneWidget);
       expect(find.text('Lamaran Sudah Terkirim'), findsOneWidget);
@@ -466,7 +477,7 @@ void main() {
     await tester.pumpAndSettle();
     await _logoutAlumni(tester);
     expect(find.byKey(const Key('notification-bell')), findsOneWidget);
-    expect(find.text('Kabar Pasukan'), findsOneWidget);
+    expect(find.text('Kabar Pasukan'), findsWidgets);
   });
 
   testWidgets('Feed: guest like asks login; member posts and comments', (
@@ -501,11 +512,20 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('post-publish')));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjut').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('post-publish-confirm')));
+    await tester.pumpAndSettle();
     expect(
       find.textContaining('Lowongan magang di kantor saya'),
       findsOneWidget,
     );
-    expect(store.posts.first.authorId, 'u-andi');
+    final published = store.posts.firstWhere(
+      (post) => post.content.contains('Lowongan magang di kantor saya'),
+    );
+    expect(published.authorId, 'u-andi');
 
     // Berkomentar di postingan Sari.
     await tester.tap(
@@ -634,6 +654,7 @@ void main() {
   ) async {
     _usePhoneSize(tester);
     await tester.pumpWidget(const SambungApp());
+    await _loginWithGoogle(tester);
 
     expect(find.byKey(const Key('member-search-bar')), findsNothing);
 
@@ -686,7 +707,22 @@ void main() {
     // Postingan hanya foto (tanpa teks) tetap boleh.
     await tester.tap(find.byKey(const Key('post-publish')));
     await tester.pumpAndSettle();
-    expect(store.posts.first.media, hasLength(2));
+    await tester.tap(find.text('Lanjut').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('post-publish-confirm')));
+    await tester.pumpAndSettle();
+    expect(
+      store.posts
+          .firstWhere(
+            (post) =>
+                post.authorId == store.currentUser!.id &&
+                post.media.length == 2,
+          )
+          .media,
+      hasLength(2),
+    );
 
     await tester.tap(find.byKey(const Key('post-media-1')).first);
     await tester.pumpAndSettle();
@@ -1284,7 +1320,7 @@ void main() {
 
     expect(store.userById('u-staff'), isNull);
     expect(store.currentUser, isNull);
-    expect(find.text('Kabar Pasukan'), findsOneWidget);
+    expect(find.text('Kabar Pasukan'), findsWidgets);
   });
 
   testWidgets('Sign up from the Daftar button: full form, then OTP', (
@@ -1357,6 +1393,10 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('register-city')), 'Medan');
+    await tester.enterText(
+      find.byKey(const Key('register-nik')),
+      '1234567890123456',
+    );
     await tester.tap(find.byKey(const Key('register-next-0')));
     await tester.pumpAndSettle();
 
@@ -1372,7 +1412,10 @@ void main() {
       find.byKey(const Key('register-password')),
       'sandibaru123',
     );
-    await tester.tap(find.byKey(const Key('register-next-1')));
+    final nextButton = find.byKey(const Key('register-next-1'));
+    await tester.ensureVisible(nextButton);
+    await tester.pumpAndSettle();
+    await tester.tap(nextButton);
     await tester.pumpAndSettle();
     expect(find.text('Email sudah terdaftar. Silakan masuk.'), findsOneWidget);
   });

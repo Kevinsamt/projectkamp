@@ -34,6 +34,12 @@ void main() {
             200,
           );
         }
+        if (req.method == 'GET' && req.url.path == '/api/auth/me') {
+          return http.Response(
+            jsonEncode({'user': sampleUsers.first.toJson()}),
+            200,
+          );
+        }
         if (req.method == 'PATCH' && req.url.path == '/api/users/u-andi') {
           final body = jsonDecode(req.body) as Map<String, dynamic>;
           savedRoles['u-andi'] = '${body['role']}';
@@ -56,8 +62,15 @@ void main() {
       );
       expect(admin.user?.isAdmin, true);
 
+      for (var i = 0; i < 100 && store.userById('u-andi') == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(store.userById('u-andi'), isNotNull);
+
       store.setRole('u-andi', UserRole.staff);
-      await Future<void>.delayed(Duration.zero);
+      for (var i = 0; i < 100 && !savedRoles.containsKey('u-andi'); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
 
       expect(store.userById('u-andi')?.role, UserRole.staff);
       expect(savedRoles['u-andi'], 'staff');

@@ -231,13 +231,14 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
           Align(
             alignment: Alignment.centerLeft,
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
-                    color: isWhatsApp ? AppColors.emeraldSoft : AppColors.blueSoft,
+                    color: isWhatsApp
+                        ? AppColors.emeraldSoft
+                        : AppColors.blueSoft,
                     borderRadius: BorderRadius.circular(AppRadius.card),
                   ),
                   child: Icon(
@@ -247,35 +248,40 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.brandSoft,
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: AppColors.brandBorder),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const MascotSprite(
-                        action: MascotAction.pleaseWait,
-                        size: 44,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        _verifying
-                            ? 'Memeriksa kode...'
-                            : 'Menunggu kode OTP...',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.brand,
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.brandSoft,
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      border: Border.all(color: AppColors.brandBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        const MascotSprite(
+                          action: MascotAction.pleaseWait,
+                          size: 44,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _verifying
+                                ? 'Memeriksa kode...'
+                                : 'Menunggu kode OTP...',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.brand,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
