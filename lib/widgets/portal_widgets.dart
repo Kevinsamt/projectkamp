@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 
 /// Kartu hero "glass": latar gradien merek→teal dengan glow radial lembut, lalu
 /// panel putih transparan (faux-glass, tanpa BackdropFilter agar ringan di web).
@@ -991,12 +992,54 @@ class TrainingBannerCard extends StatelessWidget {
   }
 }
 
-void showPortalSnackBar(BuildContext context, String message) {
+MascotAction _inferSnackMascot(String message) {
+  final lower = message.toLowerCase();
+  if (lower.contains('berhasil') ||
+      lower.contains('tersimpan') ||
+      lower.contains('dikirim') ||
+      lower.contains('ditambahkan') ||
+      lower.contains('diterima') ||
+      lower.contains('disetujui') ||
+      lower.contains('selesai')) {
+    return MascotAction.horay;
+  }
+  if (lower.contains('gagal') ||
+      lower.contains('ditolak') ||
+      lower.contains('melewati') ||
+      lower.contains('tidak') ||
+      lower.contains('batal') ||
+      lower.contains('hapus') ||
+      lower.contains('wajib') ||
+      lower.contains('salah')) {
+    return MascotAction.janganBersedih;
+  }
+  return MascotAction.semangatLompat;
+}
+
+void showPortalSnackBar(
+  BuildContext context,
+  String message, {
+  MascotAction? mascot,
+}) {
+  final action = mascot ?? _inferSnackMascot(message);
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(message),
+        content: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: MascotSprite(action: action, size: 36),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(message)),
+          ],
+        ),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.brand,
       ),

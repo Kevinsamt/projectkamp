@@ -4,6 +4,7 @@ import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Tab portal yang dituju dari halaman informasi.
@@ -322,21 +323,11 @@ class _Hero extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: AppColors.brandSoft,
-            borderRadius: BorderRadius.circular(AppRadius.control),
-            border: Border.all(color: AppColors.brandBorder),
-          ),
-          child: const Text(
-            'Portal Karier & Alumni · PAMAS Sofyan Tan',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.brand,
-            ),
-          ),
+        MascotStatusBanner(
+          action: MascotAction.selamatDatang,
+          title: 'Selamat Datang di Portal Karier & Alumni PAMAS',
+          subtitle: 'Portal resmi karier, pelatihan & kabar PAMAS Sofyan Tan',
+          mascotSize: 52,
         ),
         const SizedBox(height: 16),
         Text(

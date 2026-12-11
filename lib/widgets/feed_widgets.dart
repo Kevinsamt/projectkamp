@@ -5,6 +5,7 @@ import 'package:sambung_app/screens/member_search_page.dart';
 import 'package:sambung_app/services/media_service.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/media_widgets.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:sambung_app/widgets/report_dialog.dart';
@@ -207,9 +208,11 @@ class _CreatePostPageState extends State<CreatePostPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: Text(
-          isAnnouncement ? 'Publikasikan pengumuman?' : 'Publikasikan postingan?',
-          style: headingStyle(17),
+        title: MascotDialogTitle(
+          title: isAnnouncement
+              ? 'Publikasikan pengumuman?'
+              : 'Publikasikan postingan?',
+          subtitle: MascotAction.yakin.caption,
         ),
         content: Text(
           isAnnouncement
@@ -564,7 +567,10 @@ class _FeedPostCardState extends State<FeedPostCard> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus postingan?'),
+        title: MascotDialogTitle(
+          title: 'Hapus postingan?',
+          subtitle: MascotAction.yakin.caption,
+        ),
         content: const Text('Postingan akan dihapus dari Beranda.'),
         actions: [
           TextButton(

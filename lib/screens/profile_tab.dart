@@ -7,6 +7,7 @@ import 'package:sambung_app/screens/cv_page.dart';
 import 'package:sambung_app/screens/support_chat_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:sambung_app/widgets/profile_details.dart';
 
@@ -124,6 +125,8 @@ class ProfileTab extends StatelessWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    const MascotSprite(action: MascotAction.lambai, size: 54),
                   ],
                 ),
               ),

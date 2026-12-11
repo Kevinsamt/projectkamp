@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 
 /// Gelembung satu pesan chat. [mine] menentukan sisi (kanan) & warna.
 class ChatBubble extends StatelessWidget {
@@ -130,7 +131,10 @@ class _ChatComposerState extends State<ChatComposer> {
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: AppColors.surface,
-          title: const Text('Kirim pesan ini?'),
+          title: MascotDialogTitle(
+            title: 'Kirim pesan ini?',
+            subtitle: MascotAction.yakin.caption,
+          ),
           content: Text(
             text,
             style: const TextStyle(fontSize: 14, height: 1.35),

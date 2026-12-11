@@ -4,6 +4,7 @@ import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Beranda: feed postingan anggota PAMAS (gaya LinkedIn). Lowongan kerja ada
@@ -46,10 +47,9 @@ class HomeTab extends StatelessWidget {
             decoration: portalCardDecoration(),
             child: Column(
               children: [
-                const Icon(
-                  Icons.forum_outlined,
-                  size: 32,
-                  color: AppColors.textMuted,
+                const MascotSprite(
+                  action: MascotAction.semangatLompat,
+                  size: 74,
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -217,6 +217,8 @@ class _DesktopProfileSidebar extends StatelessWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 6),
+                    const MascotSprite(action: MascotAction.lambai, size: 42),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -293,14 +295,32 @@ class _MobileGlassHero extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            greeting,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: headingStyle(17),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      greeting,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: headingStyle(17),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(subtitle, style: bodyMutedStyle(size: 12.5)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              MascotSprite(
+                action: user == null
+                    ? MascotAction.selamatDatang
+                    : MascotAction.lambai,
+                size: 54,
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text(subtitle, style: bodyMutedStyle(size: 12.5)),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -480,6 +500,11 @@ class _Composer extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
+              const SizedBox(width: 8),
+              const MascotSprite(
+                action: MascotAction.semangatLompat,
+                size: 40,
               ),
             ],
           ),

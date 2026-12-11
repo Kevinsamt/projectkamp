@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:sambung_app/services/otp_service.dart';
 import 'package:sambung_app/services/whatsapp_bot_otp_service.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -229,18 +230,55 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
         children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: isWhatsApp ? AppColors.emeraldSoft : AppColors.blueSoft,
-                borderRadius: BorderRadius.circular(AppRadius.card),
-              ),
-              child: Icon(
-                isWhatsApp ? Icons.chat_rounded : Icons.mail_rounded,
-                color: isWhatsApp ? AppColors.emerald : AppColors.blue,
-                size: 28,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: isWhatsApp ? AppColors.emeraldSoft : AppColors.blueSoft,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                  ),
+                  child: Icon(
+                    isWhatsApp ? Icons.chat_rounded : Icons.mail_rounded,
+                    color: isWhatsApp ? AppColors.emerald : AppColors.blue,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.brandSoft,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: AppColors.brandBorder),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const MascotSprite(
+                        action: MascotAction.pleaseWait,
+                        size: 44,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _verifying
+                            ? 'Memeriksa kode...'
+                            : 'Menunggu kode OTP...',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.brand,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 18),

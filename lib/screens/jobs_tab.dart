@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/job_form_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_navigation.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
@@ -210,7 +211,26 @@ class _JobsTabState extends State<JobsTab> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+              MascotStatusBanner(
+                action: MascotAction.umkm,
+                title: 'Ayo dukung UMKM & mitra PAMAS!',
+                subtitle:
+                    'Temukan peluang karier resmi dan kenali produk mitra yang bekerja sama dengan PAMAS.',
+                mascotSize: 54,
+                trailing: TextButton(
+                  onPressed: () => openCompaniesListPage(
+                    context: context,
+                    jobs: widget.jobs,
+                    savedJobIds: widget.savedJobIds,
+                    appliedJobIds: widget.appliedJobIds,
+                    onToggleSave: widget.onToggleSave,
+                    onApplyJob: widget.onApplyJob,
+                  ),
+                  child: const Text('Lihat Mitra'),
+                ),
+              ),
+              const SizedBox(height: 14),
               Container(
                 padding: EdgeInsets.all(isDesktop ? 16 : 12),
                 decoration: portalCardDecoration(),
@@ -427,10 +447,9 @@ class _JobsTabState extends State<JobsTab> {
                     decoration: portalCardDecoration(),
                     child: Column(
                       children: [
-                        const Icon(
-                          Icons.work_off_outlined,
-                          size: 36,
-                          color: AppColors.textMuted,
+                        const MascotSprite(
+                          action: MascotAction.janganBersedih,
+                          size: 76,
                         ),
                         const SizedBox(height: 10),
                         Text('Lowongan tidak ditemukan', style: headingStyle(16)),

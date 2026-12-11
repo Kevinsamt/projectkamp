@@ -5,6 +5,7 @@ import 'package:sambung_app/screens/register_page.dart';
 import 'package:sambung_app/services/otp_service.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Pastikan pengguna sudah login. Tamu akan dibawa ke [LoginScreen];
@@ -261,17 +262,31 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      RichText(
-                        text: TextSpan(
-                          style: headingStyle(32),
-                          children: const [
-                            TextSpan(text: 'Masuk ke\nportal PAMAS'),
-                            TextSpan(
-                              text: '.',
-                              style: TextStyle(color: AppColors.brand),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: RichText(
+                              text: TextSpan(
+                                style: headingStyle(32),
+                                children: const [
+                                  TextSpan(text: 'Masuk ke\nportal PAMAS'),
+                                  TextSpan(
+                                    text: '.',
+                                    style: TextStyle(color: AppColors.brand),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 10),
+                          MascotSprite(
+                            action: _submittingPassword
+                                ? MascotAction.pleaseWait
+                                : MascotAction.selamatDatang,
+                            size: 68,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 10),
                       Text(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Konfirmasi + alasan wajib sebelum menarik kembali lamaran (aturan 7.3).
@@ -16,7 +17,11 @@ Future<void> _confirmWithdraw(
     context: context,
     builder: (ctx) => AlertDialog(
       backgroundColor: AppColors.surface,
-      title: Text('Tarik kembali lamaran?', style: headingStyle(17)),
+      title: MascotDialogTitle(
+        title: 'Tarik kembali lamaran?',
+        subtitle: MascotAction.yakin.caption,
+        action: MascotAction.yakin,
+      ),
       content: Form(
         key: formKey,
         child: Column(
@@ -122,10 +127,9 @@ class ApplicationsTab extends StatelessWidget {
                   decoration: portalCardDecoration(),
                   child: Column(
                     children: [
-                      const Icon(
-                        Icons.description_outlined,
-                        size: 38,
-                        color: AppColors.textMuted,
+                      const MascotSprite(
+                        action: MascotAction.janganBersedih,
+                        size: 76,
                       ),
                       const SizedBox(height: 10),
                       Text('Belum ada lamaran aktif', style: headingStyle(16)),
@@ -290,6 +294,27 @@ class _ApplicationCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (isRejected) ...[
+              const SizedBox(height: 12),
+              const MascotStatusBanner(
+                action: MascotAction.janganBersedih,
+                title: 'Jangan bersedih, tetap semangat!',
+                subtitle:
+                    'Masih banyak peluang karier resmi lainnya yang menunggu kamu.',
+                mascotSize: 44,
+              ),
+            ] else if (isAccepted) ...[
+              const SizedBox(height: 12),
+              const MascotStatusBanner(
+                action: MascotAction.horay,
+                title: 'Horay! Lamaran diterima!',
+                subtitle:
+                    'Selamat atas pencapaianmu, siapkan langkah terbaik berikutnya.',
+                mascotSize: 44,
+                backgroundColor: AppColors.emeraldSoft,
+                borderColor: Color(0xFFA7F3D0),
+              ),
+            ],
             if (application.stepIndex < 3) ...[
               const SizedBox(height: 14),
               Wrap(

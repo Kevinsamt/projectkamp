@@ -5,6 +5,7 @@ import 'package:sambung_app/services/otp_service.dart';
 import 'package:sambung_app/services/whatsapp_bot_otp_service.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Pengaturan akun untuk semua peran.
@@ -612,7 +613,10 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
         normalizePhone(PortalScope.read(context).currentUser?.whatsapp ?? '')
             .isNotEmpty;
     return AlertDialog(
-      title: Text(widget.title),
+      title: MascotDialogTitle(
+        title: widget.title,
+        subtitle: MascotAction.yakin.caption,
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

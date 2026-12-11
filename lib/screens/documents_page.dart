@@ -5,6 +5,7 @@ import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/doc_picker.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -88,7 +89,10 @@ class _DocumentsPageState extends State<DocumentsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus dokumen?'),
+        title: MascotDialogTitle(
+          title: 'Hapus dokumen?',
+          subtitle: MascotAction.yakin.caption,
+        ),
         content: Text('"${doc.title}" akan dihapus dari profilmu.'),
         actions: [
           TextButton(
@@ -455,11 +459,7 @@ class _DocTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (loading)
-            const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+            const MascotSprite(action: MascotAction.pleaseWait, size: 32)
           else
             TextButton(
               onPressed: onOpen,

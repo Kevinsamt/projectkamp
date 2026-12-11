@@ -7,6 +7,7 @@ import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/services/doc_picker.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -501,7 +502,10 @@ class TrainingDetailPage extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: Text('Daftar pelatihan?', style: headingStyle(17)),
+        title: const MascotDialogTitle(
+          title: 'Daftar pelatihan?',
+          action: MascotAction.semangatLompat,
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -545,7 +549,10 @@ class TrainingDetailPage extends StatelessWidget {
         return StatefulBuilder(
           builder: (ctx, setLocal) => AlertDialog(
             backgroundColor: AppColors.surface,
-            title: Text('Verifikasi pendaftaran', style: headingStyle(17)),
+            title: MascotDialogTitle(
+              title: 'Verifikasi pendaftaran',
+              subtitle: MascotAction.yakin.caption,
+            ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -601,7 +608,10 @@ class TrainingDetailPage extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: Text('Batalkan pendaftaran?', style: headingStyle(17)),
+        title: MascotDialogTitle(
+          title: 'Batalkan pendaftaran?',
+          subtitle: MascotAction.yakin.caption,
+        ),
         content: Text(
           'Pendaftaran Anda di "${item.title}" akan dibatalkan.',
           style: bodyMutedStyle(size: 13),
