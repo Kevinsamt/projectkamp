@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
-import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -186,85 +185,67 @@ class _DesktopProfileSidebar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GlassHeroCard(
-          padding: const EdgeInsets.all(18),
-          child: user == null
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        if (user != null) ...[
+          GlassHeroCard(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Text('Selamat datang di PAMAS', style: headingStyle(16)),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Masuk untuk melamar lowongan resmi dan berbagi kabar dengan alumni.',
-                      style: bodyMutedStyle(size: 12.5),
-                    ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: () => openLoginScreen(context),
-                        child: const Text('Masuk / Daftar'),
-                      ),
-                    ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        InitialsAvatar(name: user.name, size: 46),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                user.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: headingStyle(15),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                user.university.isEmpty
-                                    ? user.role.label
-                                    : user.university,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: bodyMutedStyle(size: 12),
-                              ),
-                            ],
+                    InitialsAvatar(name: user.name, size: 46),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: headingStyle(15),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    const Divider(height: 1, color: AppColors.divider),
-                    const SizedBox(height: 12),
-                    _SidebarStatRow(
-                      label: 'Lowongan tersimpan',
-                      value: '${store.savedJobIds.length}',
-                      onTap: () => onNavigateTab(1),
-                    ),
-                    const SizedBox(height: 8),
-                    _SidebarStatRow(
-                      label: 'Lamaran dikirim',
-                      value: '${store.applications.length}',
-                      onTap: () => onNavigateTab(2),
-                    ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: () => onNavigateTab(4),
-                        child: const Text('Lihat profil'),
+                          const SizedBox(height: 2),
+                          Text(
+                            user.university.isEmpty
+                                ? user.role.label
+                                : user.university,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: bodyMutedStyle(size: 12),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-        ),
-        const SizedBox(height: 14),
+                const SizedBox(height: 14),
+                const Divider(height: 1, color: AppColors.divider),
+                const SizedBox(height: 12),
+                _SidebarStatRow(
+                  label: 'Lowongan tersimpan',
+                  value: '${store.savedJobIds.length}',
+                  onTap: () => onNavigateTab(1),
+                ),
+                const SizedBox(height: 8),
+                _SidebarStatRow(
+                  label: 'Lamaran dikirim',
+                  value: '${store.applications.length}',
+                  onTap: () => onNavigateTab(2),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () => onNavigateTab(4),
+                    child: const Text('Lihat profil'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
         Container(
           padding: const EdgeInsets.all(16),
           decoration: portalCardDecoration(),
