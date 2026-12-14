@@ -590,11 +590,11 @@ class _Dashboard extends StatelessWidget {
                     ),
                   ),
                   _QuickAction(
-                    icon: Icons.history_rounded,
+                    icon: Icons.insights_rounded,
                     color: AppColors.blue,
-                    title: 'Log aktivitas',
+                    title: 'Dashboard log aktivitas',
                     subtitle:
-                        'Riwayat login, logout, ubah sandi/WA/email & aktivitas',
+                        'Pergerakan masuk/keluar pengguna per tanggal & riwayat',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const AdminLogsPage(),
