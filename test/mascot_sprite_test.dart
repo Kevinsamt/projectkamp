@@ -119,8 +119,8 @@ void main() {
 
     expect(find.text('UMKM PAMAS'), findsOneWidget);
     expect(find.text('IN BUILDING'), findsOneWidget);
-    expect(find.text('Halaman UMKM Sedang Dibangun'), findsOneWidget);
-    expect(find.text('Ayo Borong UMKM Ini!'), findsOneWidget);
+    expect(find.text('Etalase UMKM Segera Hadir'), findsOneWidget);
+    expect(find.text('Dukung Usaha Alumni PAMAS'), findsOneWidget);
   });
 
   testWidgets('Navbar ringkas 3 tab & shortcut Lamaran/Pelatihan/UMKM di bawah postingan', (
@@ -141,7 +141,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('quick-nav-umkm')));
     await tester.pumpAndSettle();
-    expect(find.text('Halaman UMKM Sedang Dibangun'), findsOneWidget);
+    expect(find.text('Etalase UMKM Segera Hadir'), findsOneWidget);
   });
 
   testWidgets('AdminShell mobile navbar ringkas 3 tab & 3 shortcut di Dasbor', (

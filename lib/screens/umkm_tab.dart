@@ -5,8 +5,8 @@ import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
-/// Halaman UMKM PAMAS yang saat ini masih dalam tahap pembangunan (`In Building`),
-/// menampilkan animasi maskot chibi mengendarai crane serta banner dukungan UMKM.
+/// Halaman UMKM PAMAS yang masih dalam tahap penyusunan (`In Building`),
+/// menampilkan animasi tower crane chibi dan ringkasan fitur yang disiapkan.
 class UmkmTab extends StatelessWidget {
   const UmkmTab({super.key});
 
@@ -36,7 +36,7 @@ class UmkmTab extends StatelessWidget {
                         Text('UMKM PAMAS', style: headingStyle(24)),
                         const SizedBox(height: 4),
                         Text(
-                          'Etalase produk dan usaha karya alumni serta mitra PAMAS.',
+                          'Lapak usaha, produk lokal, dan jasa karya alumni serta mitra PAMAS.',
                           style: bodyMutedStyle(size: 13),
                         ),
                       ],
@@ -85,7 +85,7 @@ class UmkmTab extends StatelessWidget {
                     const _ChibiCraneStage(),
                     const SizedBox(height: 18),
                     Text(
-                      'Halaman UMKM Sedang Dibangun',
+                      'Etalase UMKM Segera Hadir',
                       textAlign: TextAlign.center,
                       style: headingStyle(19),
                     ),
@@ -93,9 +93,9 @@ class UmkmTab extends StatelessWidget {
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 460),
                       child: Text(
-                        'Tim dan maskot PAMAS lagi ngebut menyiapkan katalog '
-                        'usaha alumni, produk lokal, dan kontak penjual UMKM. '
-                        'Nantikan peluncurannya segera!',
+                        'Kami sedang merapikan ruang khusus bagi alumni untuk '
+                        'memajang produk, daftar harga, dan kontak usaha agar '
+                        'lebih gampang ditemukan anggota.',
                         textAlign: TextAlign.center,
                         style: bodyMutedStyle(size: 13),
                       ),
@@ -108,15 +108,15 @@ class UmkmTab extends StatelessWidget {
                       children: [
                         _UpcomingChip(
                           icon: Icons.storefront_rounded,
-                          label: 'Etalase UMKM Alumni',
+                          label: 'Direktori Usaha Alumni',
                         ),
                         _UpcomingChip(
                           icon: Icons.local_offer_rounded,
-                          label: 'Promo Khusus Anggota',
+                          label: 'Info Produk & Harga',
                         ),
                         _UpcomingChip(
                           icon: Icons.chat_rounded,
-                          label: 'Hubungi Penjual Langsung',
+                          label: 'Kontak Penjual Langsung',
                         ),
                       ],
                     ),
@@ -126,9 +126,9 @@ class UmkmTab extends StatelessWidget {
               const SizedBox(height: 14),
               const MascotStatusBanner(
                 action: MascotAction.umkm,
-                title: 'Ayo Borong UMKM Ini!',
+                title: 'Dukung Usaha Alumni PAMAS',
                 subtitle:
-                    'Segera hadir ruang khusus untuk dukung dan belanja produk usaha alumni serta mitra PAMAS.',
+                    'Begitu halaman ini aktif, anggota bisa langsung melihat katalog produk dan menghubungi penjual tanpa perantara.',
                 mascotSize: 56,
               ),
             ],
@@ -190,10 +190,10 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
   double _lastValue = 0;
 
   static const _popupMessages = [
-    'Lagi angkut etalase UMKM!',
-    'Muter geser rak produk lokal!',
-    'Katalog alumni segera hadir!',
-    'Tap crane buat lihat info!',
+    'Angkat etalase UMKM dulu...',
+    'Putar ke rak sebelah kanan!',
+    'Menyusun katalog usaha alumni',
+    'Ketuk crane untuk info fitur',
   ];
 
   @override
@@ -228,8 +228,8 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
         title: const MascotDialogTitle(
-          title: 'UMKM Sedang Dibangun',
-          subtitle: 'Segera Hadir di PAMAS',
+          title: 'UMKM PAMAS',
+          subtitle: 'Masih dalam tahap penyusunan',
           action: MascotAction.umkm,
           mascotSize: 50,
         ),
@@ -238,27 +238,27 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Tim & maskot PAMAS lagi menyiapkan halaman khusus UMKM agar '
-              'alumni dan mitra bisa mempromosikan serta memborong produk '
-              'usaha lokal dengan mudah.',
+              'Sebentar lagi alumni dan mitra PAMAS bisa menampilkan profil '
+              'usaha, foto produk, kisaran harga, hingga tautan WhatsApp '
+              'penjual langsung di sini.',
               style: bodyMutedStyle(size: 13),
             ),
             const SizedBox(height: 12),
             const _UpcomingChip(
               icon: Icons.storefront_rounded,
-              label: 'Katalog Usaha & Foto Produk',
+              label: 'Direktori Usaha Alumni & Mitra',
             ),
             const SizedBox(height: 6),
             const _UpcomingChip(
               icon: Icons.chat_rounded,
-              label: 'Pesan Langsung ke Penjual',
+              label: 'Pesan Langsung via WhatsApp',
             ),
           ],
         ),
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Oke, Ditunggu!'),
+            child: const Text('Tutup'),
           ),
         ],
       ),
@@ -451,7 +451,7 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
                               bottom: 1.0,
                             ),
                             child: Image.asset(
-                              'assets/mascot/chibi_crane.png',
+                              'assets/mascot/chibi_tower_crane.png',
                               width: craneW,
                               height: craneH,
                               fit: BoxFit.contain,
@@ -474,7 +474,7 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
                                 bottom: slewingRingY,
                               ),
                               child: Image.asset(
-                                'assets/mascot/chibi_crane.png',
+                                'assets/mascot/chibi_tower_crane.png',
                                 width: craneW,
                                 height: craneH,
                                 fit: BoxFit.contain,
