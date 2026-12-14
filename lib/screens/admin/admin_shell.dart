@@ -414,86 +414,45 @@ class _Dashboard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                padding: EdgeInsets.all(isDesktop ? 24 : 18),
-                decoration: portalHeroDecoration(),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    Positioned(
-                      right: -28,
-                      top: -28,
-                      child: Container(
-                        width: 130,
-                        height: 130,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.08),
-                        ),
-                      ),
-                    ),
-                    Column(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            'Panel ${user.role.label} PAMAS',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.4,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
                         Text(
-                          'Halo, ${user.name.split(' ').first}',
+                          'Panel ${user.role.label} PAMAS',
                           style: const TextStyle(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: -0.4,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.brand,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Pantau anggota, kelola lowongan resmi, kelas pelatihan, dan moderasi feed.',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: Color(0xE6FFFFFF),
-                            height: 1.4,
-                          ),
-                        ),
+                        const SizedBox(height: 2),
+                        Text('Dasbor', style: headingStyle(24)),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  Text(user.name, style: bodyMutedStyle(size: 12.5)),
+                ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               GridView.count(
                 crossAxisCount: isDesktop ? 4 : 2,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: isDesktop ? 1.35 : 1.36,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: isDesktop ? 2.45 : 2.25,
                 children: [
                   _StatCard(
                     label: 'Anggota aktif',
                     value: members
                         .where((u) => u.status == AccountStatus.active)
                         .length,
-                    icon: Icons.group_rounded,
-                    color: AppColors.emerald,
+                    icon: Icons.group_outlined,
+                    highlight: false,
                     onTap: () => onNavigate(_Page.members),
                   ),
                   _StatCard(
@@ -501,22 +460,22 @@ class _Dashboard extends StatelessWidget {
                     value: members
                         .where((u) => u.status == AccountStatus.pending)
                         .length,
-                    icon: Icons.person_add_alt_1_rounded,
-                    color: AppColors.amber,
+                    icon: Icons.person_add_outlined,
+                    highlight: true,
                     onTap: () => onNavigate(_Page.members),
                   ),
                   _StatCard(
                     label: 'Postingan dilaporkan',
                     value: store.pendingReportsByPost.length,
-                    icon: Icons.flag_rounded,
-                    color: AppColors.brand,
+                    icon: Icons.flag_outlined,
+                    highlight: true,
                     onTap: () => onNavigate(_Page.posts),
                   ),
                   _StatCard(
                     label: 'Lowongan resmi',
                     value: store.jobs.length,
-                    icon: Icons.work_rounded,
-                    color: AppColors.blue,
+                    icon: Icons.work_outline_rounded,
+                    highlight: false,
                     onTap: () => onNavigate(_Page.jobs),
                   ),
                 ],
@@ -782,64 +741,59 @@ class _StatCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.icon,
-    required this.color,
+    required this.highlight,
     required this.onTap,
   });
 
   final String label;
   final int value;
   final IconData icon;
-  final Color color;
+  final bool highlight;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final activeAlert = highlight && value > 0;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: portalCardDecoration(elevated: true),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: portalCardDecoration(),
+        child: Row(
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(icon, color: color, size: 20),
-                ),
-                const Spacer(),
-                const Icon(
-                  Icons.north_east_rounded,
-                  size: 15,
-                  color: AppColors.textMuted,
-                ),
-              ],
+            Icon(
+              icon,
+              size: 20,
+              color: activeAlert ? AppColors.brand : AppColors.textSecondary,
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('$value', style: headingStyle(24)),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '$value',
+                    style: headingStyle(
+                      20,
+                      color: activeAlert
+                          ? AppColors.brand
+                          : AppColors.textPrimary,
+                    ),
                   ),
-                ),
-              ],
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
