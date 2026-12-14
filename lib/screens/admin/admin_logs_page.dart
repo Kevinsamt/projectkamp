@@ -3,11 +3,27 @@ import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 
+const _kShortMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
 /// Dashboard aktivitas sistem untuk staff/admin (#7.2).
 ///
-/// Menampilkan ringkasan pergerakan pengguna (masuk/keluar), rincian per
-/// tanggal, lalu daftar aktivitas semua pengguna lengkap dengan waktu & akun
-/// yang melakukannya — bisa dicari dan difilter.
+/// Menampilkan grafik pergerakan pengguna (masuk/keluar) 14 hari, tabel log
+/// masuk/keluar terbaru lengkap dengan waktu & akun, lalu riwayat semua
+/// aktivitas yang bisa dicari & difilter.
+///
 /// Konten dashboard log — tanpa Scaffold/AppBar, dipakai sebagai halaman di
 /// panel admin (sidebar desktop) maupun saat dibuka full-screen di mobile.
 class AdminLogsView extends StatefulWidget {
@@ -65,29 +81,38 @@ class _AdminLogsViewState extends State<AdminLogsView> {
     final logoutCount = all.where((e) => e.type == 'logout').length;
     final activeUsers = all.map((e) => e.actorName).toSet().length;
 
-    // Pergerakan masuk/keluar per tanggal (maks 7 hari terakhir yang ada).
-    final movement = <String, ({int masuk, int keluar, int order})>{};
+    // --- Seri pergerakan masuk/keluar untuk 14 hari terakhir (grafik) ---
+    final masukByDay = <int, int>{};
+    final keluarByDay = <int, int>{};
     for (final e in all) {
       if (e.type != 'login' && e.type != 'logout') continue;
       final d = _dateOf(e.atMs);
       if (d == null) continue;
-      final key = formatDate(d);
-      final order = d.year * 10000 + d.month * 100 + d.day;
-      final cur = movement[key] ?? (masuk: 0, keluar: 0, order: order);
-      movement[key] = (
-        masuk: cur.masuk + (e.type == 'login' ? 1 : 0),
-        keluar: cur.keluar + (e.type == 'logout' ? 1 : 0),
-        order: order,
-      );
+      final k = DateTime(d.year, d.month, d.day).millisecondsSinceEpoch;
+      if (e.type == 'login') {
+        masukByDay[k] = (masukByDay[k] ?? 0) + 1;
+      } else {
+        keluarByDay[k] = (keluarByDay[k] ?? 0) + 1;
+      }
     }
-    final movementRows =
-        movement.entries.toList()
-          ..sort((a, b) => b.value.order.compareTo(a.value.order));
-    final topMovement = movementRows.take(7).toList();
-    final maxMove = topMovement.fold<int>(
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final series = <_DayMove>[];
+    for (var i = 13; i >= 0; i--) {
+      final day = today.subtract(Duration(days: i));
+      final k = day.millisecondsSinceEpoch;
+      series.add(_DayMove(day, masukByDay[k] ?? 0, keluarByDay[k] ?? 0));
+    }
+    final chartMax = series.fold<int>(
       1,
-      (m, e) => [m, e.value.masuk, e.value.keluar].reduce((a, b) => a > b ? a : b),
+      (m, e) => [m, e.masuk, e.keluar].reduce((a, b) => a > b ? a : b),
     );
+
+    // Log masuk/keluar terbaru untuk tabel (data sudah terbaru dulu).
+    final loginEvents = all
+        .where((e) => e.type == 'login' || e.type == 'logout')
+        .take(12)
+        .toList();
 
     // --- Daftar aktivitas (dengan pencarian + filter) ---
     final query = _search.text.trim().toLowerCase();
@@ -165,8 +190,41 @@ class _AdminLogsViewState extends State<AdminLogsView> {
           ),
           const SizedBox(height: 18),
 
-          // Pergerakan masuk/keluar per tanggal.
-          Text('Pergerakan keluar-masuk per tanggal', style: headingStyle(14.5)),
+          // Grafik pergerakan masuk & keluar (14 hari).
+          Text('Pergerakan masuk & keluar', style: headingStyle(14.5)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '14 hari terakhir',
+                        style: bodyMutedStyle(size: 12),
+                      ),
+                    ),
+                    const _Legend(color: AppColors.emerald, label: 'Masuk'),
+                    const SizedBox(width: 12),
+                    const _Legend(color: AppColors.amber, label: 'Keluar'),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _MovementChart(series: series, maxValue: chartMax),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          // Tabel log masuk & keluar terbaru (waktu + pengguna).
+          Text('Log masuk & keluar terbaru', style: headingStyle(14.5)),
           const SizedBox(height: 8),
           Container(
             decoration: BoxDecoration(
@@ -174,7 +232,7 @@ class _AdminLogsViewState extends State<AdminLogsView> {
               borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: AppColors.border),
             ),
-            child: topMovement.isEmpty
+            child: loginEvents.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(18),
                     child: Text(
@@ -184,15 +242,10 @@ class _AdminLogsViewState extends State<AdminLogsView> {
                   )
                 : Column(
                     children: [
-                      for (var i = 0; i < topMovement.length; i++) ...[
-                        if (i > 0)
-                          const Divider(height: 1, color: AppColors.divider),
-                        _MovementRow(
-                          dateLabel: topMovement[i].key,
-                          masuk: topMovement[i].value.masuk,
-                          keluar: topMovement[i].value.keluar,
-                          maxValue: maxMove,
-                        ),
+                      const _LoginTableHeader(),
+                      for (final e in loginEvents) ...[
+                        const Divider(height: 1, color: AppColors.divider),
+                        _LoginRow(entry: e),
                       ],
                     ],
                   ),
@@ -290,6 +343,15 @@ class _AdminLogsViewState extends State<AdminLogsView> {
   }
 }
 
+/// Satu titik data per hari untuk grafik pergerakan.
+class _DayMove {
+  const _DayMove(this.day, this.masuk, this.keluar);
+
+  final DateTime day;
+  final int masuk;
+  final int keluar;
+}
+
 class _StatCard extends StatelessWidget {
   const _StatCard({
     required this.label,
@@ -346,112 +408,262 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class _MovementRow extends StatelessWidget {
-  const _MovementRow({
-    required this.dateLabel,
-    required this.masuk,
-    required this.keluar,
-    required this.maxValue,
-  });
+/// Penanda warna seri pada grafik.
+class _Legend extends StatelessWidget {
+  const _Legend({required this.color, required this.label});
 
-  final String dateLabel;
-  final int masuk;
-  final int keluar;
-  final int maxValue;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  dateLabel,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              _MoveTag(
-                icon: Icons.login_rounded,
-                label: '$masuk masuk',
-                color: AppColors.emerald,
-              ),
-              const SizedBox(width: 8),
-              _MoveTag(
-                icon: Icons.logout_rounded,
-                label: '$keluar keluar',
-                color: AppColors.amber,
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _MiniBar(value: masuk, maxValue: maxValue, color: AppColors.emerald),
-          const SizedBox(height: 4),
-          _MiniBar(value: keluar, maxValue: maxValue, color: AppColors.amber),
-        ],
-      ),
-    );
-  }
-}
-
-class _MoveTag extends StatelessWidget {
-  const _MoveTag({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
   final Color color;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: color),
-        const SizedBox(width: 3),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
             color: color,
+            borderRadius: BorderRadius.circular(3),
           ),
         ),
+        const SizedBox(width: 5),
+        Text(label, style: bodyMutedStyle(size: 12)),
       ],
     );
   }
 }
 
-class _MiniBar extends StatelessWidget {
-  const _MiniBar({
-    required this.value,
-    required this.maxValue,
-    required this.color,
-  });
+/// Grafik garis+area dua seri (masuk & keluar) untuk 14 hari.
+class _MovementChart extends StatelessWidget {
+  const _MovementChart({required this.series, required this.maxValue});
 
-  final int value;
+  final List<_DayMove> series;
   final int maxValue;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final frac = maxValue <= 0 ? 0.0 : (value / maxValue).clamp(0.0, 1.0);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
-      child: LinearProgressIndicator(
-        value: frac,
-        minHeight: 6,
-        backgroundColor: AppColors.surfaceMuted,
-        valueColor: AlwaysStoppedAnimation<Color>(color),
+    return SizedBox(
+      height: 168,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _MovementChartPainter(series: series, maxValue: maxValue),
+      ),
+    );
+  }
+}
+
+class _MovementChartPainter extends CustomPainter {
+  _MovementChartPainter({required this.series, required this.maxValue});
+
+  final List<_DayMove> series;
+  final int maxValue;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const left = 24.0, right = 8.0, top = 8.0, bottom = 20.0;
+    final plotW = size.width - left - right;
+    final plotH = size.height - top - bottom;
+    if (plotW <= 0 || plotH <= 0 || series.isEmpty) return;
+    final maxV = maxValue <= 0 ? 1 : maxValue;
+
+    double xAt(int i) => series.length == 1
+        ? left + plotW / 2
+        : left + plotW * i / (series.length - 1);
+    double yAt(num v) => top + plotH - (v / maxV) * plotH;
+
+    final gridPaint = Paint()
+      ..color = AppColors.divider
+      ..strokeWidth = 1;
+    const labelStyle = TextStyle(fontSize: 9.5, color: AppColors.textMuted);
+
+    void yGrid(num v) {
+      final y = yAt(v);
+      canvas.drawLine(Offset(left, y), Offset(left + plotW, y), gridPaint);
+      final tp = TextPainter(
+        text: TextSpan(text: '${v.round()}', style: labelStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(left - tp.width - 4, y - tp.height / 2));
+    }
+
+    yGrid(0);
+    yGrid(maxV / 2);
+    yGrid(maxV.toDouble());
+
+    void drawSeries(int Function(_DayMove) sel, Color color) {
+      final pts = [
+        for (var i = 0; i < series.length; i++)
+          Offset(xAt(i), yAt(sel(series[i]))),
+      ];
+      final fill = Path()..moveTo(pts.first.dx, top + plotH);
+      for (final p in pts) {
+        fill.lineTo(p.dx, p.dy);
+      }
+      fill
+        ..lineTo(pts.last.dx, top + plotH)
+        ..close();
+      canvas.drawPath(
+        fill,
+        Paint()
+          ..color = color.withValues(alpha: 0.14)
+          ..style = PaintingStyle.fill,
+      );
+      final line = Path()..moveTo(pts.first.dx, pts.first.dy);
+      for (final p in pts.skip(1)) {
+        line.lineTo(p.dx, p.dy);
+      }
+      canvas.drawPath(
+        line,
+        Paint()
+          ..color = color
+          ..strokeWidth = 2
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round,
+      );
+      final dot = Paint()..color = color;
+      for (final p in pts) {
+        canvas.drawCircle(p, 2.2, dot);
+      }
+    }
+
+    drawSeries((d) => d.keluar, AppColors.amber);
+    drawSeries((d) => d.masuk, AppColors.emerald);
+
+    void xLabel(int i) {
+      final d = series[i].day;
+      final tp = TextPainter(
+        text: TextSpan(
+          text: '${d.day} ${_kShortMonths[d.month - 1]}',
+          style: labelStyle,
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final x = (xAt(i) - tp.width / 2)
+          .clamp(left, left + plotW - tp.width)
+          .toDouble();
+      tp.paint(canvas, Offset(x, top + plotH + 6));
+    }
+
+    xLabel(0);
+    if (series.length > 2) xLabel(series.length ~/ 2);
+    xLabel(series.length - 1);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MovementChartPainter old) =>
+      old.series != series || old.maxValue != maxValue;
+}
+
+/// Header kolom tabel log masuk/keluar.
+class _LoginTableHeader extends StatelessWidget {
+  const _LoginTableHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    const s = TextStyle(
+      fontSize: 10.5,
+      fontWeight: FontWeight.w700,
+      color: AppColors.textMuted,
+      letterSpacing: 0.3,
+    );
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(14, 10, 14, 6),
+      child: Row(
+        children: [
+          Expanded(flex: 5, child: Text('WAKTU', style: s)),
+          Expanded(flex: 5, child: Text('PENGGUNA', style: s)),
+          SizedBox(
+            width: 74,
+            child: Text('STATUS', style: s, textAlign: TextAlign.right),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Satu baris tabel log masuk/keluar: waktu lengkap, akun, dan status.
+class _LoginRow extends StatelessWidget {
+  const _LoginRow({required this.entry});
+
+  final ActivityLogEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final masuk = entry.type == 'login';
+    final d = entry.atMs > 0
+        ? DateTime.fromMillisecondsSinceEpoch(entry.atMs)
+        : null;
+    final when = d == null
+        ? entry.createdAgo
+        : '${d.day} ${_kShortMonths[d.month - 1]} · '
+              '${_AdminLogsViewState._two(d.hour)}.${_AdminLogsViewState._two(d.minute)}';
+    final color = masuk ? AppColors.emerald : AppColors.amber;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 5,
+            child: Text(
+              when,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
+          ),
+          Expanded(
+            flex: 5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.actorName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (entry.actorRole.isNotEmpty)
+                  Text(entry.actorRole, style: bodyMutedStyle(size: 11)),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 74,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      masuk ? Icons.login_rounded : Icons.logout_rounded,
+                      size: 12,
+                      color: color,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      masuk ? 'Masuk' : 'Keluar',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
