@@ -31,8 +31,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late final _gradYear = TextEditingController(text: _user.graduationYear);
   late final _experience = TextEditingController(text: _user.experience);
   late final _skills = TextEditingController(text: _user.skills);
-  late final _preference = TextEditingController(text: _user.workPreference);
+  late final _preferenceNote = TextEditingController(
+    text: _extractPreferenceNote(_user.workPreference),
+  );
   late final _summary = TextEditingController(text: _user.summary);
+  late final List<ExperienceItem> _experiences = List.of(_user.experiences);
+  late final Set<String> _selectedPrefs = _extractPreferenceChips(
+    _user.workPreference,
+  );
   late Gender? _gender = _user.gender;
   late DateTime? _birthDate = _user.birthDate;
   late String _avatarData = _user.avatarData;
@@ -40,6 +46,40 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late String? _level = educationLevels.contains(_user.educationLevel)
       ? _user.educationLevel
       : null;
+
+  static final _workPrefNorm = <String, String>{
+    for (final opt in workPreferenceOptions)
+      opt.toLowerCase().replaceAll(RegExp(r'[\s/-]+'), ''): opt,
+    'intern': 'Magang / Intern',
+    'internship': 'Magang / Intern',
+    'magang': 'Magang / Intern',
+    'fulltime': 'Full Time',
+    'parttime': 'Part Time',
+    'onsite': 'On-site',
+  };
+
+  static Set<String> _extractPreferenceChips(String raw) {
+    final result = <String>{};
+    for (final part in raw.split(RegExp(r'[,·|/]+'))) {
+      final norm = part.trim().toLowerCase().replaceAll(RegExp(r'[\s/-]+'), '');
+      final matched = _workPrefNorm[norm];
+      if (matched != null) result.add(matched);
+    }
+    return result;
+  }
+
+  static String _extractPreferenceNote(String raw) {
+    final extras = <String>[];
+    for (final part in raw.split(RegExp(r'[,·|/]+'))) {
+      final trimmed = part.trim();
+      if (trimmed.isEmpty) continue;
+      final norm = trimmed.toLowerCase().replaceAll(RegExp(r'[\s/-]+'), '');
+      if (!_workPrefNorm.containsKey(norm)) {
+        extras.add(trimmed);
+      }
+    }
+    return extras.join(', ');
+  }
 
   @override
   void dispose() {
@@ -52,7 +92,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       _gradYear,
       _experience,
       _skills,
-      _preference,
+      _preferenceNote,
       _summary,
     ]) {
       c.dispose();
@@ -103,8 +143,165 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (picked != null) setState(() => _birthDate = picked);
   }
 
+  Future<void> _openExperienceEditor({int? editIndex}) async {
+    final existing = editIndex != null ? _experiences[editIndex] : null;
+    var category = existing != null &&
+            experienceCategories.contains(existing.category)
+        ? existing.category
+        : experienceCategories.first;
+    final roleCtrl = TextEditingController(text: existing?.role ?? '');
+    final orgCtrl = TextEditingController(text: existing?.organization ?? '');
+    final periodCtrl = TextEditingController(text: existing?.period ?? '');
+    final descCtrl = TextEditingController(text: existing?.description ?? '');
+
+    final saved = await showDialog<ExperienceItem>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: Text(
+            existing == null ? 'Tambah pengalaman' : 'Ubah pengalaman',
+            style: headingStyle(17),
+          ),
+          content: SingleChildScrollView(
+            child: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Jenis pengalaman',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final c in experienceCategories)
+                        ChoiceChip(
+                          label: Text(c),
+                          selected: category == c,
+                          showCheckmark: false,
+                          labelStyle: TextStyle(
+                            color: category == c
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                          ),
+                          onSelected: (_) => setDialogState(() => category = c),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: roleCtrl,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: _decoration(
+                      'Posisi / peran',
+                      hint: 'Contoh: Staff Admin, Magang HRGA, Panitia Lokal',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: orgCtrl,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: _decoration(
+                      'Perusahaan / organisasi',
+                      hint: 'Contoh: PT Mitra Karya / Himpunan Mahasiswa',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: periodCtrl,
+                    decoration: _decoration(
+                      'Periode',
+                      hint: 'Contoh: Juli 2024 - Desember 2024',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 4,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: _decoration(
+                      'Uraian tugas / pencapaian (tiap baris = 1 poin CV)',
+                      hint:
+                          'Mengelola arsip & administrasi\nMenyusun laporan mingguan',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final role = roleCtrl.text.trim();
+                final org = orgCtrl.text.trim();
+                final desc = descCtrl.text.trim();
+                if (role.isEmpty && org.isEmpty && desc.isEmpty) {
+                  Navigator.of(ctx).pop();
+                  return;
+                }
+                Navigator.of(ctx).pop(
+                  ExperienceItem(
+                    category: category,
+                    role: role,
+                    organization: org,
+                    period: periodCtrl.text.trim(),
+                    description: desc,
+                  ),
+                );
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    roleCtrl.dispose();
+    orgCtrl.dispose();
+    periodCtrl.dispose();
+    descCtrl.dispose();
+
+    if (saved == null || !mounted) return;
+    setState(() {
+      if (editIndex != null) {
+        _experiences[editIndex] = saved;
+      } else {
+        _experiences.add(saved);
+      }
+    });
+  }
+
+  String _composeWorkPreference() {
+    final orderedChips = [
+      for (final opt in workPreferenceOptions)
+        if (_selectedPrefs.contains(opt)) opt,
+    ];
+    final note = _preferenceNote.text.trim();
+    if (orderedChips.isEmpty) return note;
+    if (note.isEmpty) return orderedChips.join(', ');
+    return '${orderedChips.join(', ')} · $note';
+  }
+
   void _save() {
     if (!_formKey.currentState!.validate()) return;
+    final expSummary = _experiences.isNotEmpty
+        ? _experiences
+              .map((e) => e.summaryLabel)
+              .where((s) => s.isNotEmpty)
+              .join('; ')
+        : _experience.text.trim();
     PortalScope.read(context).updateMyProfile(
       _user.copyWith(
         name: _name.text.trim(),
@@ -117,9 +314,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
         educationLevel: _level ?? '',
         major: _major.text.trim(),
         graduationYear: _gradYear.text.trim(),
-        experience: _experience.text.trim(),
+        experience: expSummary,
+        experiences: List.unmodifiable(_experiences),
         skills: _skills.text.trim(),
-        workPreference: _preference.text.trim(),
+        workPreference: _composeWorkPreference(),
         summary: _summary.text.trim(),
       ),
     );
@@ -322,15 +520,188 @@ class _EditProfilePageState extends State<EditProfilePage> {
             _field(
               _skills,
               'Keahlian (pisahkan dengan koma)',
-              hint: 'Microsoft Excel, administrasi',
+              hint: 'Microsoft Excel, administrasi, Flutter',
             ),
-            _field(_experience, 'Pengalaman kerja / organisasi', maxLines: 3),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Pengalaman kerja / magang / organisasi',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  key: const Key('profile-add-experience'),
+                  onPressed: () => _openExperienceEditor(),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Tambah'),
+                ),
+              ],
+            ),
+            if (_experiences.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: OutlinedButton.icon(
+                  onPressed: () => _openExperienceEditor(),
+                  icon: const Icon(Icons.work_outline_rounded, size: 17),
+                  label: const Text('Tambah pengalaman untuk CV ATS'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.textSecondary,
+                    side: const BorderSide(color: AppColors.border),
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+              )
+            else
+              Column(
+                children: [
+                  for (var i = 0; i < _experiences.length; i++)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.control),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.brandSoft,
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        _experiences[i].category,
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.brand,
+                                        ),
+                                      ),
+                                    ),
+                                    if (_experiences[i].period.isNotEmpty)
+                                      Text(
+                                        _experiences[i].period,
+                                        style: bodyMutedStyle(size: 11.5),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  [
+                                    _experiences[i].role,
+                                    _experiences[i].organization,
+                                  ].where((s) => s.isNotEmpty).join(' - '),
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                if (_experiences[i].description.isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    _experiences[i].description,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: bodyMutedStyle(size: 12),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Ubah',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () =>
+                                _openExperienceEditor(editIndex: i),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                          ),
+                          IconButton(
+                            tooltip: 'Hapus',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () =>
+                                setState(() => _experiences.removeAt(i)),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: AppColors.danger,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            if (_experiences.isEmpty && _experience.text.trim().isNotEmpty)
+              _field(_experience, 'Catatan pengalaman lama', maxLines: 2),
+            const SizedBox(height: 4),
+            const Text(
+              'Preferensi jenis kerja (bisa pilih lebih dari satu)',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final opt in workPreferenceOptions)
+                  FilterChip(
+                    label: Text(opt),
+                    selected: _selectedPrefs.contains(opt),
+                    selectedColor: AppColors.brand,
+                    checkmarkColor: Colors.white,
+                    labelStyle: TextStyle(
+                      fontSize: 12.5,
+                      color: _selectedPrefs.contains(opt)
+                          ? Colors.white
+                          : AppColors.textPrimary,
+                    ),
+                    onSelected: (selected) => setState(() {
+                      if (selected) {
+                        _selectedPrefs.add(opt);
+                      } else {
+                        _selectedPrefs.remove(opt);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
             _field(
-              _preference,
-              'Preferensi lokasi & jenis kerja',
-              hint: 'Medan · Full-time',
+              _preferenceNote,
+              'Preferensi lokasi kerja (opsional)',
+              hint: 'Contoh: Medan, Jakarta',
             ),
-            _field(_summary, 'Ringkasan diri', maxLines: 3),
+            _field(_summary, 'Ringkasan diri (tampil di bagian Profil CV ATS)', maxLines: 3),
             Text(
               'Email & nomor WhatsApp login bisa diubah di Pengaturan akun.',
               style: bodyMutedStyle(size: 12),

@@ -103,6 +103,21 @@ extension GenderLabel on Gender {
 /// Pilihan jenjang pendidikan terakhir.
 const educationLevels = ['SMA/SMK', 'D3', 'D4', 'S1', 'S2', 'S3'];
 
+/// Pilihan jenis & sistem kerja untuk preferensi anggota (dipilih di profil & tampil di CV ATS).
+const workPreferenceOptions = <String>[
+  'Full Time',
+  'Part Time',
+  'Magang / Intern',
+  'Kontrak',
+  'Freelance',
+  'Remote',
+  'Hybrid',
+  'On-site',
+];
+
+/// Kategori pengalaman terstruktur untuk CV ATS anggota.
+const experienceCategories = <String>['Kerja', 'Magang', 'Organisasi'];
+
 enum UserDocumentKind { cv, portfolio, certificate }
 
 extension UserDocumentKindLabel on UserDocumentKind {
@@ -219,6 +234,48 @@ class PortfolioItem {
   );
 }
 
+/// Satu entri pengalaman kerja, magang, atau organisasi untuk CV ATS anggota.
+class ExperienceItem {
+  const ExperienceItem({
+    required this.category,
+    required this.role,
+    required this.organization,
+    this.period = '',
+    this.description = '',
+  });
+
+  /// 'Kerja' | 'Magang' | 'Organisasi'
+  final String category;
+  final String role;
+  final String organization;
+  final String period;
+  final String description;
+
+  String get summaryLabel {
+    final head = [role.trim(), organization.trim()]
+        .where((s) => s.isNotEmpty)
+        .join(' - ');
+    final p = period.trim();
+    return p.isEmpty ? head : '$head ($p)';
+  }
+
+  Map<String, dynamic> toJson() => {
+    'category': category,
+    'role': role,
+    'organization': organization,
+    'period': period,
+    'description': description,
+  };
+
+  factory ExperienceItem.fromJson(Map<String, dynamic> json) => ExperienceItem(
+    category: '${json['category'] ?? 'Kerja'}',
+    role: '${json['role'] ?? ''}',
+    organization: '${json['organization'] ?? ''}',
+    period: '${json['period'] ?? ''}',
+    description: '${json['description'] ?? ''}',
+  );
+}
+
 class PortalUser {
   const PortalUser({
     required this.id,
@@ -238,6 +295,7 @@ class PortalUser {
     this.major = '',
     this.graduationYear = '',
     this.experience = '',
+    this.experiences = const [],
     this.skills = '',
     this.workPreference = '',
     this.summary = '',
@@ -302,6 +360,9 @@ class PortalUser {
   /// Tautan karya/proyek untuk CV & profil (judul + URL).
   final List<PortfolioItem> portfolio;
 
+  /// Daftar pengalaman kerja, magang, atau organisasi terstruktur untuk CV ATS.
+  final List<ExperienceItem> experiences;
+
   // Pengaturan akun (diatur anggota sendiri).
   final bool notifyLikes;
   final bool notifyComments;
@@ -343,6 +404,7 @@ class PortalUser {
     String? major,
     String? graduationYear,
     String? experience,
+    List<ExperienceItem>? experiences,
     String? skills,
     String? workPreference,
     String? summary,
@@ -370,6 +432,7 @@ class PortalUser {
       major: major ?? this.major,
       graduationYear: graduationYear ?? this.graduationYear,
       experience: experience ?? this.experience,
+      experiences: experiences ?? this.experiences,
       skills: skills ?? this.skills,
       workPreference: workPreference ?? this.workPreference,
       summary: summary ?? this.summary,
@@ -399,6 +462,8 @@ class PortalUser {
     'major': major,
     'graduationYear': graduationYear,
     'experience': experience,
+    if (experiences.isNotEmpty)
+      'experiences': [for (final e in experiences) e.toJson()],
     'skills': skills,
     'workPreference': workPreference,
     'summary': summary,
@@ -445,6 +510,10 @@ class PortalUser {
       major: '${json['major'] ?? ''}',
       graduationYear: '${json['graduationYear'] ?? ''}',
       experience: '${json['experience'] ?? ''}',
+      experiences: [
+        for (final e in (json['experiences'] as List<dynamic>?) ?? const [])
+          if (e is Map<String, dynamic>) ExperienceItem.fromJson(e),
+      ],
       skills: '${json['skills'] ?? ''}',
       workPreference: '${json['workPreference'] ?? ''}',
       summary: '${json['summary'] ?? ''}',

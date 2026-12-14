@@ -103,6 +103,63 @@ class CvPage extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
+          if (user.experiences.isNotEmpty) ...[
+            _CvSection(
+              title: 'Pengalaman kerja & organisasi',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final e in user.experiences)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  [e.role, e.organization]
+                                      .where((s) => s.isNotEmpty)
+                                      .join(' - '),
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              if (e.period.isNotEmpty)
+                                Text(
+                                  e.period,
+                                  style: bodyMutedStyle(size: 12),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            e.category,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.brand,
+                            ),
+                          ),
+                          if (e.description.trim().isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              e.description,
+                              style: const TextStyle(fontSize: 13, height: 1.4),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (sections.isEmpty && user.summary.trim().isEmpty)
             _CvSection(
               title: 'Lengkapi CV',

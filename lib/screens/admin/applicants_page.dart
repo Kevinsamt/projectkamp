@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
@@ -290,7 +291,14 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
     JobApplicant a,
     PortalUser? u,
     List<({String kind, String title, String url})> docLinks,
+    List<String> certTitles,
   ) {
+    Uint8List? avatarBytes;
+    if (u != null && u.avatarData.isNotEmpty) {
+      try {
+        avatarBytes = base64Decode(u.avatarData);
+      } catch (_) {}
+    }
     return ApplicantAtsProfile(
       name: a.applicantName,
       email: u?.email ?? '',
@@ -305,13 +313,25 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
       graduationYear: u?.graduationYear ?? '',
       skills: u?.skills ?? '',
       experience: u?.experience ?? '',
+      experiences: [
+        for (final e in u?.experiences ?? const <ExperienceItem>[])
+          (
+            category: e.category,
+            role: e.role,
+            organization: e.organization,
+            period: e.period,
+            description: e.description,
+          ),
+      ],
       summary: u?.summary ?? '',
       workPreference: u?.workPreference ?? '',
+      avatarBytes: avatarBytes,
       portfolioLinks: [
         for (final p in u?.portfolio ?? const <PortfolioItem>[])
           (title: p.title, url: p.url),
       ],
       documentLinks: docLinks,
+      certificateTitles: certTitles,
       jobTitle: a.jobTitle,
       company: a.company,
       status: a.status,
@@ -401,10 +421,16 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
         docLinks,
       );
 
+      final certTitles = [
+        for (final d in docs)
+          if (d.kind == UserDocumentKind.certificate && d.title.trim().isNotEmpty)
+            d.title.trim(),
+      ];
+
       final pdf = await buildApplicantBundlePdf(
         cvDocuments: cvSources,
         documents: trailingSources,
-        profile: _buildAtsProfile(a, user, docLinks),
+        profile: _buildAtsProfile(a, user, docLinks, certTitles),
       );
       final totalDocs = cvSources.length + trailingSources.length;
       final fname = 'berkas-${_safe(a.applicantName)}.pdf';

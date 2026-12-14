@@ -290,7 +290,7 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
     educationLevel: sanitizeString(raw.educationLevel, 30),
     major: sanitizeString(raw.major, 120),
     graduationYear: sanitizeString(raw.graduationYear, 10),
-    experience: sanitizeString(raw.experience, 300),
+    experience: sanitizeString(raw.experience, 600),
     skills: sanitizeString(raw.skills, 250),
     workPreference: sanitizeString(raw.workPreference, 120),
     summary: sanitizeString(raw.summary, 400),
@@ -312,6 +312,19 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
         url: sanitizeString(it.url, 300),
       }))
       .filter((it) => it.title || it.url);
+  }
+  if (Array.isArray(raw.experiences)) {
+    record.experiences = raw.experiences
+      .filter((it) => it && typeof it === 'object')
+      .slice(0, 20)
+      .map((it) => ({
+        category: sanitizeString(it.category || 'Kerja', 40) || 'Kerja',
+        role: sanitizeString(it.role, 120),
+        organization: sanitizeString(it.organization, 140),
+        period: sanitizeString(it.period, 80),
+        description: sanitizeString(it.description, 1200),
+      }))
+      .filter((it) => it.role || it.organization || it.description);
   }
   if (Array.isArray(raw.documents) && raw.documents.length > 0) {
     const docs = sanitizeDocuments(raw.documents);
@@ -352,6 +365,7 @@ export function publicUserView(user) {
     major: user.major || '',
     graduationYear: user.graduationYear || '',
     experience: user.experience || '',
+    experiences: Array.isArray(user.experiences) ? user.experiences : [],
     skills: user.skills || '',
     workPreference: user.workPreference || '',
     summary: user.summary || '',

@@ -26,10 +26,13 @@ class ApplicantAtsProfile {
     this.graduationYear = '',
     this.skills = '',
     this.experience = '',
+    this.experiences = const [],
     this.summary = '',
     this.workPreference = '',
+    this.avatarBytes,
     this.portfolioLinks = const [],
     this.documentLinks = const [],
+    this.certificateTitles = const [],
     this.jobTitle = '',
     this.company = '',
     this.status = '',
@@ -46,10 +49,19 @@ class ApplicantAtsProfile {
   final String graduationYear;
   final String skills;
   final String experience;
+  final List<({
+    String category,
+    String role,
+    String organization,
+    String period,
+    String description,
+  })> experiences;
   final String summary;
   final String workPreference;
+  final Uint8List? avatarBytes;
   final List<({String title, String url})> portfolioLinks;
   final List<({String kind, String title, String url})> documentLinks;
+  final List<String> certificateTitles;
   final String jobTitle;
   final String company;
   final String status;
@@ -114,7 +126,7 @@ void _appendSources(PdfDocument merged, List<BundleSource> sources) {
 }
 
 void _drawAtsProfilePage(PdfDocument merged, ApplicantAtsProfile p) {
-  const margin = 44.0;
+  const margin = 42.0;
   final contentW = _a4Size.width - margin * 2;
   final maxBottom = _a4Size.height - margin;
 
@@ -124,11 +136,11 @@ void _drawAtsProfilePage(PdfDocument merged, ApplicantAtsProfile p) {
 
   final nameFont = PdfStandardFont(
     PdfFontFamily.helvetica,
-    18,
+    19,
     style: PdfFontStyle.bold,
   );
-  final headlineFont = PdfStandardFont(PdfFontFamily.helvetica, 10.5);
-  final contactFont = PdfStandardFont(PdfFontFamily.helvetica, 9.5);
+  final headlineFont = PdfStandardFont(PdfFontFamily.helvetica, 11);
+  final contactFont = PdfStandardFont(PdfFontFamily.helvetica, 9);
   final sectionFont = PdfStandardFont(
     PdfFontFamily.helvetica,
     10.5,
@@ -139,14 +151,14 @@ void _drawAtsProfilePage(PdfDocument merged, ApplicantAtsProfile p) {
     10,
     style: PdfFontStyle.bold,
   );
-  final bodyFont = PdfStandardFont(PdfFontFamily.helvetica, 10);
+  final bodyFont = PdfStandardFont(PdfFontFamily.helvetica, 9.8);
 
   final inkBrush = PdfSolidBrush(PdfColor(17, 24, 39));
   final slateBrush = PdfSolidBrush(PdfColor(55, 65, 81));
   final mutedBrush = PdfSolidBrush(PdfColor(90, 100, 114));
-  final accentBrush = PdfSolidBrush(PdfColor(153, 27, 27));
-  final headerPen = PdfPen(PdfColor(17, 24, 39), width: 1.1);
-  final rulePen = PdfPen(PdfColor(203, 213, 225), width: 0.7);
+  final rulePen = PdfPen(PdfColor(148, 163, 184), width: 0.7);
+  final darkRulePen = PdfPen(PdfColor(31, 41, 55), width: 1.0);
+  final rightFormat = PdfStringFormat(alignment: PdfTextAlignment.right);
 
   void ensureSpace(double minNeeded) {
     if (y > maxBottom - minNeeded) {
@@ -160,17 +172,49 @@ void _drawAtsProfilePage(PdfDocument merged, ApplicantAtsProfile p) {
     PdfFont font,
     PdfBrush brush, {
     double indent = 0,
-    double spaceAfter = 5,
+    double widthLimit = -1,
+    double spaceAfter = 4,
   }) {
     final safe = _pdfSafeText(raw).trim();
     if (safe.isEmpty) return;
-    ensureSpace(22);
+    ensureSpace(20);
+    final w = widthLimit > 0 ? widthLimit : (contentW - indent);
     final res = PdfTextElement(text: safe, font: font, brush: brush).draw(
       page: page,
+      bounds: Rect.fromLTWH(margin + indent, y, w, maxBottom - y),
+      format: PdfLayoutFormat(layoutType: PdfLayoutType.paginate),
+    );
+    if (res != null) {
+      page = res.page;
+      y = res.bounds.bottom + spaceAfter;
+    }
+  }
+
+  void drawTwoColRow(String leftRaw, String rightRaw, {double spaceAfter = 2}) {
+    final left = _pdfSafeText(leftRaw).trim();
+    final right = _pdfSafeText(rightRaw).trim();
+    if (left.isEmpty && right.isEmpty) return;
+    ensureSpace(24);
+    final rightW = right.isEmpty ? 0.0 : 155.0;
+    if (right.isNotEmpty) {
+      page.graphics.drawString(
+        right,
+        subBoldFont,
+        brush: inkBrush,
+        bounds: Rect.fromLTWH(margin + contentW - rightW, y, rightW, 18),
+        format: rightFormat,
+      );
+    }
+    final res = PdfTextElement(
+      text: left,
+      font: subBoldFont,
+      brush: inkBrush,
+    ).draw(
+      page: page,
       bounds: Rect.fromLTWH(
-        margin + indent,
+        margin,
         y,
-        contentW - indent,
+        contentW - (right.isEmpty ? 0 : rightW + 8),
         maxBottom - y,
       ),
       format: PdfLayoutFormat(layoutType: PdfLayoutType.paginate),
@@ -181,143 +225,229 @@ void _drawAtsProfilePage(PdfDocument merged, ApplicantAtsProfile p) {
     }
   }
 
+  void drawBullets(String rawDescription) {
+    final lines = rawDescription
+        .split('\n')
+        .map((l) => l.trim().replaceFirst(RegExp(r'^[-*•]\s*'), ''))
+        .where((l) => l.isNotEmpty);
+    for (final line in lines) {
+      ensureSpace(18);
+      page.graphics.drawString(
+        '*',
+        subBoldFont,
+        brush: inkBrush,
+        bounds: Rect.fromLTWH(margin + 6, y, 10, 14),
+      );
+      drawText(line, bodyFont, slateBrush, indent: 16, spaceAfter: 2.5);
+    }
+  }
+
   void drawSectionHeader(String title) {
     ensureSpace(54);
-    y += 4;
+    y += 5;
     final res = PdfTextElement(
       text: _pdfSafeText(title.toUpperCase()),
       font: sectionFont,
-      brush: accentBrush,
-    ).draw(page: page, bounds: Rect.fromLTWH(margin, y, contentW, 20));
-    y = (res?.bounds.bottom ?? (y + 13)) + 3;
-    page.graphics.drawLine(rulePen, Offset(margin, y), Offset(margin + contentW, y));
-    y += 7;
+      brush: inkBrush,
+    ).draw(page: page, bounds: Rect.fromLTWH(margin, y, contentW, 18));
+    y = (res?.bounds.bottom ?? (y + 13)) + 2.5;
+    page.graphics.drawLine(
+      rulePen,
+      Offset(margin, y),
+      Offset(margin + contentW, y),
+    );
+    y += 6;
   }
 
-  // Kepala ATS: Nama lengkap, pendidikan/posisi, kontak satu baris.
+  // Kepala ATS (kiri: nama + pendidikan; kanan: foto bulat bila ada).
+  var hasAvatar = false;
+  if (p.avatarBytes != null && p.avatarBytes!.isNotEmpty) {
+    try {
+      const avatarSize = 54.0;
+      final avatarX = margin + contentW - avatarSize;
+      final avatarY = margin;
+      final bmp = PdfBitmap(p.avatarBytes!);
+      final state = page.graphics.save();
+      final clipPath = PdfPath()
+        ..addEllipse(Rect.fromLTWH(avatarX, avatarY, avatarSize, avatarSize));
+      page.graphics.setClip(path: clipPath);
+      page.graphics.drawImage(
+        bmp,
+        Rect.fromLTWH(avatarX, avatarY, avatarSize, avatarSize),
+      );
+      page.graphics.restore(state);
+      hasAvatar = true;
+    } catch (_) {
+      hasAvatar = false;
+    }
+  }
+
+  final headerTextW = hasAvatar ? contentW - 68 : contentW;
   drawText(
-    p.name.trim().isEmpty ? 'PELAMAR PAMAS' : p.name.trim().toUpperCase(),
+    p.name.trim().isEmpty ? 'PELAMAR PAMAS' : p.name.trim(),
     nameFont,
     inkBrush,
-    spaceAfter: 3,
+    widthLimit: headerTextW,
+    spaceAfter: 2,
   );
   final headline = [
     p.education.trim(),
     p.university.trim(),
   ].where((s) => s.isNotEmpty).join(' - ');
   if (headline.isNotEmpty) {
-    drawText(headline, headlineFont, slateBrush, spaceAfter: 3);
+    drawText(
+      headline,
+      headlineFont,
+      slateBrush,
+      widthLimit: headerTextW,
+      spaceAfter: 4,
+    );
   }
+  if (hasAvatar && y < margin + 56) {
+    y = margin + 56;
+  }
+
   final contact = [
-    if (p.email.trim().isNotEmpty) p.email.trim(),
+    if (p.email.trim().isNotEmpty) 'Email: ${p.email.trim()}',
     if (p.whatsapp.trim().isNotEmpty)
-      p.whatsapp.trim().startsWith('+')
-          ? p.whatsapp.trim()
-          : '+${p.whatsapp.trim()}',
-    if (p.city.trim().isNotEmpty) p.city.trim(),
-  ].join('  |  ');
+      'WA: ${p.whatsapp.trim().startsWith('+') ? p.whatsapp.trim() : '+${p.whatsapp.trim()}'}',
+    if (p.city.trim().isNotEmpty) 'Domisili: ${p.city.trim()}',
+    if (p.portfolioLinks.isNotEmpty && p.portfolioLinks.first.url.trim().isNotEmpty)
+      p.portfolioLinks.first.url.trim(),
+  ].join('   |   ');
   if (contact.isNotEmpty) {
-    drawText(contact, contactFont, mutedBrush, spaceAfter: 8);
-  } else {
-    y += 4;
+    drawText(contact, contactFont, slateBrush, spaceAfter: 6);
   }
   page.graphics.drawLine(
-    headerPen,
+    darkRulePen,
     Offset(margin, y),
     Offset(margin + contentW, y),
   );
-  y += 10;
+  y += 8;
 
+  // PROFIL / RINGKASAN
   if (p.summary.trim().isNotEmpty) {
-    drawSectionHeader('Ringkasan Profil');
-    drawText(p.summary, bodyFont, inkBrush, spaceAfter: 8);
+    drawSectionHeader('Profil');
+    drawText(p.summary, bodyFont, slateBrush, spaceAfter: 6);
   }
 
-  if (p.skills.trim().isNotEmpty) {
-    drawSectionHeader('Keahlian');
-    drawText(p.skills, bodyFont, inkBrush, spaceAfter: 8);
-  }
-
-  if (p.experience.trim().isNotEmpty) {
-    drawSectionHeader('Pengalaman');
-    drawText(p.experience, bodyFont, inkBrush, spaceAfter: 8);
-  }
-
+  // RIWAYAT PENDIDIKAN
   final hasEdu = p.university.trim().isNotEmpty ||
       p.education.trim().isNotEmpty ||
-      p.graduationYear.trim().isNotEmpty ||
-      p.workPreference.trim().isNotEmpty;
+      p.graduationYear.trim().isNotEmpty;
   if (hasEdu) {
-    drawSectionHeader('Pendidikan & Preferensi');
-    if (p.university.trim().isNotEmpty) {
-      drawText(p.university, subBoldFont, inkBrush, spaceAfter: 2);
-    }
-    final deg = [
-      p.education.trim(),
-      if (p.graduationYear.trim().isNotEmpty) 'Lulus ${p.graduationYear.trim()}',
-    ].where((s) => s.isNotEmpty).join(' | ');
-    if (deg.isNotEmpty) {
-      drawText(deg, bodyFont, slateBrush, spaceAfter: 3);
-    }
-    if (p.workPreference.trim().isNotEmpty) {
-      drawText(
-        'Preferensi Kerja: ${p.workPreference.trim()}',
-        bodyFont,
-        slateBrush,
-        spaceAfter: 6,
-      );
+    drawSectionHeader('Riwayat Pendidikan');
+    drawTwoColRow(
+      p.university.trim().isNotEmpty ? p.university : p.education,
+      p.graduationYear.trim().isNotEmpty
+          ? 'Lulus ${p.graduationYear.trim()}'
+          : '',
+    );
+    if (p.university.trim().isNotEmpty && p.education.trim().isNotEmpty) {
+      drawText(p.education, bodyFont, slateBrush, spaceAfter: 5);
     } else {
+      y += 3;
+    }
+  }
+
+  // PENGALAMAN KERJA & MAGANG
+  final workExps = [
+    for (final e in p.experiences)
+      if (e.category.toLowerCase() != 'organisasi') e,
+  ];
+  if (workExps.isNotEmpty) {
+    drawSectionHeader('Pengalaman Kerja & Magang');
+    for (final e in workExps) {
+      final title = e.role.trim().isNotEmpty
+          ? (e.category.toLowerCase() == 'magang' &&
+                    !e.role.toLowerCase().contains('magang') &&
+                    !e.role.toLowerCase().contains('intern')
+                ? '${e.role.trim()} (Magang)'
+                : e.role.trim())
+          : e.category;
+      drawTwoColRow(title, e.period);
+      if (e.organization.trim().isNotEmpty) {
+        drawText(e.organization, bodyFont, mutedBrush, spaceAfter: 3);
+      }
+      if (e.description.trim().isNotEmpty) {
+        drawBullets(e.description);
+      }
+      y += 4;
+    }
+  } else if (p.experience.trim().isNotEmpty && p.experience.trim() != '-') {
+    drawSectionHeader('Pengalaman Kerja & Magang');
+    drawText(p.experience, bodyFont, slateBrush, spaceAfter: 6);
+  }
+
+  // PENGALAMAN ORGANISASI (VOLUNTEER)
+  final orgExps = [
+    for (final e in p.experiences)
+      if (e.category.toLowerCase() == 'organisasi') e,
+  ];
+  if (orgExps.isNotEmpty) {
+    drawSectionHeader('Pengalaman Organisasi');
+    for (final e in orgExps) {
+      drawTwoColRow(
+        e.organization.trim().isNotEmpty ? e.organization : e.role,
+        e.period,
+      );
+      if (e.organization.trim().isNotEmpty && e.role.trim().isNotEmpty) {
+        drawText(e.role, bodyFont, mutedBrush, spaceAfter: 3);
+      }
+      if (e.description.trim().isNotEmpty) {
+        drawBullets(e.description);
+      }
       y += 4;
     }
   }
 
+  // KEAHLIAN & PREFERENSI KERJA
+  if (p.skills.trim().isNotEmpty || p.workPreference.trim().isNotEmpty) {
+    drawSectionHeader('Keahlian & Preferensi Kerja');
+    if (p.skills.trim().isNotEmpty) {
+      drawBullets('Keahlian: ${p.skills.trim()}');
+    }
+    if (p.workPreference.trim().isNotEmpty) {
+      drawBullets('Preferensi Kerja: ${p.workPreference.trim()}');
+    }
+    y += 3;
+  }
+
+  // PORTOFOLIO & TAUTAN
   if (p.portfolioLinks.isNotEmpty || p.documentLinks.isNotEmpty) {
-    drawSectionHeader('Portofolio & Tautan Dokumen');
+    drawSectionHeader('Portofolio & Tautan');
     for (final item in p.portfolioLinks) {
       final label = item.title.trim().isNotEmpty ? item.title.trim() : 'Karya';
       final url = item.url.trim();
-      drawText(
-        url.isNotEmpty ? '* $label: $url' : '* $label',
-        bodyFont,
-        inkBrush,
-        spaceAfter: 3,
-      );
+      drawBullets(url.isNotEmpty ? '$label: $url' : label);
     }
     for (final d in p.documentLinks) {
       final label = d.title.trim().isNotEmpty ? d.title.trim() : d.kind;
-      drawText(
-        '* [${d.kind}] $label: ${d.url.trim()}',
-        bodyFont,
-        inkBrush,
-        spaceAfter: 3,
-      );
+      drawBullets('[${d.kind}] $label: ${d.url.trim()}');
     }
-    y += 4;
+    y += 3;
   }
 
+  // SERTIFIKASI
+  if (p.certificateTitles.isNotEmpty) {
+    drawSectionHeader('Sertifikasi');
+    for (final cert in p.certificateTitles) {
+      if (cert.trim().isNotEmpty) drawBullets(cert.trim());
+    }
+    y += 3;
+  }
+
+  // REFERENSI LAMARAN
   if (p.jobTitle.trim().isNotEmpty || p.company.trim().isNotEmpty) {
     drawSectionHeader('Informasi Lamaran');
-    drawText(
-      'Posisi: ${p.jobTitle.trim()} - ${p.company.trim()}',
-      subBoldFont,
-      inkBrush,
-      spaceAfter: 2,
-    );
-    final meta = [
+    final info = [
+      'Melamar: ${p.jobTitle.trim()} - ${p.company.trim()}',
       if (p.status.trim().isNotEmpty) 'Status: ${p.status.trim()}',
       if (p.appliedAt.trim().isNotEmpty) p.appliedAt.trim(),
-    ].join('  |  ');
-    if (meta.isNotEmpty) {
-      drawText(meta, contactFont, mutedBrush, spaceAfter: 2);
-    }
-    if (p.coverLetterName.trim().isNotEmpty) {
-      drawText(
+      if (p.coverLetterName.trim().isNotEmpty)
         'Surat Lamaran: ${p.coverLetterName.trim()}',
-        contactFont,
-        mutedBrush,
-        spaceAfter: 4,
-      );
-    }
+    ].join('  |  ');
+    drawText(info, contactFont, mutedBrush, spaceAfter: 4);
   }
 }
 
