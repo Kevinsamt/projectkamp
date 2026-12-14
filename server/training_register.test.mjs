@@ -51,13 +51,20 @@ test('non-anggota tidak bisa mendaftar', () => {
   );
 });
 
-test('membatalkan pendaftaran menghapus dari daftar', () => {
+test('membatalkan pendaftaran butuh alasan & menghapus dari daftar', () => {
   const p = store();
   const u = anggota('u-1', 'Andi');
   p.registerTraining(u, 'tr-1');
-  const r = p.withdrawTraining(u, 'tr-1');
+  // Tanpa alasan ditolak (aturan 7.3).
+  assert.equal(p.withdrawTraining(u, 'tr-1').error, 'reason_required');
+  const r = p.withdrawTraining(u, 'tr-1', 'jadwal bentrok');
   assert.deepEqual(r.registeredTrainingIds, []);
   assert.equal(p.snapshotFor(u).registeredTrainingIds.length, 0);
+  // Pembatalan tercatat sebagai jenis pelatihan untuk panel admin.
+  const c = p.cancellations[0];
+  assert.equal(c.type, 'pelatihan');
+  assert.equal(c.reason, 'jadwal bentrok');
+  assert.equal(c.userId, 'u-1');
 });
 
 test('registeredTrainingIds hanya untuk pemiliknya', () => {

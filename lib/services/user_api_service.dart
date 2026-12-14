@@ -625,14 +625,27 @@ class UserApiService {
     String token,
     String trainingId, {
     bool register = true,
+    String reason = '',
   }) async {
-    final uri = Uri.parse(
-      '$_baseUrl/trainings/${Uri.encodeComponent(trainingId)}/register',
-    );
-    final res = await (register
-            ? _client.post(uri, headers: _headers(token))
-            : _client.delete(uri, headers: _headers(token)))
-        .timeout(_timeout);
+    final enc = Uri.encodeComponent(trainingId);
+    final http.Response res;
+    if (register) {
+      res = await _client
+          .post(
+            Uri.parse('$_baseUrl/trainings/$enc/register'),
+            headers: _headers(token),
+          )
+          .timeout(_timeout);
+    } else {
+      // Batal daftar wajib menyertakan alasan (#7.3).
+      res = await _client
+          .post(
+            Uri.parse('$_baseUrl/trainings/$enc/withdraw'),
+            headers: _headers(token),
+            body: jsonEncode({'reason': reason}),
+          )
+          .timeout(_timeout);
+    }
     if (res.statusCode == 200 || res.statusCode == 201) {
       return (ok: true, error: null);
     }

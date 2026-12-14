@@ -620,8 +620,8 @@ class _Dashboard extends StatelessWidget {
                   _QuickAction(
                     icon: Icons.cancel_schedule_send_rounded,
                     color: AppColors.amber,
-                    title: 'Pembatalan lamaran (${store.cancellations.length})',
-                    subtitle: 'Lihat alasan anggota membatalkan lamaran',
+                    title: 'Pembatalan (${store.cancellations.length})',
+                    subtitle: 'Alasan batal lamaran & pelatihan dari anggota',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const AdminCancellationsPage(),

@@ -3,7 +3,8 @@ import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 
-/// Panel admin: daftar pembatalan lamaran beserta alasan dari anggota.
+/// Panel admin: daftar pembatalan lamaran & pelatihan beserta alasan dari
+/// anggota.
 ///
 /// Pembatalan tidak memerlukan persetujuan staff/admin — ini hanya catatan
 /// informatif (aturan 7.3).
@@ -32,14 +33,14 @@ class _AdminCancellationsPageState extends State<AdminCancellationsPage> {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        title: Text('Pembatalan Lamaran', style: headingStyle(17)),
+        title: Text('Pembatalan Lamaran & Pelatihan', style: headingStyle(17)),
       ),
       body: items.isEmpty
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(28),
                 child: Text(
-                  'Belum ada pembatalan lamaran.',
+                  'Belum ada pembatalan.',
                   style: bodyMutedStyle(size: 13),
                 ),
               ),
@@ -73,10 +74,12 @@ class _CancellationCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.cancel_schedule_send_rounded,
+              Icon(
+                item.isTraining
+                    ? Icons.school_rounded
+                    : Icons.cancel_schedule_send_rounded,
                 size: 18,
-                color: AppColors.amber,
+                color: item.isTraining ? AppColors.emerald : AppColors.amber,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -88,12 +91,15 @@ class _CancellationCard extends StatelessWidget {
                   ),
                 ),
               ),
+              _TypeBadge(isTraining: item.isTraining),
+              const SizedBox(width: 8),
               Text(item.createdAgo, style: bodyMutedStyle(size: 11.5)),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            'Membatalkan: ${item.jobTitle}'
+            '${item.isTraining ? 'Membatalkan pelatihan' : 'Membatalkan lamaran'}: '
+            '${item.jobTitle}'
             '${item.company.isNotEmpty ? ' · ${item.company}' : ''}',
             style: const TextStyle(fontSize: 13),
           ),
@@ -112,6 +118,33 @@ class _CancellationCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _TypeBadge extends StatelessWidget {
+  const _TypeBadge({required this.isTraining});
+
+  final bool isTraining;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isTraining ? AppColors.emerald : AppColors.amber;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.30)),
+      ),
+      child: Text(
+        isTraining ? 'Pelatihan' : 'Lamaran',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
       ),
     );
   }

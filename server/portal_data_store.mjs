@@ -1174,12 +1174,34 @@ export class PortalDataStore {
   }
 
   /// Anggota membatalkan pendaftaran pelatihan.
-  withdrawTraining(actor, trainingId) {
+  withdrawTraining(actor, trainingId, reason = '') {
     if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
     const list = this.trainingRegistrationsByUser[actor.id] ?? [];
     if (!list.includes(trainingId)) return { error: 'not_found' };
+    const cleanReason = _sanitizeChatText(reason, 500);
+    // Alasan wajib (aturan pembatalan 7.3 — berlaku untuk pelatihan juga).
+    if (!cleanReason) return { error: 'reason_required' };
     this.trainingRegistrationsByUser[actor.id] = list.filter((id) => id !== trainingId);
+    const training = this.trainings.find((t) => t.id === trainingId);
+    // Catat pembatalan untuk panel admin (tanpa perlu persetujuan staff).
+    this.cancellations.unshift({
+      id: `cxl-${Date.now()}-${randomBytes(2).toString('hex')}`,
+      type: 'pelatihan',
+      userId: actor.id,
+      userName: _sanitizeChatText(actor.name ?? '', 120) || actor.id,
+      jobId: trainingId,
+      jobTitle: _sanitizeChatText(training?.title ?? '', 160),
+      company: '',
+      reason: cleanReason,
+      createdAtMs: this.now(),
+    });
+    if (this.cancellations.length > 500) this.cancellations.length = 500;
     this._save();
+    this.logActivity(
+      'cancel',
+      actor,
+      `Membatalkan pelatihan "${training?.title ?? ''}"`,
+    );
     return { ok: true, registeredTrainingIds: this.trainingRegistrationsByUser[actor.id] };
   }
 

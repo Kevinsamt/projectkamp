@@ -16,6 +16,13 @@ class AdminLogsPage extends StatefulWidget {
 
 class _AdminLogsPageState extends State<AdminLogsPage> {
   String _filter = 'all';
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   static const _filters = <String, String>{
     'all': 'Semua',
@@ -44,9 +51,16 @@ class _AdminLogsPageState extends State<AdminLogsPage> {
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
     final all = store.activityLog;
-    final items = _filter == 'all'
-        ? all
-        : all.where((e) => e.type == _filter).toList();
+    final query = _search.text.trim().toLowerCase();
+    final items = all.where((e) {
+      if (_filter != 'all' && e.type != _filter) return false;
+      if (query.isEmpty) return true;
+      final label = _filters[e.type] ?? '';
+      return e.detail.toLowerCase().contains(query) ||
+          e.actorName.toLowerCase().contains(query) ||
+          e.actorRole.toLowerCase().contains(query) ||
+          label.toLowerCase().contains(query);
+    }).toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -57,6 +71,33 @@ class _AdminLogsPageState extends State<AdminLogsPage> {
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            child: TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: 'Cari aktivitas, nama akun, atau jenis...',
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () => setState(_search.clear),
+                      ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+              ),
+            ),
+          ),
           SizedBox(
             height: 50,
             child: ListView(
@@ -87,7 +128,9 @@ class _AdminLogsPageState extends State<AdminLogsPage> {
             child: items.isEmpty
                 ? Center(
                     child: Text(
-                      'Belum ada aktivitas tercatat.',
+                      query.isEmpty && _filter == 'all'
+                          ? 'Belum ada aktivitas tercatat.'
+                          : 'Tidak ada aktivitas yang cocok.',
                       style: bodyMutedStyle(size: 13),
                     ),
                   )

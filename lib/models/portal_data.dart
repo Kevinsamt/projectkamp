@@ -1151,10 +1151,14 @@ class JobCancellation {
     required this.company,
     required this.reason,
     required this.createdAgo,
+    this.type = 'lamaran',
     this.createdAtMs = 0,
   });
 
   final String id;
+
+  /// Jenis pembatalan: 'lamaran' atau 'pelatihan'.
+  final String type;
   final String userName;
   final String jobTitle;
   final String company;
@@ -1162,8 +1166,12 @@ class JobCancellation {
   final String createdAgo;
   final int createdAtMs;
 
+  /// true bila pembatalan pendaftaran pelatihan (bukan lamaran kerja).
+  bool get isTraining => type == 'pelatihan';
+
   factory JobCancellation.fromJson(Map<String, dynamic> json) => JobCancellation(
     id: '${json['id'] ?? ''}',
+    type: '${json['type'] ?? 'lamaran'}',
     userName: '${json['userName'] ?? ''}',
     jobTitle: '${json['jobTitle'] ?? ''}',
     company: '${json['company'] ?? ''}',

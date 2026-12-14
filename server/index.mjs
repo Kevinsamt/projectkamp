@@ -749,11 +749,16 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         broadcastEvent('portal');
         return send(res, 201, { registeredTrainingIds: result.registeredTrainingIds });
       }
-      if (parts.length === 2 && parts[1] === 'register' && req.method === 'DELETE') {
+      // Batal daftar pelatihan — wajib sertakan alasan (#7.3).
+      if (parts.length === 2 && parts[1] === 'withdraw' && req.method === 'POST') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });
-        const result = portal.withdrawTraining(actor, trainingId);
+        const body = await readJson(req, 8 * 1024);
+        const result = portal.withdrawTraining(actor, trainingId, body.reason ?? '');
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error === 'reason_required') {
+          return send(res, 400, { error: 'reason_required' });
+        }
         broadcastEvent('portal');
         return send(res, 200, { registeredTrainingIds: result.registeredTrainingIds });
       }

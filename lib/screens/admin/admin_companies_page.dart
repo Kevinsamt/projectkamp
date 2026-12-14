@@ -35,6 +35,12 @@ class AdminCompaniesPage extends StatefulWidget {
 
 class _AdminCompaniesPageState extends State<AdminCompaniesPage> {
   final _search = TextEditingController();
+  String _sort = 'name_asc';
+
+  static const _sortLabels = <String, String>{
+    'name_asc': 'Nama A–Z',
+    'name_desc': 'Nama Z–A',
+  };
 
   @override
   void dispose() {
@@ -79,6 +85,10 @@ class _AdminCompaniesPageState extends State<AdminCompaniesPage> {
           c.location.toLowerCase().contains(query) ||
           c.mouNumber.toLowerCase().contains(query);
     }).toList();
+    companies.sort((a, b) {
+      final cmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      return _sort == 'name_desc' ? -cmp : cmp;
+    });
     final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
 
     return Scaffold(
@@ -117,6 +127,35 @@ class _AdminCompaniesPageState extends State<AdminCompaniesPage> {
                     hintText: 'Cari nama perusahaan, bidang, atau kota...',
                     prefixIcon: Icon(Icons.search_rounded),
                   ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.sort_rounded,
+                      size: 18,
+                      color: AppColors.textMuted,
+                    ),
+                    const SizedBox(width: 6),
+                    Text('Urutkan', style: bodyMutedStyle(size: 12.5)),
+                    const SizedBox(width: 10),
+                    for (final entry in _sortLabels.entries)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(entry.value),
+                          selected: _sort == entry.key,
+                          showCheckmark: false,
+                          labelStyle: TextStyle(
+                            color: _sort == entry.key
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                            fontSize: 12,
+                          ),
+                          onSelected: (_) => setState(() => _sort = entry.key),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 16),
                 if (companies.isEmpty)

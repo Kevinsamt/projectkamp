@@ -521,25 +521,93 @@ class TrainingDetailPage extends StatelessWidget {
     );
   }
 
+  /// Konfirmasi + alasan wajib sebelum batal daftar pelatihan (aturan 7.3).
+  /// Alasan disimpan & otomatis masuk ke panel admin.
   Future<void> _confirmCancel(BuildContext context, TrainingItem item) async {
-    final ok = await showMascotTwoStepConfirm(
+    final controller = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final reason = await showDialog<String>(
       context: context,
-      title: 'Batalkan pendaftaran?',
-      message: 'Pendaftaran Anda di "${item.title}" akan dibatalkan.',
-      confirmQuestion: 'Yakin nih batalkan pendaftaran?',
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const MascotDialogTitle(
+          title: 'Batalkan pendaftaran?',
+          subtitle: 'Langkah 1 dari 2 · Isi alasan pembatalan',
+          action: MascotAction.yakin,
+        ),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Pendaftaran Anda di "${item.title}" akan dibatalkan. Tuliskan '
+                'alasan pembatalan (wajib) — alasan akan diteruskan ke admin '
+                'PAMAS.',
+                style: bodyMutedStyle(size: 12.5),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('training-cancel-reason'),
+                controller: controller,
+                maxLines: 3,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: 'mis. Jadwal bentrok dengan pekerjaan',
+                  filled: true,
+                  fillColor: AppColors.background,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                  ),
+                ),
+                validator: (v) =>
+                    (v ?? '').trim().isEmpty ? 'Alasan wajib diisi' : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            key: const Key('training-cancel-next'),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.of(ctx).pop(controller.text.trim());
+              }
+            },
+            child: const Text('Lanjut'),
+          ),
+        ],
+      ),
+    );
+    if (reason == null || reason.isEmpty || !context.mounted) return;
+    final confirmed = await showMascotFinalCheck(
+      context: context,
+      title: 'Yakin nih batalkan pendaftaran?',
+      message:
+          'Pendaftaran "${item.title}" akan dibatalkan dan alasanmu diteruskan '
+          'ke admin PAMAS.',
       checkLabel: 'Saya yakin ingin membatalkan pendaftaran pelatihan ini.',
       confirmLabel: 'Batalkan',
-      step1Action: MascotAction.yakin,
       destructive: true,
+      checkKey: const Key('training-cancel-confirm-check'),
+      confirmKey: const Key('training-cancel-confirm'),
     );
-    if (!ok || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     final res = await PortalScope.read(
       context,
-    ).registerForTraining(item.id, register: false);
+    ).registerForTraining(item.id, register: false, reason: reason);
     if (!context.mounted) return;
     showPortalSnackBar(
       context,
-      res.ok ? 'Pendaftaran dibatalkan.' : 'Gagal membatalkan. Coba lagi.',
+      res.ok
+          ? 'Pendaftaran dibatalkan. Alasan diteruskan ke admin.'
+          : 'Gagal membatalkan. Coba lagi.',
     );
   }
 }

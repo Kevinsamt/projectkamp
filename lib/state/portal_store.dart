@@ -960,6 +960,7 @@ class PortalStore extends ChangeNotifier {
   Future<({bool ok, String? error})> registerForTraining(
     String trainingId, {
     bool register = true,
+    String reason = '',
   }) async {
     final user = _currentUser;
     if (user == null) return (ok: false, error: 'not_signed_in');
@@ -977,6 +978,7 @@ class PortalStore extends ChangeNotifier {
       token,
       trainingId,
       register: register,
+      reason: reason,
     );
     if (res.ok) {
       await refreshPortalFromServer();
