@@ -178,7 +178,7 @@ void main() {
     final post = FeedPost.fromJson({
       'id': 'post-$fourDaysAgoMs-a1b2',
       'authorId': 'u-admin',
-      'authorName': 'KEVIN SAMUEL',
+      'authorName': 'Admin Demo',
       'content': 'Pengumuman',
       'createdAgo': 'Baru saja',
       'category': 'pengumuman',
@@ -203,20 +203,20 @@ void main() {
   test('buildApplicantBundlePdf menghasilkan CV ATS valid (%PDF-)', () async {
     final pdf = await buildApplicantBundlePdf(
       profile: const ApplicantAtsProfile(
-        name: 'KEVIN SAMUEL T',
-        email: 'sam@gmail.com',
-        whatsapp: '6281373590144',
-        city: 'Medan',
-        education: 'S1 Teknik Informatika',
-        university: 'Universitas SATYA TERRA BHINNEKA',
-        graduationYear: '2027',
-        skills: 'Mobile Dev, Web Developer',
-        summary: 'Halo — siap berkembang 🚀',
-        portfolioLinks: [(title: 'GitHub', url: 'https://github.com/test')],
-        jobTitle: 'ADMIN',
-        company: 'SNADIGITALTECH',
+        name: 'Pelamar Contoh',
+        email: 'pelamar@example.com',
+        whatsapp: '6281200000001',
+        city: 'Kota Contoh',
+        education: 'S1 Informatika',
+        university: 'Universitas Contoh',
+        graduationYear: '2026',
+        skills: 'Flutter, Dart',
+        summary: 'Ringkasan pelamar contoh — siap berkembang 🚀',
+        portfolioLinks: [(title: 'GitHub', url: 'https://github.com/example')],
+        jobTitle: 'Developer',
+        company: 'PT Contoh Mitra',
         status: 'Ditinjau',
-        appliedAt: '11 menit lalu',
+        appliedAt: '10 menit lalu',
       ),
     );
     expect(pdf.length, greaterThan(100));
