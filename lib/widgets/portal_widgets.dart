@@ -7,9 +7,7 @@ import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/mascot_sprite.dart';
 
-/// Kartu hero "glass": latar gradien merek→teal dengan glow radial lembut, lalu
-/// panel putih transparan (faux-glass, tanpa BackdropFilter agar ringan di web).
-/// Isinya tetap terbaca karena tint putih ~0.86. Dipakai di dashboard.
+/// Kartu panel bersih (kompatibel sebagai pembungkus ringkasan di dashboard).
 class GlassHeroCard extends StatelessWidget {
   const GlassHeroCard({
     required this.child,
@@ -20,75 +18,12 @@ class GlassHeroCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
 
-  // Glow radial lembut (tepi memudar) sebagai pengganti blur — murah di web.
-  Widget _blob(double size, Color color) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      gradient: RadialGradient(
-        colors: [color, color.withValues(alpha: 0)],
-      ),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppRadius.card);
-    final inner = BorderRadius.circular(AppRadius.card - 3);
-    // Tanpa BackdropFilter: gradien + glow radial + panel putih transparan.
-    // Tampilan "glass" dipertahankan, tapi jauh lebih ringan di-render.
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33A10019),
-            blurRadius: 26,
-            offset: Offset(0, 12),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Stack(
-          children: [
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFFB4042A), AppColors.brand, Color(0xFF6E0320)],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              right: -30,
-              top: -34,
-              child: _blob(130, AppColors.teal.withValues(alpha: 0.7)),
-            ),
-            Positioned(
-              left: -28,
-              bottom: -30,
-              child: _blob(110, Colors.white.withValues(alpha: 0.22)),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(7),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.86),
-                  borderRadius: inner,
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.65)),
-                ),
-                padding: padding,
-                child: child,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return Container(
+      decoration: portalCardDecoration(),
+      padding: padding,
+      child: child,
     );
   }
 }
@@ -311,32 +246,13 @@ class PortalTopBar extends StatelessWidget {
 
     return Container(
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white, Color(0xFFFFF7F7)],
-        ),
+        color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.border)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x0F5A0C16),
-            blurRadius: 18,
-            offset: Offset(0, 6),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Garis aksen tipis merek→teal (identitas Crimson Glass).
-          Container(
-            height: 2.5,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppColors.brand, Color(0xFFE23D57), AppColors.teal],
-              ),
-            ),
-          ),
+          Container(height: 2.5, color: AppColors.brand),
           PortalPageFrame(
             padding: EdgeInsets.fromLTRB(16, 10, 12, bottom == null ? 10 : 14),
             child: Column(
@@ -767,61 +683,19 @@ class TrainingBannerCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              height: 152,
+              height: 140,
               width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: isDark
-                      ? const [AppColors.brand, AppColors.brandDark]
-                      : const [Color(0xFFFFF4F4), Color(0xFFFFE5E7)],
-                ),
-              ),
+              color: isDark ? AppColors.brand : AppColors.brandSoft,
               child: Stack(
                 children: [
                   Positioned(
-                    right: -24,
-                    bottom: -24,
-                    child: Container(
-                      width: 132,
-                      height: 132,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: (isDark ? Colors.white : AppColors.accent)
-                              .withValues(alpha: 0.12),
-                          width: 1.4,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 14,
-                    bottom: 20,
-                    child: Transform.rotate(
-                      angle: 0.16,
-                      child: Container(
-                        width: 68,
-                        height: 68,
-                        decoration: BoxDecoration(
-                          color: (isDark ? Colors.white : AppColors.accent)
-                              .withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(AppRadius.card),
-                          border: Border.all(
-                            color: (isDark ? Colors.white : AppColors.accent)
-                                .withValues(alpha: 0.18),
-                          ),
-                        ),
-                        child: Icon(
-                          isDark
-                              ? Icons.auto_awesome_outlined
-                              : Icons.bar_chart_rounded,
-                          size: 32,
-                          color: (isDark ? Colors.white : AppColors.accent)
-                              .withValues(alpha: 0.5),
-                        ),
-                      ),
+                    right: 16,
+                    bottom: 16,
+                    child: Icon(
+                      Icons.menu_book_rounded,
+                      size: 40,
+                      color: (isDark ? Colors.white : AppColors.accent)
+                          .withValues(alpha: 0.25),
                     ),
                   ),
                   Padding(

@@ -1,19 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Palet PAMAS "Crimson Glass": merah merek hangat + aksen teal + permukaan
-/// krem lembut, dengan lapisan kaca (glassmorphism) untuk navigasi & hero.
-///
-/// Ganti kode merah merek cukup di [brand]; seluruh layar memakai token ini.
+/// Palet institusional PAMAS: latar netral terang (#F7F8FA), kartu putih bersih
+/// dengan garis tepi tipis, dan merah PAMAS (#A10019) tanpa gradien maupun efek kaca.
 abstract final class AppColors {
-  // Permukaan hangat (Surface #FFF8F7 pada spesifikasi Crimson Glass).
-  static const background = Color(0xFFFBF5F5);
+  // Permukaan netral bersih (kontras AA terjaga di semua teks).
+  static const background = Color(0xFFF7F8FA);
   static const surface = Colors.white;
-  static const surfaceMuted = Color(0xFFF6EDED);
-  static const border = Color(0xFFEBDFDF);
-  static const divider = Color(0xFFF2E8E8);
+  static const surfaceMuted = Color(0xFFF1F5F9);
+  static const border = Color(0xFFE2E8F0);
+  static const divider = Color(0xFFE8EDF3);
 
-  /// Merah merek Crimson: header, tombol, ikon aktif, tautan.
+  /// Merah merek PAMAS: header, tombol utama, ikon aktif, tautan.
   static const brand = Color(0xFFA10019);
   static const brandDark = Color(0xFF78000F);
 
@@ -21,22 +19,22 @@ abstract final class AppColors {
   static const accent = brand;
 
   /// Latar merah sangat muda (avatar, chip terpilih, pesan info).
-  static const brandSoft = Color(0xFFFFF0EF);
-  static const brandBorder = Color(0xFFF6D3CF);
+  static const brandSoft = Color(0xFFFFF1F2);
+  static const brandBorder = Color(0xFFFECDD3);
   static const bannerDark = brand;
   static const bannerLight = brandSoft;
 
-  /// Aksen teal (Tertiary #005473) untuk detail sekunder & kedalaman.
+  /// Aksen teal untuk kategori pelatihan & detail sekunder.
   static const teal = Color(0xFF005473);
   static const tealSoft = Color(0xFFE1F0F5);
   static const tealBorder = Color(0xFFBFE0EA);
 
-  static const textPrimary = Color(0xFF1F1113);
-  static const textSecondary = Color(0xFF6A5759);
-  static const textMuted = Color(0xFF917E80);
+  static const textPrimary = Color(0xFF0F172A);
+  static const textSecondary = Color(0xFF475569);
+  static const textMuted = Color(0xFF5A6472);
 
-  static const tagBg = Color(0xFFF4ECEC);
-  static const tagText = Color(0xFF4A3A3C);
+  static const tagBg = Color(0xFFF1F5F9);
+  static const tagText = Color(0xFF334155);
 
   // Warna status (sengaja bukan merah agar tidak tertukar dengan merek).
   static const blue = Color(0xFF1D4ED8);
@@ -48,14 +46,6 @@ abstract final class AppColors {
   static const amberSoft = Color(0xFFFFFBEB);
   static const danger = Color(0xFFDC2626);
   static const dangerSoft = Color(0xFFFEF2F2);
-
-  // --- Lapisan kaca (glassmorphism) ---
-  /// Isian tembus pandang untuk panel kaca di atas konten yang menggulir.
-  static const glassFill = Color(0xCCFFFFFF);
-  /// Sorot tepi atas panel kaca (highlight putih tipis).
-  static const glassBorder = Color(0x80FFFFFF);
-  /// Bayangan lembut kemerahan untuk panel terangkat.
-  static const glassShadow = Color(0x1A5A0C16);
 }
 
 /// Skala sudut membulat, satu untuk seluruh aplikasi:
@@ -82,65 +72,20 @@ BoxDecoration portalCardDecoration({
   boxShadow: elevated
       ? const [
           BoxShadow(
-            color: Color(0x14000000),
-            blurRadius: 22,
-            offset: Offset(0, 10),
-          ),
-          BoxShadow(
-            color: Color(0x0A5A0C16),
-            blurRadius: 4,
-            offset: Offset(0, 1),
+            color: Color(0x0A000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
           ),
         ]
       : null,
 );
 
-/// Dekorasi panel kaca ringan (lapisan tembus pandang + sorot tepi + bayangan),
-/// tanpa blur agar hemat render di web.
-BoxDecoration portalGlassDecoration({
-  double radius = AppRadius.card,
-  Color tint = AppColors.glassFill,
-  bool elevated = true,
-}) => BoxDecoration(
-  color: tint,
-  borderRadius: BorderRadius.circular(radius),
-  border: Border.all(color: AppColors.glassBorder),
-  boxShadow: elevated
-      ? const [
-          BoxShadow(
-            color: AppColors.glassShadow,
-            blurRadius: 28,
-            offset: Offset(0, 14),
-          ),
-        ]
-      : null,
-);
-
+/// Dekorasi banner solid PAMAS tanpa gradien.
 BoxDecoration portalHeroDecoration({double radius = AppRadius.card}) =>
     BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFFB4042A), AppColors.brand, AppColors.brandDark],
-        stops: [0.0, 0.45, 1.0],
-      ),
+      color: AppColors.brand,
       borderRadius: BorderRadius.circular(radius),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x33A10019),
-          blurRadius: 26,
-          offset: Offset(0, 12),
-        ),
-      ],
     );
-
-/// Lapisan sheen diagonal untuk ditumpuk di atas hero merah agar tak "polos".
-const Gradient kHeroSheen = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0x26FFFFFF), Color(0x00FFFFFF), Color(0x14000000)],
-  stops: [0.0, 0.5, 1.0],
-);
 
 TextStyle headingStyle(double size, {Color color = AppColors.textPrimary}) =>
     GoogleFonts.mulish(

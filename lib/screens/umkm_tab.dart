@@ -212,13 +212,9 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
       child: Container(
         height: 220,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFF7ED), Color(0xFFFFF0EF)],
-          ),
+          color: AppColors.surfaceMuted,
           borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.brandBorder),
+          border: Border.all(color: AppColors.border),
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -321,18 +317,12 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
                                   left: truckW * 0.56,
                                   top: truckH * 0.20,
                                   child: Container(
-                                    width: 34,
-                                    height: 34,
+                                    width: 24,
+                                    height: 24,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      gradient: RadialGradient(
-                                        colors: [
-                                          const Color(0xFFF59E0B)
-                                              .withValues(alpha: beaconAlpha),
-                                          const Color(0xFFF59E0B)
-                                              .withValues(alpha: 0),
-                                        ],
-                                      ),
+                                      color: const Color(0xFFF59E0B)
+                                          .withValues(alpha: beaconAlpha * 0.65),
                                     ),
                                   ),
                                 ),

@@ -196,8 +196,9 @@ class _DesktopProfileSidebar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (user != null) ...[
-          GlassHeroCard(
+          Container(
             padding: const EdgeInsets.all(18),
+            decoration: portalCardDecoration(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

@@ -212,11 +212,10 @@ class _AdminShellState extends State<AdminShell> {
                                   vertical: 4,
                                 ),
                                 child: Text(
-                                  'PANEL ${store.currentUser?.role.label.toUpperCase() ?? ''}',
+                                  'Panel ${store.currentUser?.role.label ?? ''}',
                                   style: const TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.7,
                                     color: AppColors.textMuted,
                                   ),
                                 ),
