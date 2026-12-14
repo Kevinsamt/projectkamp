@@ -56,6 +56,7 @@ class _AdminShellState extends State<AdminShell> {
         .length;
     final reportedPosts = store.pendingReportsByPost.length;
     final unreadChats = store.unreadChatCount;
+    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
     final pages = [
       _Page.dashboard,
       _Page.jobs,
@@ -64,20 +65,10 @@ class _AdminShellState extends State<AdminShell> {
       _Page.members,
       _Page.chat,
     ];
+    final mobilePages = [_Page.dashboard, _Page.jobs, _Page.members];
     final index = pages.indexOf(_page).clamp(0, pages.length - 1);
-
-    Widget body(_Page page) => switch (page) {
-      _Page.dashboard => _Dashboard(
-        onNavigate: (p) => setState(() => _page = p),
-      ),
-      _Page.jobs => const AdminJobsTab(),
-      _Page.trainings => const AdminTrainingsTab(),
-      _Page.posts => const AdminPostsTab(),
-      _Page.members => const AdminUsersTab(),
-      _Page.chat => const AdminChatTab(),
-    };
-
-    final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
+    final mobileIndex = mobilePages.indexOf(_page);
+    final safeMobileIndex = mobileIndex < 0 ? 0 : mobileIndex;
 
     ({IconData icon, IconData selected, String label, int count}) navMeta(
       _Page page,
@@ -118,6 +109,46 @@ class _AdminShellState extends State<AdminShell> {
         label: 'Chat CS',
         count: unreadChats,
       ),
+    };
+
+    late Widget Function(_Page) body;
+
+    void openPage(_Page p) {
+      if (isDesktop || mobilePages.contains(p)) {
+        setState(() => _page = p);
+        return;
+      }
+      final meta = navMeta(p);
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            backgroundColor: AppColors.background,
+            appBar: AppBar(
+              backgroundColor: AppColors.surface,
+              surfaceTintColor: Colors.transparent,
+              title: Text(meta.label, style: headingStyle(18)),
+              bottom: const PreferredSize(
+                preferredSize: Size.fromHeight(1),
+                child: Divider(height: 1, color: AppColors.divider),
+              ),
+            ),
+            body: body(p),
+          ),
+        ),
+      );
+    }
+
+    body = (_Page page) => switch (page) {
+      _Page.dashboard => _Dashboard(
+        onNavigate: openPage,
+        reportedPosts: reportedPosts,
+        unreadChats: unreadChats,
+      ),
+      _Page.jobs => const AdminJobsTab(),
+      _Page.trainings => const AdminTrainingsTab(),
+      _Page.posts => const AdminPostsTab(),
+      _Page.members => const AdminUsersTab(),
+      _Page.chat => const AdminChatTab(),
     };
 
     NavigationDestination destination(_Page page) {
@@ -263,12 +294,13 @@ class _AdminShellState extends State<AdminShell> {
                 border: Border(top: BorderSide(color: AppColors.border)),
               ),
               child: NavigationBar(
-                selectedIndex: index,
+                selectedIndex: safeMobileIndex,
                 backgroundColor: AppColors.surface,
                 elevation: 0,
                 indicatorColor: AppColors.brandSoft,
-                onDestinationSelected: (i) => setState(() => _page = pages[i]),
-                destinations: [for (final p in pages) destination(p)],
+                onDestinationSelected: (i) =>
+                    setState(() => _page = mobilePages[i]),
+                destinations: [for (final p in mobilePages) destination(p)],
               ),
             ),
     );
@@ -343,9 +375,15 @@ class _AdminShellState extends State<AdminShell> {
 }
 
 class _Dashboard extends StatelessWidget {
-  const _Dashboard({required this.onNavigate});
+  const _Dashboard({
+    required this.onNavigate,
+    required this.reportedPosts,
+    required this.unreadChats,
+  });
 
   final ValueChanged<_Page> onNavigate;
+  final int reportedPosts;
+  final int unreadChats;
 
   @override
   Widget build(BuildContext context) {
@@ -517,7 +555,13 @@ class _Dashboard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 16),
+              _AdminShortcutStrip(
+                onNavigate: onNavigate,
+                reportedPosts: reportedPosts,
+                unreadChats: unreadChats,
+              ),
+              const SizedBox(height: 20),
               Text('Aksi cepat', style: headingStyle(16)),
               const SizedBox(height: 10),
 
@@ -532,6 +576,13 @@ class _Dashboard extends StatelessWidget {
                     title: 'Pantau akun',
                     subtitle: 'Verifikasi pendaftar, lihat profil, batasi akun',
                     onTap: () => onNavigate(_Page.members),
+                  ),
+                  _QuickAction(
+                    icon: Icons.support_agent_rounded,
+                    color: AppColors.brand,
+                    title: 'Chat CS ($unreadChats belum dibaca)',
+                    subtitle: 'Terima atau balas pesan bantuan anggota',
+                    onTap: () => onNavigate(_Page.chat),
                   ),
                   _QuickAction(
                     icon: Icons.upload_file_rounded,
@@ -645,6 +696,101 @@ class _Dashboard extends StatelessWidget {
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _AdminShortcutStrip extends StatelessWidget {
+  const _AdminShortcutStrip({
+    required this.onNavigate,
+    required this.reportedPosts,
+    required this.unreadChats,
+  });
+
+  final ValueChanged<_Page> onNavigate;
+  final int reportedPosts;
+  final int unreadChats;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (
+        page: _Page.trainings,
+        icon: Icons.menu_book_rounded,
+        label: 'Pelatihan',
+        badge: 0,
+        color: AppColors.amber,
+        bg: AppColors.amberSoft,
+      ),
+      (
+        page: _Page.posts,
+        icon: Icons.forum_rounded,
+        label: 'Postingan',
+        badge: reportedPosts,
+        color: AppColors.blue,
+        bg: AppColors.blueSoft,
+      ),
+      (
+        page: _Page.chat,
+        icon: Icons.support_agent_rounded,
+        label: 'Chat CS',
+        badge: unreadChats,
+        color: AppColors.brand,
+        bg: AppColors.brandSoft,
+      ),
+    ];
+
+    return Row(
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          Expanded(
+            child: InkWell(
+              onTap: () => onNavigate(items[i].page),
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 12,
+                ),
+                decoration: portalCardDecoration(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Badge(
+                      isLabelVisible: items[i].badge > 0,
+                      label: Text('${items[i].badge}'),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: items[i].bg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          items[i].icon,
+                          size: 20,
+                          color: items[i].color,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      items[i].label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
