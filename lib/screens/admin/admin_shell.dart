@@ -465,48 +465,6 @@ class _Dashboard extends StatelessWidget {
                             height: 1.4,
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            FilledButton.icon(
-                              onPressed: () => openAdminPostJob(context),
-                              icon: const Icon(Icons.add_rounded, size: 17),
-                              label: const Text('Unggah Lowongan'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: AppColors.brand,
-                                minimumSize: const Size(0, 38),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
-                                ),
-                              ),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: () => onNavigate(_Page.trainings),
-                              icon: const Icon(
-                                Icons.menu_book_rounded,
-                                size: 16,
-                              ),
-                              label: Text(
-                                'Pelatihan (${store.trainings.length})',
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                side: BorderSide(
-                                  color: Colors.white.withValues(alpha: 0.45),
-                                ),
-                                minimumSize: const Size(0, 38),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
                       ],
                     ),
                   ],
@@ -565,51 +523,9 @@ class _Dashboard extends StatelessWidget {
               Text('Aksi cepat', style: headingStyle(16)),
               const SizedBox(height: 10),
 
-              // Grup 1 — Anggota & komunitas.
+              // Grup 1 — Karier & mitra.
               _ActionGroup(
-                title: 'Anggota & Komunitas',
-                icon: Icons.groups_rounded,
-                actions: [
-                  _QuickAction(
-                    icon: Icons.manage_accounts_rounded,
-                    color: AppColors.emerald,
-                    title: 'Pantau akun',
-                    subtitle: 'Verifikasi pendaftar, lihat profil, batasi akun',
-                    onTap: () => onNavigate(_Page.members),
-                  ),
-                  _QuickAction(
-                    icon: Icons.support_agent_rounded,
-                    color: AppColors.brand,
-                    title: 'Chat CS ($unreadChats belum dibaca)',
-                    subtitle: 'Terima atau balas pesan bantuan anggota',
-                    onTap: () => onNavigate(_Page.chat),
-                  ),
-                  _QuickAction(
-                    icon: Icons.upload_file_rounded,
-                    color: AppColors.emerald,
-                    title: 'Upload data anggota',
-                    subtitle: 'Impor daftar anggota PAMAS (CSV)',
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const AdminUploadPage(),
-                      ),
-                    ),
-                  ),
-                  _QuickAction(
-                    icon: Icons.forum_rounded,
-                    color: AppColors.blue,
-                    title: 'Kelola postingan',
-                    subtitle:
-                        'Tinjau laporan & hapus postingan yang tidak relevan',
-                    onTap: () => onNavigate(_Page.posts),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // Grup 2 — Karier & lowongan.
-              _ActionGroup(
-                title: 'Karier & Lowongan',
+                title: 'Karier & Mitra',
                 icon: Icons.work_rounded,
                 actions: [
                   _QuickAction(
@@ -646,28 +562,22 @@ class _Dashboard extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
-              // Grup 3 — Pelatihan.
+              // Grup 2 — Anggota & pemantauan.
               _ActionGroup(
-                title: 'Pelatihan',
-                icon: Icons.menu_book_rounded,
-                actions: [
-                  _QuickAction(
-                    icon: Icons.menu_book_rounded,
-                    color: AppColors.amber,
-                    title: 'Kelola kelas pelatihan',
-                    subtitle:
-                        'Tambah, ubah, atau hapus kelas kompetensi PAMAS (${store.trainings.length} aktif)',
-                    onTap: () => onNavigate(_Page.trainings),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // Grup 4 — Pemantauan & log.
-              _ActionGroup(
-                title: 'Pemantauan & Log',
+                title: 'Anggota & Pemantauan',
                 icon: Icons.insights_rounded,
                 actions: [
+                  _QuickAction(
+                    icon: Icons.upload_file_rounded,
+                    color: AppColors.emerald,
+                    title: 'Upload data anggota',
+                    subtitle: 'Impor daftar anggota PAMAS (CSV)',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminUploadPage(),
+                      ),
+                    ),
+                  ),
                   _QuickAction(
                     icon: Icons.cancel_schedule_send_rounded,
                     color: AppColors.amber,
