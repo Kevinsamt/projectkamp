@@ -173,7 +173,7 @@ class _UpcomingChip extends StatelessWidget {
   }
 }
 
-/// Panggung animasi chibi mengendarai truk crane bolak-balik di area proyek.
+/// Panggung animasi tower crane yang dioperasikan maskot chibi di area proyek.
 class _ChibiCraneStage extends StatefulWidget {
   const _ChibiCraneStage();
 
@@ -190,7 +190,7 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 5200),
+      duration: const Duration(milliseconds: 5600),
     );
     if (MascotSprite.animationsActive) {
       _controller.repeat();
@@ -210,7 +210,7 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: Container(
-        height: 220,
+        height: 256,
         decoration: BoxDecoration(
           color: AppColors.surfaceMuted,
           borderRadius: BorderRadius.circular(AppRadius.card),
@@ -219,122 +219,98 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
         child: LayoutBuilder(
           builder: (context, constraints) {
             final stageWidth = constraints.maxWidth;
-            const truckW = 210.0;
-            const truckH = 167.0;
-            final travel = math.max(0.0, stageWidth - truckW - 24);
+            const craneAspect = 513.0 / 462.0;
+            const maxH = 228.0;
+            final craneW = math.min(maxH * craneAspect, stageWidth - 16);
+            final craneH = craneW / craneAspect;
+            final craneLeft = (stageWidth - craneW) / 2;
+            const floorH = 14.0;
 
             return AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
                 final t = _controller.value;
-                // Ping-pong horizontal drive: 0..0.5 ke kanan, 0.5..1 ke kiri.
-                final goingRight = t < 0.5;
-                final progress = goingRight ? (t * 2) : ((1 - t) * 2);
-                final eased = Curves.easeInOut.transform(progress);
-                final dx = 12 + travel * eased;
-                // Getaran mesin & suspensi truk crane.
-                final bounceY = math.sin(t * math.pi * 16).abs() * 3.5;
-                final tilt = math.sin(t * math.pi * 8) * 0.018;
-                // Efek kedipan lampu rotator crane.
-                final beaconAlpha = 0.25 + 0.55 * (0.5 + 0.5 * math.sin(t * math.pi * 14));
+                final angle = t * math.pi * 2;
+                // Trolley meluncur halus bolak-balik di lengan kiri tower crane.
+                final trolleyProgress = 0.5 - 0.5 * math.cos(angle);
+                final trolleyX =
+                    craneLeft + craneW * (0.09 + 0.34 * trolleyProgress);
+                final jibY = 256.0 - floorH - craneH * (1.0 - 0.338);
+                // Kabel hoist naik-turun sambil mengangkat peti "UMKM".
+                final cableLen = 28.0 + 40.0 * (0.5 + 0.5 * math.sin(angle));
+                final sway = math.sin(angle) * 0.08;
+                final beaconAlpha =
+                    0.22 + 0.55 * (0.5 + 0.5 * math.sin(t * math.pi * 12));
                 final gearAngle = t * math.pi * 4;
 
                 return Stack(
                   children: [
-                    // Ikon gear proyek berputar di latar.
+                    // Ikon gear proyek berputar pelan di latar.
                     Positioned(
-                      left: 18,
+                      left: 16,
                       top: 16,
                       child: Transform.rotate(
                         angle: gearAngle,
                         child: Icon(
                           Icons.settings_rounded,
-                          size: 28,
-                          color: AppColors.amber.withValues(alpha: 0.38),
+                          size: 26,
+                          color: AppColors.amber.withValues(alpha: 0.4),
                         ),
                       ),
                     ),
                     Positioned(
-                      right: 20,
+                      right: 18,
                       top: 18,
                       child: Transform.rotate(
                         angle: -gearAngle * 0.8,
                         child: Icon(
                           Icons.settings_rounded,
-                          size: 22,
+                          size: 20,
                           color: AppColors.brand.withValues(alpha: 0.25),
                         ),
                       ),
                     ),
-                    // Garis pembatas proyek kuning-hitam di dasar jalan.
+                    // Garis pembatas proyek kuning-hitam di dasar.
                     Positioned(
                       left: 0,
                       right: 0,
                       bottom: 0,
-                      height: 16,
+                      height: floorH,
                       child: CustomPaint(painter: _HazardStripePainter()),
                     ),
-                    // Bayangan tanah di bawah crane.
+                    // Cahaya lampu rotator oranye di puncak tower crane.
                     Positioned(
-                      left: dx + 26,
-                      bottom: 18,
+                      left: craneLeft + craneW * 0.652 - 14,
+                      bottom: floorH + craneH * (1.0 - 0.055) - 14,
                       child: Container(
-                        width: truckW - 52,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
-                    // Kepulan debu kecil di belakang roda.
-                    Positioned(
-                      left: goingRight ? dx - 6 : dx + truckW - 14,
-                      bottom: 24 + bounceY * 0.5,
-                      child: Container(
-                        width: 12,
-                        height: 12,
+                        width: 28,
+                        height: 28,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Colors.black.withValues(alpha: 0.08),
+                          color: const Color(0xFFF59E0B)
+                              .withValues(alpha: beaconAlpha * 0.65),
                         ),
                       ),
                     ),
-                    // Chibi mengendarai crane + cahaya rotator berkedip.
+                    // Gambar tower crane dengan chibi operator di dalam kabin.
                     Positioned(
-                      left: dx,
-                      bottom: 18 + bounceY,
-                      child: Transform.rotate(
-                        angle: tilt,
-                        child: Transform.flip(
-                          flipX: !goingRight,
-                          child: SizedBox(
-                            width: truckW,
-                            height: truckH,
-                            child: Stack(
-                              children: [
-                                Positioned(
-                                  left: truckW * 0.56,
-                                  top: truckH * 0.20,
-                                  child: Container(
-                                    width: 24,
-                                    height: 24,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: const Color(0xFFF59E0B)
-                                          .withValues(alpha: beaconAlpha * 0.65),
-                                    ),
-                                  ),
-                                ),
-                                Image.asset(
-                                  'assets/mascot/chibi_crane.png',
-                                  width: truckW,
-                                  height: truckH,
-                                  fit: BoxFit.contain,
-                                ),
-                              ],
-                            ),
-                          ),
+                      left: craneLeft,
+                      bottom: floorH,
+                      child: Image.asset(
+                        'assets/mascot/chibi_crane.png',
+                        width: craneW,
+                        height: craneH,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                    // Trolley bergerak, kabel hoist, kait, & peti "UMKM".
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _TowerHoistPainter(
+                          trolleyX: trolleyX,
+                          railY: jibY,
+                          cableLength: cableLen,
+                          swayAngle: sway,
                         ),
                       ),
                     ),
@@ -347,6 +323,95 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
       ),
     );
   }
+}
+
+class _TowerHoistPainter extends CustomPainter {
+  const _TowerHoistPainter({
+    required this.trolleyX,
+    required this.railY,
+    required this.cableLength,
+    required this.swayAngle,
+  });
+
+  final double trolleyX;
+  final double railY;
+  final double cableLength;
+  final double swayAngle;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = Paint()
+      ..color = const Color(0xFF1F2937)
+      ..strokeWidth = 1.6
+      ..style = PaintingStyle.stroke;
+
+    // Trolley kuning yang meluncur di rel lengan crane.
+    final trolleyRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(trolleyX, railY + 2), width: 22, height: 9),
+      const Radius.circular(3),
+    );
+    canvas.drawRRect(trolleyRect, Paint()..color = const Color(0xFFFBBF24));
+    canvas.drawRRect(trolleyRect, outline);
+
+    // Kabel baja + kait + peti kayu UMKM berayun halus.
+    canvas.save();
+    canvas.translate(trolleyX, railY + 6);
+    canvas.rotate(swayAngle);
+
+    final cablePaint = Paint()
+      ..color = const Color(0xFF334155)
+      ..strokeWidth = 1.8;
+    canvas.drawLine(Offset.zero, Offset(0, cableLength), cablePaint);
+
+    // Blok katrol kecil.
+    final hookBlock = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(0, cableLength + 4), width: 10, height: 10),
+      const Radius.circular(2.5),
+    );
+    canvas.drawRRect(hookBlock, Paint()..color = const Color(0xFFF59E0B));
+    canvas.drawRRect(hookBlock, outline);
+
+    // Tali penyangga peti.
+    final crateTop = cableLength + 16;
+    canvas.drawLine(Offset(0, cableLength + 9), Offset(-14, crateTop), cablePaint);
+    canvas.drawLine(Offset(0, cableLength + 9), Offset(14, crateTop), cablePaint);
+
+    // Peti kayu berlabel "UMKM".
+    final crateRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(-18, crateTop, 36, 28),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(crateRect, Paint()..color = const Color(0xFFD99B52));
+    canvas.drawRRect(crateRect, outline);
+    canvas.drawLine(
+      Offset(-18, crateTop + 6),
+      Offset(18, crateTop + 6),
+      outline..strokeWidth = 1.1,
+    );
+
+    final tp = TextPainter(
+      text: const TextSpan(
+        text: 'UMKM',
+        style: TextStyle(
+          fontSize: 8.5,
+          fontWeight: FontWeight.w800,
+          color: Color(0xFF291D0E),
+          letterSpacing: 0.2,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(-tp.width / 2, crateTop + 11));
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _TowerHoistPainter old) =>
+      old.trolleyX != trolleyX ||
+      old.railY != railY ||
+      old.cableLength != cableLength ||
+      old.swayAngle != swayAngle;
 }
 
 class _HazardStripePainter extends CustomPainter {
