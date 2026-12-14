@@ -4,6 +4,7 @@ import 'package:sambung_app/main.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/admin/admin_shell.dart';
 import 'package:sambung_app/screens/umkm_tab.dart';
+import 'package:sambung_app/services/applicant_bundle.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/widgets/mascot_sprite.dart';
 
@@ -197,5 +198,14 @@ void main() {
     expect(post.createdAgo, '4 hari lalu');
     expect(post.comments.single.createdAgo, '4 hari lalu');
     expect(post.copyWith(likedBy: const {'u-1'}).createdAgo, '4 hari lalu');
+  });
+
+  test('buildApplicantBundlePdf menghasilkan header PDF valid (%PDF-)', () async {
+    final pdf = await buildApplicantBundlePdf(
+      documents: const [],
+      dataDiriText: 'Nama: KEVIN SAMUEL T — Ringkasan • 🚀',
+    );
+    expect(pdf.length, greaterThan(100));
+    expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
   });
 }

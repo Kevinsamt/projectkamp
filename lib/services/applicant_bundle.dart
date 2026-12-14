@@ -1,8 +1,6 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:archive/archive.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 /// Satu sumber dokumen untuk digabung ke PDF akhir.
@@ -16,17 +14,59 @@ class BundleSource {
   final bool isPdf;
 }
 
-/// Membangun ZIP berisi dua item:
-/// - `berkas-lamaran.pdf` : gabungan surat lamaran + CV + portofolio + sertifikat.
-/// - `data-diri.txt`      : data pendaftaran pelamar.
-///
-/// Pembuatan PDF dijalankan di luar demi menjaga urutan dokumen tetap rapi.
-Future<Uint8List> buildApplicantBundleZip({
+const Size _a4Size = Size(595, 842);
+
+/// Mengubah karakter di luar WinAnsi/ASCII agar `PdfStandardFont` tidak gagal
+/// merender emoji atau tanda baca khusus.
+String _pdfSafeText(String input) {
+  final normalized = input
+      .replaceAll('\u2013', '-')
+      .replaceAll('\u2014', '-')
+      .replaceAll('\u2022', '*')
+      .replaceAll('\u2026', '...')
+      .replaceAll('\u2018', "'")
+      .replaceAll('\u2019', "'")
+      .replaceAll('\u201C', '"')
+      .replaceAll('\u201D', '"');
+  final sb = StringBuffer();
+  for (final code in normalized.runes) {
+    if (code == 10 || code == 13 || (code >= 32 && code <= 255)) {
+      sb.writeCharCode(code);
+    }
+  }
+  return sb.toString();
+}
+
+/// Membangun satu file PDF terpadu berisi:
+/// 1. Ringkasan data diri & profil pelamar (+ tautan dokumen bila ada).
+/// 2. Berkas gabungan urut mulai dari CV, surat lamaran, portofolio, hingga sertifikat.
+Future<Uint8List> buildApplicantBundlePdf({
   required List<BundleSource> documents,
   required String dataDiriText,
 }) async {
   final merged = PdfDocument();
   merged.pageSettings.setMargins(0);
+
+  final safeSummary = _pdfSafeText(dataDiriText).trim();
+  if (safeSummary.isNotEmpty) {
+    merged.pageSettings.size = _a4Size;
+    final summaryPage = merged.pages.add();
+    final font = PdfStandardFont(PdfFontFamily.helvetica, 10.5);
+    PdfTextElement(
+      text: safeSummary,
+      font: font,
+      brush: PdfSolidBrush(PdfColor(24, 30, 40)),
+    ).draw(
+      page: summaryPage,
+      bounds: Rect.fromLTWH(
+        40,
+        40,
+        _a4Size.width - 80,
+        _a4Size.height - 80,
+      ),
+      format: PdfLayoutFormat(layoutType: PdfLayoutType.paginate),
+    );
+  }
 
   for (final src in documents) {
     if (src.isPdf) {
@@ -47,8 +87,7 @@ Future<Uint8List> buildApplicantBundleZip({
       }
     } else {
       try {
-        const a4 = Size(595, 842);
-        merged.pageSettings.size = a4;
+        merged.pageSettings.size = _a4Size;
         final np = merged.pages.add();
         final img = PdfBitmap(src.bytes);
         final cs = np.getClientSize();
@@ -60,30 +99,22 @@ Future<Uint8List> buildApplicantBundleZip({
     }
   }
 
-  // Pastikan PDF selalu valid walau tak ada berkas.
+  // Pastikan PDF selalu valid walau semua berkas kosong/rusak.
   if (merged.pages.count == 0) {
-    merged.pageSettings.size = const Size(595, 842);
+    merged.pageSettings.size = _a4Size;
     merged.pages
         .add()
         .graphics
         .drawString(
-          'Tidak ada berkas dokumen yang dapat digabung.\n'
-          'Lihat data-diri.txt untuk tautan dokumen (bila ada).',
+          'Tidak ada berkas dokumen pelamar yang tersedia.',
           PdfStandardFont(PdfFontFamily.helvetica, 12),
           bounds: const Rect.fromLTWH(40, 40, 515, 80),
         );
   }
 
-  final pdfBytes = await merged.save();
+  final pdfBytes = Uint8List.fromList(await merged.save());
   merged.dispose();
-
-  final archive = Archive();
-  archive.addFile(
-    ArchiveFile('berkas-lamaran.pdf', pdfBytes.length, pdfBytes),
-  );
-  final dd = utf8.encode(dataDiriText);
-  archive.addFile(ArchiveFile('data-diri.txt', dd.length, dd));
-  return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+  return pdfBytes;
 }
 
 /// Kotak gambar di tengah halaman dengan rasio aspek terjaga.

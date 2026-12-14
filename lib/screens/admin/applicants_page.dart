@@ -258,7 +258,7 @@ class _ApplicantTile extends StatelessWidget {
   }
 }
 
-/// Baris aksi pelamar: penanda surat lamaran + tombol unduh berkas (ZIP).
+/// Baris aksi pelamar: penanda surat lamaran + tombol unduh berkas PDF.
 class _ApplicantActions extends StatefulWidget {
   const _ApplicantActions({required this.applicant});
 
@@ -285,7 +285,7 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
     UserDocumentKind.certificate => 'Sertifikat',
   };
 
-  /// Susun data-diri.txt dari data pendaftaran pelamar.
+  /// Susun ringkasan data diri & profil pelamar untuk halaman awal PDF.
   static String _dataDiri(JobApplicant a, PortalUser? u, List<String> notes) {
     String row(String k, String v) =>
         '${k.padRight(15)}: ${v.trim().isEmpty ? "-" : v.trim()}';
@@ -344,6 +344,36 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
     return sb.toString();
   }
 
+  Future<void> _appendUserDocs(
+    PortalStore store,
+    String userId,
+    List<UserDocument> docs,
+    List<BundleSource> sources,
+    List<String> notes,
+  ) async {
+    for (final d in docs) {
+      if (d.isLinkOnly) {
+        if (d.url.isNotEmpty) {
+          notes.add('${_kindLabel(d.kind)}: ${d.title} -> ${d.url}');
+        }
+        continue;
+      }
+      if (!d.hasFile) continue;
+      final full = await store.loadDocumentFile(userId, d);
+      if (full == null || full.data.isEmpty) {
+        if ((full ?? d).url.isNotEmpty) {
+          notes.add('${_kindLabel(d.kind)}: ${d.title} -> ${(full ?? d).url}');
+        }
+        continue;
+      }
+      try {
+        sources.add(
+          BundleSource(bytes: base64Decode(full.data), isPdf: full.isPdf),
+        );
+      } catch (_) {}
+    }
+  }
+
   Future<void> _download() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -353,8 +383,19 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
     try {
       final sources = <BundleSource>[];
       final notes = <String>[];
+      final user = store.userById(a.userId);
+      final docs = user?.documents ?? const <UserDocument>[];
 
-      // 1. Surat lamaran (PDF) di urutan pertama.
+      // 1. Mulai dari berkas CV.
+      await _appendUserDocs(
+        store,
+        a.userId,
+        docs.where((d) => d.kind == UserDocumentKind.cv).toList(),
+        sources,
+        notes,
+      );
+
+      // 2. Surat lamaran kerja (PDF) bila dilampirkan.
       if (a.hasCoverLetter) {
         final cover = await store.fetchApplicantCoverLetter(a.userId, a.jobId);
         if (cover != null && cover.data.isNotEmpty) {
@@ -366,54 +407,44 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
         }
       }
 
-      // 2. CV, portofolio, sertifikat (urut sesuai jenis).
-      final user = store.userById(a.userId);
-      final docs = [...(user?.documents ?? const <UserDocument>[])]
-        ..sort((x, y) => x.kind.index.compareTo(y.kind.index));
-      for (final d in docs) {
-        if (d.isLinkOnly) {
-          if (d.url.isNotEmpty) {
-            notes.add('${_kindLabel(d.kind)}: ${d.title} -> ${d.url}');
-          }
-          continue;
-        }
-        if (!d.hasFile) continue;
-        final full = await store.loadDocumentFile(a.userId, d);
-        if (full == null || full.data.isEmpty) {
-          if ((full ?? d).url.isNotEmpty) {
-            notes.add('${_kindLabel(d.kind)}: ${d.title} -> ${(full ?? d).url}');
-          }
-          continue;
-        }
-        try {
-          sources.add(
-            BundleSource(bytes: base64Decode(full.data), isPdf: full.isPdf),
-          );
-        } catch (_) {}
-      }
+      // 3. Lanjut ke portofolio sampai sertifikat.
+      await _appendUserDocs(
+        store,
+        a.userId,
+        docs.where((d) => d.kind == UserDocumentKind.portfolio).toList(),
+        sources,
+        notes,
+      );
+      await _appendUserDocs(
+        store,
+        a.userId,
+        docs.where((d) => d.kind == UserDocumentKind.certificate).toList(),
+        sources,
+        notes,
+      );
 
-      final zip = await buildApplicantBundleZip(
+      final pdf = await buildApplicantBundlePdf(
         documents: sources,
         dataDiriText: _dataDiri(a, user, notes),
       );
-      final fname = 'lamaran-${_safe(a.applicantName)}.zip';
+      final fname = 'berkas-${_safe(a.applicantName)}.pdf';
       final ok = await openDocumentBytes(
-        bytes: zip,
+        bytes: pdf,
         fileName: fname,
-        mimeType: 'application/zip',
+        mimeType: 'application/pdf',
       );
       messenger.showSnackBar(
         SnackBar(
           content: Text(
             ok
-                ? 'Berkas "$fname" disiapkan (${sources.length} dokumen).'
-                : 'Gagal menyiapkan berkas.',
+                ? 'PDF "$fname" disiapkan (${sources.length} dokumen).'
+                : 'Gagal menyiapkan PDF.',
           ),
         ),
       );
     } catch (_) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Gagal menyiapkan berkas.')),
+        const SnackBar(content: Text('Gagal menyiapkan PDF.')),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -455,7 +486,7 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.download_rounded, size: 15),
-              label: Text(_busy ? 'Menyiapkan…' : 'Unduh ZIP'),
+              label: Text(_busy ? 'Menyiapkan…' : 'Unduh PDF'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.brand,
                 side: const BorderSide(color: AppColors.brandBorder),
