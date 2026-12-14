@@ -185,6 +185,8 @@ test('mode hosting: web/ + /api di satu port, SPA fallback, tanpa traversal', as
   writeFileSync(join(web, 'main.dart.js'), 'console.log(1);'.repeat(120));
   mkdirSync(join(web, 'assets'));
   writeFileSync(join(web, 'assets', 'a.json'), '{}');
+  mkdirSync(join(web, 'canvaskit'));
+  writeFileSync(join(web, 'canvaskit', 'ck.wasm'), 'x'.repeat(50));
 
   const server = createApp({ ...CONFIG, webRoot: web });
   server.listen(0, '127.0.0.1');
@@ -205,7 +207,12 @@ test('mode hosting: web/ + /api di satu port, SPA fallback, tanpa traversal', as
     const cachedRes = await fetch(`${base}/main.dart.js`, { headers: { 'if-none-match': etag } });
     assert.equal(cachedRes.status, 304);
 
+    // Aset app (nama tetap tiap build) harus divalidasi ulang, bukan di-cache lama.
     res = await fetch(`${base}/assets/a.json`);
+    assert.match(res.headers.get('cache-control'), /no-cache/);
+
+    // Aset ber-versi SDK (canvaskit) tetap boleh di-cache lama.
+    res = await fetch(`${base}/canvaskit/ck.wasm`);
     assert.match(res.headers.get('cache-control'), /max-age/);
 
     // Rute aplikasi (tanpa ekstensi) → index.html.

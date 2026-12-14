@@ -1216,10 +1216,15 @@ async function serveStatic(webRoot, urlPath, req, res) {
   }
   const ext = extname(file).toLowerCase();
   const relPath = file.slice(webRoot.length);
-  const longCache =
-    /[\\/](canvaskit|icons)[\\/]/.test(relPath) ||
-    (/[\\/]assets[\\/]/.test(relPath) && !/(fonts[\\/]|manifest|\.otf$|\.ttf$)/i.test(relPath));
-  const cacheControl = longCache ? 'public, max-age=86400' : 'no-cache';
+  // Hanya aset ber-versi SDK (canvaskit) & ikon aplikasi yang aman di-cache
+  // lama. Sisanya (index.html, main.dart.js, flutter_bootstrap.js, dan aset
+  // Flutter di folder assets/) memakai nama file tetap tiap build, jadi harus
+  // selalu divalidasi ulang (no-cache) supaya update langsung terlihat tanpa
+  // perlu hard-refresh.
+  const longCache = /[\\/](canvaskit|icons)[\\/]/.test(relPath);
+  const cacheControl = longCache
+      ? 'public, max-age=86400'
+      : 'no-cache, must-revalidate';
   const etag = `W/"${st.size.toString(36)}-${Math.trunc(st.mtimeMs).toString(36)}"`;
   const baseHeaders = {
     'content-type': CONTENT_TYPES[ext] ?? 'application/octet-stream',
