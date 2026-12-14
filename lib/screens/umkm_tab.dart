@@ -173,7 +173,8 @@ class _UpcomingChip extends StatelessWidget {
   }
 }
 
-/// Panggung animasi tower crane yang dioperasikan maskot chibi di area proyek.
+/// Panggung animasi tower crane yang diam di tempat sambil menarik barang UMKM
+/// ke atas-bawah lewat kabel dan memunculkan pop-up status pembangunan.
 class _ChibiCraneStage extends StatefulWidget {
   const _ChibiCraneStage();
 
@@ -184,18 +185,33 @@ class _ChibiCraneStage extends StatefulWidget {
 class _ChibiCraneStageState extends State<_ChibiCraneStage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  int _cycleCount = 0;
+  double _lastValue = 0;
+
+  static const _popupMessages = [
+    'Lagi angkut etalase UMKM!',
+    'Sabar ya, sedang dibangun!',
+    'Produk alumni segera hadir!',
+    'Tap crane buat lihat info!',
+  ];
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 5600),
+      duration: const Duration(milliseconds: 3600),
     );
+    _controller.addListener(() {
+      if (_controller.value < _lastValue) {
+        _cycleCount += 1;
+      }
+      _lastValue = _controller.value;
+    });
     if (MascotSprite.animationsActive) {
       _controller.repeat();
     } else {
-      _controller.value = 0.25;
+      _controller.value = 0.55;
     }
   }
 
@@ -205,120 +221,256 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
     super.dispose();
   }
 
+  Future<void> _showInfoPopup() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const MascotDialogTitle(
+          title: 'UMKM Sedang Dibangun',
+          subtitle: 'Segera Hadir di PAMAS',
+          action: MascotAction.umkm,
+          mascotSize: 50,
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Tim & maskot PAMAS lagi menyiapkan halaman khusus UMKM agar '
+              'alumni dan mitra bisa mempromosikan serta memborong produk '
+              'usaha lokal dengan mudah.',
+              style: bodyMutedStyle(size: 13),
+            ),
+            const SizedBox(height: 12),
+            const _UpcomingChip(
+              icon: Icons.storefront_rounded,
+              label: 'Katalog Usaha & Foto Produk',
+            ),
+            const SizedBox(height: 6),
+            const _UpcomingChip(
+              icon: Icons.chat_rounded,
+              label: 'Pesan Langsung ke Penjual',
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Oke, Ditunggu!'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.card),
-      child: Container(
-        height: 256,
-        decoration: BoxDecoration(
-          color: AppColors.surfaceMuted,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final stageWidth = constraints.maxWidth;
-            const craneAspect = 513.0 / 462.0;
-            const maxH = 228.0;
-            final craneW = math.min(maxH * craneAspect, stageWidth - 16);
-            final craneH = craneW / craneAspect;
-            final craneLeft = (stageWidth - craneW) / 2;
-            const floorH = 14.0;
-
-            return AnimatedBuilder(
-              animation: _controller,
-              builder: (context, _) {
-                final t = _controller.value;
-                final angle = t * math.pi * 2;
-                // Trolley meluncur halus bolak-balik di lengan kiri tower crane.
-                final trolleyProgress = 0.5 - 0.5 * math.cos(angle);
-                final trolleyX =
-                    craneLeft + craneW * (0.09 + 0.34 * trolleyProgress);
+      child: Material(
+        color: AppColors.surfaceMuted,
+        child: InkWell(
+          onTap: _showInfoPopup,
+          child: Container(
+            height: 256,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final stageWidth = constraints.maxWidth;
+                const craneAspect = 513.0 / 462.0;
+                const maxH = 228.0;
+                final craneW = math.min(maxH * craneAspect, stageWidth - 16);
+                final craneH = craneW / craneAspect;
+                final craneLeft = (stageWidth - craneW) / 2;
+                const floorH = 14.0;
+                // Posisi trolley tetap di ujung kiri lengan tower crane (tidak maju mundur).
+                final trolleyX = craneLeft + craneW * 0.16;
                 final jibY = 256.0 - floorH - craneH * (1.0 - 0.338);
-                // Kabel hoist naik-turun sambil mengangkat peti "UMKM".
-                final cableLen = 28.0 + 40.0 * (0.5 + 0.5 * math.sin(angle));
-                final sway = math.sin(angle) * 0.08;
-                final beaconAlpha =
-                    0.22 + 0.55 * (0.5 + 0.5 * math.sin(t * math.pi * 12));
-                final gearAngle = t * math.pi * 4;
 
-                return Stack(
-                  children: [
-                    // Ikon gear proyek berputar pelan di latar.
-                    Positioned(
-                      left: 16,
-                      top: 16,
-                      child: Transform.rotate(
-                        angle: gearAngle,
-                        child: Icon(
-                          Icons.settings_rounded,
-                          size: 26,
-                          color: AppColors.amber.withValues(alpha: 0.4),
+                return AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, _) {
+                    final t = _controller.value;
+                    // Siklus tarik kabel vertikal:
+                    // 0.00..0.45: tarik barang dari bawah ke atas
+                    // 0.45..0.75: tahan di atas + tampilkan pop-up
+                    // 0.75..1.00: turunkan kabel kembali ke bawah
+                    final double liftProgress;
+                    if (t < 0.45) {
+                      liftProgress = Curves.easeInOut.transform(t / 0.45);
+                    } else if (t < 0.75) {
+                      liftProgress = 1.0;
+                    } else {
+                      liftProgress =
+                          1.0 - Curves.easeInOut.transform((t - 0.75) / 0.25);
+                    }
+                    final cableLen = 84.0 - 60.0 * liftProgress;
+                    final showPopup = t >= 0.40 && t <= 0.80;
+                    final popupMsg =
+                        _popupMessages[_cycleCount % _popupMessages.length];
+                    final beaconAlpha =
+                        0.22 + 0.55 * (0.5 + 0.5 * math.sin(t * math.pi * 10));
+                    final gearAngle = t * math.pi * 2;
+
+                    return Stack(
+                      children: [
+                        // Ikon gear proyek berputar pelan di latar.
+                        Positioned(
+                          left: 16,
+                          top: 16,
+                          child: Transform.rotate(
+                            angle: gearAngle,
+                            child: Icon(
+                              Icons.settings_rounded,
+                              size: 26,
+                              color: AppColors.amber.withValues(alpha: 0.4),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    Positioned(
-                      right: 18,
-                      top: 18,
-                      child: Transform.rotate(
-                        angle: -gearAngle * 0.8,
-                        child: Icon(
-                          Icons.settings_rounded,
-                          size: 20,
-                          color: AppColors.brand.withValues(alpha: 0.25),
+                        Positioned(
+                          right: 18,
+                          top: 18,
+                          child: Transform.rotate(
+                            angle: -gearAngle * 0.8,
+                            child: Icon(
+                              Icons.settings_rounded,
+                              size: 20,
+                              color: AppColors.brand.withValues(alpha: 0.25),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    // Garis pembatas proyek kuning-hitam di dasar.
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: floorH,
-                      child: CustomPaint(painter: _HazardStripePainter()),
-                    ),
-                    // Cahaya lampu rotator oranye di puncak tower crane.
-                    Positioned(
-                      left: craneLeft + craneW * 0.652 - 14,
-                      bottom: floorH + craneH * (1.0 - 0.055) - 14,
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0xFFF59E0B)
-                              .withValues(alpha: beaconAlpha * 0.65),
+                        // Garis pembatas proyek kuning-hitam di dasar.
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: floorH,
+                          child: CustomPaint(painter: _HazardStripePainter()),
                         ),
-                      ),
-                    ),
-                    // Gambar tower crane dengan chibi operator di dalam kabin.
-                    Positioned(
-                      left: craneLeft,
-                      bottom: floorH,
-                      child: Image.asset(
-                        'assets/mascot/chibi_crane.png',
-                        width: craneW,
-                        height: craneH,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                    // Trolley bergerak, kabel hoist, kait, & peti "UMKM".
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _TowerHoistPainter(
-                          trolleyX: trolleyX,
-                          railY: jibY,
-                          cableLength: cableLen,
-                          swayAngle: sway,
+                        // Cahaya lampu rotator oranye di puncak tower crane.
+                        Positioned(
+                          left: craneLeft + craneW * 0.652 - 14,
+                          bottom: floorH + craneH * (1.0 - 0.055) - 14,
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFFF59E0B).withValues(
+                                alpha: beaconAlpha * 0.65,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
+                        // Gambar tower crane diam dengan chibi operator di kabin.
+                        Positioned(
+                          left: craneLeft,
+                          bottom: floorH,
+                          child: Image.asset(
+                            'assets/mascot/chibi_crane.png',
+                            width: craneW,
+                            height: craneH,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                        // Kabel hoist naik-turun menarik peti "UMKM".
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _TowerHoistPainter(
+                              trolleyX: trolleyX,
+                              railY: jibY,
+                              cableLength: cableLen,
+                              swayAngle: 0,
+                            ),
+                          ),
+                        ),
+                        // Pop-up gelembung pesan tiap peti selesai ditarik ke atas.
+                        Positioned(
+                          left: math.max(12, craneLeft + craneW * 0.04),
+                          top: 12,
+                          child: AnimatedOpacity(
+                            duration: const Duration(milliseconds: 220),
+                            opacity: showPopup ? 1 : 0,
+                            child: AnimatedScale(
+                              duration: const Duration(milliseconds: 220),
+                              scale: showPopup ? 1 : 0.88,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surface,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: AppColors.brandBorder,
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x14000000),
+                                      blurRadius: 8,
+                                      offset: Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.campaign_rounded,
+                                      size: 15,
+                                      color: AppColors.brand,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      popupMsg,
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Petunjuk kecil di pojok kanan bawah bahwa area crane bisa diklik.
+                        Positioned(
+                          right: 10,
+                          bottom: floorH + 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface.withValues(alpha: 0.9),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: const Text(
+                              'Tap untuk info',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 );
               },
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
