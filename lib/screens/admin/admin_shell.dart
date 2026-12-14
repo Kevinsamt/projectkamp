@@ -15,7 +15,7 @@ import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
-enum _Page { dashboard, jobs, trainings, posts, members, chat }
+enum _Page { dashboard, jobs, trainings, posts, members, chat, logs }
 
 /// Panel pengelola PAMAS (masuk lewat OTP): pantau semua akun, kelola
 /// postingan anggota, dan unggah lowongan resmi.
@@ -64,6 +64,7 @@ class _AdminShellState extends State<AdminShell> {
       _Page.posts,
       _Page.members,
       _Page.chat,
+      _Page.logs,
     ];
     final mobilePages = [_Page.dashboard, _Page.jobs, _Page.members];
     final index = pages.indexOf(_page).clamp(0, pages.length - 1);
@@ -109,6 +110,12 @@ class _AdminShellState extends State<AdminShell> {
         label: 'Chat CS',
         count: unreadChats,
       ),
+      _Page.logs => (
+        icon: Icons.insights_outlined,
+        selected: Icons.insights_rounded,
+        label: 'Log Aktivitas',
+        count: 0,
+      ),
     };
 
     late Widget Function(_Page) body;
@@ -149,6 +156,7 @@ class _AdminShellState extends State<AdminShell> {
       _Page.posts => const AdminPostsTab(),
       _Page.members => const AdminUsersTab(),
       _Page.chat => const AdminChatTab(),
+      _Page.logs => const AdminLogsView(),
     };
 
     NavigationDestination destination(_Page page) {
@@ -595,11 +603,7 @@ class _Dashboard extends StatelessWidget {
                     title: 'Dashboard log aktivitas',
                     subtitle:
                         'Pergerakan masuk/keluar pengguna per tanggal & riwayat',
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const AdminLogsPage(),
-                      ),
-                    ),
+                    onTap: () => onNavigate(_Page.logs),
                   ),
                 ],
               ),

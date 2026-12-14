@@ -8,14 +8,16 @@ import 'package:sambung_app/theme/app_colors.dart';
 /// Menampilkan ringkasan pergerakan pengguna (masuk/keluar), rincian per
 /// tanggal, lalu daftar aktivitas semua pengguna lengkap dengan waktu & akun
 /// yang melakukannya — bisa dicari dan difilter.
-class AdminLogsPage extends StatefulWidget {
-  const AdminLogsPage({super.key});
+/// Konten dashboard log — tanpa Scaffold/AppBar, dipakai sebagai halaman di
+/// panel admin (sidebar desktop) maupun saat dibuka full-screen di mobile.
+class AdminLogsView extends StatefulWidget {
+  const AdminLogsView({super.key});
 
   @override
-  State<AdminLogsPage> createState() => _AdminLogsPageState();
+  State<AdminLogsView> createState() => _AdminLogsViewState();
 }
 
-class _AdminLogsPageState extends State<AdminLogsPage> {
+class _AdminLogsViewState extends State<AdminLogsView> {
   String _filter = 'all';
   final _search = TextEditingController();
 
@@ -112,14 +114,9 @@ class _AdminLogsPageState extends State<AdminLogsPage> {
       feed.add(e);
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        title: Text('Dashboard Log Aktivitas', style: headingStyle(17)),
-      ),
-      body: ListView(
+    return ColoredBox(
+      color: AppColors.background,
+      child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
         children: [
           // KPI ringkas.
@@ -473,7 +470,7 @@ class _LogRow extends StatelessWidget {
         : null;
     final time = d == null
         ? entry.createdAgo
-        : '${_AdminLogsPageState._two(d.hour)}.${_AdminLogsPageState._two(d.minute)}';
+        : '${_AdminLogsViewState._two(d.hour)}.${_AdminLogsViewState._two(d.minute)}';
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
