@@ -57,6 +57,7 @@ class MascotSprite extends StatefulWidget {
     this.cycleDuration = const Duration(milliseconds: 910),
     this.loop = true,
     this.staticFrame = 3,
+    this.animate = true,
     super.key,
   });
 
@@ -65,6 +66,10 @@ class MascotSprite extends StatefulWidget {
   final Duration cycleDuration;
   final bool loop;
   final int staticFrame;
+
+  /// Bila false, maskot tampil sebagai satu bingkai diam (hemat/ tanpa gerak
+  /// terus-menerus). Dipakai untuk maskot dekoratif di Beranda.
+  final bool animate;
 
   /// Aktifkan khusus di unit test yang menguji perpindahan frame animasi.
   @visibleForTesting
@@ -87,7 +92,7 @@ class _MascotSpriteState extends State<MascotSprite>
   late final AnimationController _controller;
   ui.Image? _sheet = _MascotSheetCache.decoded;
 
-  bool get _shouldAnimate => MascotSprite.animationsActive;
+  bool get _shouldAnimate => widget.animate && MascotSprite.animationsActive;
 
   @override
   void initState() {
@@ -108,6 +113,7 @@ class _MascotSpriteState extends State<MascotSprite>
 
   void _startOrPause() {
     if (!_shouldAnimate) {
+      _controller.stop();
       _controller.value =
           (widget.staticFrame.clamp(0, _MascotSheetCache.columns - 1) + 0.1) /
           _MascotSheetCache.columns;
@@ -126,7 +132,9 @@ class _MascotSpriteState extends State<MascotSprite>
     if (oldWidget.cycleDuration != widget.cycleDuration) {
       _controller.duration = widget.cycleDuration;
     }
-    if (oldWidget.action != widget.action || oldWidget.loop != widget.loop) {
+    if (oldWidget.action != widget.action ||
+        oldWidget.loop != widget.loop ||
+        oldWidget.animate != widget.animate) {
       _startOrPause();
     }
   }

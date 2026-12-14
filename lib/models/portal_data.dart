@@ -1709,6 +1709,7 @@ class JobApplicant {
     required this.applicantUniversity,
     required this.applicantWhatsapp,
     this.stepIndex = 0,
+    this.appliedAtMs = 0,
     this.coverLetterName = '',
   });
 
@@ -1722,6 +1723,18 @@ class JobApplicant {
   final String applicantUniversity;
   final String applicantWhatsapp;
   final int stepIndex;
+
+  /// Waktu lamaran dikirim (epoch ms); 0 bila tak diketahui.
+  final int appliedAtMs;
+
+  /// Tanggal lengkap lamaran dikirim, mis. "14 Desember 2026 · 16.44".
+  String get appliedAtFull {
+    if (appliedAtMs <= 0) return '';
+    final d = DateTime.fromMillisecondsSinceEpoch(appliedAtMs).toLocal();
+    final hh = d.hour.toString().padLeft(2, '0');
+    final mm = d.minute.toString().padLeft(2, '0');
+    return '${formatDate(d)} · $hh.$mm';
+  }
 
   /// Nama berkas surat lamaran yang dikirim pelamar (kosong bila tidak ada).
   final String coverLetterName;
@@ -1742,6 +1755,7 @@ class JobApplicant {
     applicantUniversity: '${json['applicantUniversity'] ?? ''}',
     applicantWhatsapp: '${json['applicantWhatsapp'] ?? ''}',
     stepIndex: (json['stepIndex'] as num?)?.toInt() ?? 0,
+    appliedAtMs: _msOf(json['appliedAtMs']),
     coverLetterName: '${json['coverLetterName'] ?? ''}',
   );
 }

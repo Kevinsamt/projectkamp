@@ -215,6 +215,25 @@ class _ApplicantTile extends StatelessWidget {
                     ],
                   ],
                 ),
+                if (a.appliedAtFull.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.event_outlined,
+                        size: 13,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          'Dikirim ${a.appliedAtFull}',
+                          style: bodyMutedStyle(size: 11.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 _ApplicantActions(applicant: a),
               ],
             ),
