@@ -15,7 +15,7 @@ import 'package:sambung_app/screens/training_tab.dart';
 import 'package:sambung_app/screens/umkm_tab.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
-import 'package:sambung_app/widgets/apply_job_sheet.dart';
+import 'package:sambung_app/widgets/mascot_sprite.dart';
 import 'package:sambung_app/widgets/portal_navigation.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
@@ -328,10 +328,22 @@ class _PortalShellState extends State<PortalShell> {
       );
       return;
     }
-    final choice = await showApplyJobSheet(context, job);
-    if (choice == null || !mounted) return;
+    final confirmed = await showMascotTwoStepConfirm(
+      context: context,
+      title: 'Kirim lamaran?',
+      message:
+          'Posisi "${job.title}" di ${job.company}.\n'
+          'Profil dan berkas CV yang tersimpan di akunmu akan dikirim.',
+      confirmQuestion: 'Yakin nih mau melamar?',
+      checkLabel: 'Saya yakin ingin melamar posisi ini.',
+      confirmLabel: 'Ya, Kirim Lamaran',
+      step1Key: const Key('apply-step1-next'),
+      checkKey: const Key('apply-confirm-check'),
+      confirmKey: const Key('apply-confirm-submit'),
+    );
+    if (!confirmed || !mounted) return;
     final store = PortalScope.read(context);
-    final res = await store.applyJob(job, coverLetter: choice.coverLetter);
+    final res = await store.applyJob(job);
     if (!mounted) return;
     if (res.ok) {
       showPortalSnackBar(
