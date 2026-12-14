@@ -72,10 +72,12 @@ class PortalStore extends ChangeNotifier {
   Timer? _realtimePortalTimer;
   Timer? _realtimeUsersTimer;
   Timer? _versionTimer;
+  Timer? _clockTimer;
   int? _lastPortalVersion;
   int? _lastUsersVersion;
   bool _pollingVersion = false;
   bool _refreshingPortal = false;
+  bool _pendingPortalRefresh = false;
   bool _refreshingUsers = false;
   bool _disposed = false;
 
@@ -235,6 +237,16 @@ class PortalStore extends ChangeNotifier {
       const Duration(seconds: 4),
       (_) => unawaited(_pollVersion()),
     );
+    _clockTimer?.cancel();
+    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_disposed) return;
+      if (_posts.isNotEmpty ||
+          _jobs.isNotEmpty ||
+          _notifications.isNotEmpty ||
+          _chats.isNotEmpty) {
+        notifyListeners();
+      }
+    });
   }
 
   Future<void> _pollVersion() async {
@@ -248,6 +260,8 @@ class PortalStore extends ChangeNotifier {
         // Endpoint tidak tersedia (mis. MockClient di test): hentikan polling.
         _versionTimer?.cancel();
         _versionTimer = null;
+        _clockTimer?.cancel();
+        _clockTimer = null;
         return;
       }
       if (_lastPortalVersion == null || _lastUsersVersion == null) {
@@ -300,6 +314,8 @@ class PortalStore extends ChangeNotifier {
     _realtimeUsersTimer?.cancel();
     _versionTimer?.cancel();
     _versionTimer = null;
+    _clockTimer?.cancel();
+    _clockTimer = null;
     _realtimeSub?.close();
     _realtimeSub = null;
     super.dispose();
@@ -510,8 +526,13 @@ class PortalStore extends ChangeNotifier {
   /// Muat ulang lowongan, postingan, laporan, lamaran, & notifikasi dari server.
   Future<void> refreshPortalFromServer() async {
     final api = userApi;
-    if (_disposed || api == null || _refreshingPortal) return;
+    if (_disposed || api == null) return;
+    if (_refreshingPortal) {
+      _pendingPortalRefresh = true;
+      return;
+    }
     _refreshingPortal = true;
+    _pendingPortalRefresh = false;
     try {
       final snap = await api.fetchPortal(token: _authToken);
       if (_disposed) return;
@@ -541,6 +562,7 @@ class PortalStore extends ChangeNotifier {
                 authorName: p.authorName,
                 content: p.content,
                 createdAgo: p.createdAgo,
+                createdAtMs: p.createdAtMs,
                 category: p.category,
                 likedBy: p.likedBy,
                 comments: p.comments,
@@ -600,6 +622,10 @@ class PortalStore extends ChangeNotifier {
       // Abaikan jika server sementara tidak terjangkau.
     } finally {
       _refreshingPortal = false;
+      if (_pendingPortalRefresh && !_disposed) {
+        _pendingPortalRefresh = false;
+        unawaited(refreshPortalFromServer());
+      }
     }
   }
 
@@ -804,7 +830,11 @@ class PortalStore extends ChangeNotifier {
   /// Lowongan diunggah admin atau staff, langsung resmi tayang.
   JobItem? postJob(JobDraft draft) {
     if (!(_currentUser?.canModerate ?? false)) return null;
-    final job = draft.toJob(id: _nextId('job'), postedAgo: 'Baru saja');
+    final job = draft.toJob(
+      id: _nextId('job'),
+      postedAgo: 'Baru saja',
+      postedAtMs: _nowMs(),
+    );
     _jobs.insert(0, job);
     notifyListeners();
     final api = userApi;
@@ -1372,6 +1402,7 @@ class PortalStore extends ChangeNotifier {
       authorName: user.name,
       content: text,
       createdAgo: 'Baru saja',
+      createdAtMs: _nowMs(),
       category: user.canModerate ? PostCategory.pengumuman : category,
       media: List.unmodifiable(media),
     );
@@ -1403,6 +1434,7 @@ class PortalStore extends ChangeNotifier {
           authorName: local.authorName,
           content: local.content,
           createdAgo: serverPost.createdAgo,
+          createdAtMs: serverPost.createdAtMs,
           category: local.category,
           likedBy: local.likedBy,
           comments: local.comments,
@@ -1460,6 +1492,7 @@ class PortalStore extends ChangeNotifier {
             authorName: user.name,
             text: body,
             createdAgo: 'Baru saja',
+            createdAtMs: _nowMs(),
           ),
         ],
       ),
@@ -1513,6 +1546,7 @@ class PortalStore extends ChangeNotifier {
         reason: reason,
         note: note.trim(),
         createdAgo: 'Baru saja',
+        createdAtMs: _nowMs(),
       ),
     );
     notifyListeners();
@@ -1862,6 +1896,7 @@ class PortalStore extends ChangeNotifier {
         type: type,
         message: message,
         createdAgo: 'Baru saja',
+        createdAtMs: _nowMs(),
         postId: postId,
         jobId: jobId,
       ),
@@ -2517,7 +2552,11 @@ class JobDraft {
   /// Batas tutup pendaftaran (epoch ms). 0 = tanpa batas.
   final int deadlineMs;
 
-  JobItem toJob({required String id, required String postedAgo}) {
+  JobItem toJob({
+    required String id,
+    required String postedAgo,
+    int postedAtMs = 0,
+  }) {
     final partner = company.partner;
     final name = partner?.name ?? company.customName.trim();
     final initials = name
@@ -2535,6 +2574,7 @@ class JobDraft {
       workType: workType,
       workMode: workMode,
       postedAgo: postedAgo,
+      postedAtMs: postedAtMs,
       badgeType: partner?.isOfficialPartner ?? false
           ? JobBadgeType.officialPartner
           : JobBadgeType.alumniReferral,

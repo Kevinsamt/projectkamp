@@ -2157,3 +2157,70 @@ test('deleteJob menghapus lamaran, bookmark, dan notifikasi terkait agar tidak t
   assert.equal(portal.snapshotFor(andi).savedJobIds.includes('job-1'), false);
   assert.ok(users);
 });
+
+test('backfillLegacyTimestamps mengisi createdAtMs dari id dan komentar pada data lama', async () => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+
+  const dir = mkdtempSync(join(tmpdir(), 'pamas-ts-'));
+  try {
+    const file = join(dir, 'portal.json');
+    const fourDaysMs = Date.now() - 4 * 24 * 60 * 60 * 1000;
+    const commentMs = fourDaysMs + 60_000;
+    writeFileSync(
+      file,
+      JSON.stringify({
+        jobs: [{ id: `job-${fourDaysMs}-aa11`, title: 'Dev', postedAgo: 'Baru saja' }],
+        companies: [],
+        trainings: [],
+        posts: [
+          {
+            id: `post-${fourDaysMs}-bb22`,
+            authorId: 'u-1',
+            authorName: 'Kevin',
+            category: 'pengumuman',
+            createdAgo: 'Baru saja',
+            content: 'Halo',
+            comments: [
+              {
+                id: `c-${commentMs}-cc33`,
+                authorId: 'u-2',
+                authorName: 'Sari',
+                text: 'Oke',
+                createdAgo: '4 hari lalu',
+                createdAtMs: commentMs,
+              },
+            ],
+          },
+          {
+            id: 'legacy-post-tanpa-epoch',
+            authorId: 'u-1',
+            authorName: 'Kevin',
+            category: 'pengumuman',
+            createdAgo: 'Baru saja',
+            content: 'Tanpa epoch di id',
+            comments: [
+              {
+                id: `c-${commentMs}-dd44`,
+                authorId: 'u-2',
+                authorName: 'Sari',
+                text: 'Komentar lama',
+                createdAgo: '4 hari lalu',
+                createdAtMs: commentMs,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    const portal = new PortalDataStore({ dataFile: file });
+    assert.equal(portal.jobs[0].postedAtMs, fourDaysMs);
+    assert.equal(portal.posts[0].createdAtMs, fourDaysMs);
+    assert.equal(portal.posts[1].createdAtMs, commentMs);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

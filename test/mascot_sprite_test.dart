@@ -169,4 +169,33 @@ void main() {
     expect(find.text('Postingan'), findsOneWidget);
     expect(find.text('Chat CS'), findsOneWidget);
   });
+
+  test('FeedPost & FeedComment memulihkan timestamp dari id lama agar tidak macet di Baru saja', () {
+    final fourDaysAgoMs =
+        DateTime.now().subtract(const Duration(days: 4)).millisecondsSinceEpoch;
+    final commentMs = fourDaysAgoMs + 60000;
+    final post = FeedPost.fromJson({
+      'id': 'post-$fourDaysAgoMs-a1b2',
+      'authorId': 'u-admin',
+      'authorName': 'KEVIN SAMUEL',
+      'content': 'Pengumuman',
+      'createdAgo': 'Baru saja',
+      'category': 'pengumuman',
+      'comments': [
+        {
+          'id': 'c-$commentMs-c3d4',
+          'authorId': 'u-1',
+          'authorName': 'Andi',
+          'text': 'Siap',
+          'createdAgo': '4 hari lalu',
+          'createdAtMs': commentMs,
+        },
+      ],
+    });
+
+    expect(post.createdAtMs, fourDaysAgoMs);
+    expect(post.createdAgo, '4 hari lalu');
+    expect(post.comments.single.createdAgo, '4 hari lalu');
+    expect(post.copyWith(likedBy: const {'u-1'}).createdAgo, '4 hari lalu');
+  });
 }

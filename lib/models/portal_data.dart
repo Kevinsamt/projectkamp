@@ -37,6 +37,20 @@ String relativeLabelFromMs(int ms, {String raw = ''}) {
 
 int _msOf(Object? v) => (v is num) ? v.toInt() : 0;
 
+final _idEpochPattern = RegExp(r'^[a-zA-Z]+-(\d{12,14})(?:-|$)');
+
+int _extractMsFromId(String id) {
+  final match = _idEpochPattern.firstMatch(id);
+  if (match == null) return 0;
+  final ms = int.tryParse(match.group(1)!) ?? 0;
+  return ms > 1000000000000 ? ms : 0;
+}
+
+int _msOfOrId(Object? v, String id) {
+  final ms = _msOf(v);
+  return ms > 0 ? ms : _extractMsFromId(id);
+}
+
 enum JobBadgeType { officialPartner, alumniReferral }
 
 /// PAMAS bersifat publik: semua pengguna adalah anggota, tanpa pembedaan
@@ -569,7 +583,8 @@ class JobItem {
     required this.location,
     required this.workType,
     required this.workMode,
-    required this.postedAgo,
+    required String postedAgo,
+    this.postedAtMs = 0,
     required this.badgeType,
     required this.badgeLabel,
     required this.logoText,
@@ -582,7 +597,7 @@ class JobItem {
     this.logoImage = '',
     this.flyerData = '',
     this.deadlineMs = 0,
-  });
+  }) : _postedAgo = postedAgo;
 
   final String id;
   final String companyId;
@@ -591,7 +606,12 @@ class JobItem {
   final String location;
   final String workType;
   final String workMode;
-  final String postedAgo;
+  final String _postedAgo;
+  final int postedAtMs;
+
+  String get postedAgo =>
+      postedAtMs > 0 ? relativeLabelFromMs(postedAtMs, raw: _postedAgo) : _postedAgo;
+
   final JobBadgeType badgeType;
   final String badgeLabel;
   final String logoText;
@@ -624,6 +644,7 @@ class JobItem {
     String? workType,
     String? workMode,
     String? postedAgo,
+    int? postedAtMs,
     String? badgeLabel,
     String? logoText,
     String? logoSubtext,
@@ -643,7 +664,8 @@ class JobItem {
       location: location ?? this.location,
       workType: workType ?? this.workType,
       workMode: workMode ?? this.workMode,
-      postedAgo: postedAgo ?? this.postedAgo,
+      postedAgo: postedAgo ?? _postedAgo,
+      postedAtMs: postedAtMs ?? this.postedAtMs,
       badgeType: badgeType,
       badgeLabel: badgeLabel ?? this.badgeLabel,
       logoText: logoText ?? this.logoText,
@@ -668,6 +690,7 @@ class JobItem {
     'workType': workType,
     'workMode': workMode,
     'postedAgo': postedAgo,
+    'postedAtMs': postedAtMs,
     'badgeType': badgeType.name,
     'badgeLabel': badgeLabel,
     'logoText': logoText,
@@ -685,18 +708,19 @@ class JobItem {
   factory JobItem.fromJson(Map<String, dynamic> json) {
     final badgeName = '${json['badgeType'] ?? 'officialPartner'}';
     final colorRaw = json['logoColor'];
+    final id = '${json['id'] ?? ''}';
+    final postedAtMs = _msOfOrId(json['postedAtMs'], id);
+    final rawPostedAgo = '${json['postedAgo'] ?? 'Baru saja'}';
     return JobItem(
-      id: '${json['id'] ?? ''}',
+      id: id,
       companyId: '${json['companyId'] ?? ''}',
       title: '${json['title'] ?? ''}',
       company: '${json['company'] ?? ''}',
       location: '${json['location'] ?? ''}',
       workType: '${json['workType'] ?? 'Full-time'}',
       workMode: '${json['workMode'] ?? 'On-site'}',
-      postedAgo: relativeLabelFromMs(
-        _msOf(json['postedAtMs']),
-        raw: '${json['postedAgo'] ?? 'Baru saja'}',
-      ),
+      postedAgo: relativeLabelFromMs(postedAtMs, raw: rawPostedAgo),
+      postedAtMs: postedAtMs,
       badgeType: JobBadgeType.values.firstWhere(
         (b) => b.name == badgeName,
         orElse: () => JobBadgeType.officialPartner,
@@ -761,14 +785,20 @@ class FeedComment {
     required this.authorId,
     required this.authorName,
     required this.text,
-    required this.createdAgo,
-  });
+    required String createdAgo,
+    this.createdAtMs = 0,
+  }) : _createdAgo = createdAgo;
 
   final String id;
   final String authorId;
   final String authorName;
   final String text;
-  final String createdAgo;
+  final String _createdAgo;
+  final int createdAtMs;
+
+  String get createdAgo => createdAtMs > 0
+      ? relativeLabelFromMs(createdAtMs, raw: _createdAgo)
+      : _createdAgo;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -776,18 +806,22 @@ class FeedComment {
     'authorName': authorName,
     'text': text,
     'createdAgo': createdAgo,
+    'createdAtMs': createdAtMs,
   };
 
-  factory FeedComment.fromJson(Map<String, dynamic> json) => FeedComment(
-    id: '${json['id'] ?? ''}',
-    authorId: '${json['authorId'] ?? ''}',
-    authorName: '${json['authorName'] ?? ''}',
-    text: '${json['text'] ?? ''}',
-    createdAgo: relativeLabelFromMs(
-      _msOf(json['createdAtMs']),
-      raw: '${json['createdAgo'] ?? ''}',
-    ),
-  );
+  factory FeedComment.fromJson(Map<String, dynamic> json) {
+    final id = '${json['id'] ?? ''}';
+    final createdAtMs = _msOfOrId(json['createdAtMs'], id);
+    final rawCreatedAgo = '${json['createdAgo'] ?? ''}';
+    return FeedComment(
+      id: id,
+      authorId: '${json['authorId'] ?? ''}',
+      authorName: '${json['authorName'] ?? ''}',
+      text: '${json['text'] ?? ''}',
+      createdAgo: relativeLabelFromMs(createdAtMs, raw: rawCreatedAgo),
+      createdAtMs: createdAtMs,
+    );
+  }
 }
 
 enum PostMediaType { image, video }
@@ -877,30 +911,42 @@ class FeedPost {
     required this.authorId,
     required this.authorName,
     required this.content,
-    required this.createdAgo,
+    required String createdAgo,
+    this.createdAtMs = 0,
     required this.category,
     this.likedBy = const {},
     this.comments = const [],
     this.media = const [],
-  });
+  }) : _createdAgo = createdAgo;
 
   final String id;
   final String authorId;
   final String authorName;
   final String content;
-  final String createdAgo;
+  final String _createdAgo;
+  final int createdAtMs;
   final PostCategory category;
   final Set<String> likedBy;
   final List<FeedComment> comments;
   final List<PostMedia> media;
 
-  FeedPost copyWith({Set<String>? likedBy, List<FeedComment>? comments}) {
+  String get createdAgo => createdAtMs > 0
+      ? relativeLabelFromMs(createdAtMs, raw: _createdAgo)
+      : _createdAgo;
+
+  FeedPost copyWith({
+    Set<String>? likedBy,
+    List<FeedComment>? comments,
+    String? createdAgo,
+    int? createdAtMs,
+  }) {
     return FeedPost(
       id: id,
       authorId: authorId,
       authorName: authorName,
       content: content,
-      createdAgo: createdAgo,
+      createdAgo: createdAgo ?? _createdAgo,
+      createdAtMs: createdAtMs ?? this.createdAtMs,
       category: category,
       likedBy: likedBy ?? this.likedBy,
       comments: comments ?? this.comments,
@@ -914,6 +960,7 @@ class FeedPost {
     'authorName': authorName,
     'content': content,
     'createdAgo': createdAgo,
+    'createdAtMs': createdAtMs,
     'category': category.name,
     'likedBy': likedBy.toList(),
     'comments': [for (final c in comments) c.toJson()],
@@ -927,15 +974,32 @@ class FeedPost {
 
   factory FeedPost.fromJson(Map<String, dynamic> json) {
     final catName = '${json['category'] ?? 'berbagi'}';
+    final id = '${json['id'] ?? ''}';
+    final parsedComments = <FeedComment>[
+      for (final c in (json['comments'] as List<dynamic>?) ?? const [])
+        if (c is Map<String, dynamic>) FeedComment.fromJson(c),
+    ];
+    final rawCreatedAgo = '${json['createdAgo'] ?? ''}';
+    var createdAtMs = _msOfOrId(json['createdAtMs'], id);
+    // Cadangan untuk postingan lama tanpa timestamp jika komentarnya punya timestamp.
+    if (createdAtMs <= 0 &&
+        (rawCreatedAgo.isEmpty || rawCreatedAgo == 'Baru saja') &&
+        parsedComments.isNotEmpty) {
+      var earliest = 0;
+      for (final c in parsedComments) {
+        if (c.createdAtMs > 0 && (earliest == 0 || c.createdAtMs < earliest)) {
+          earliest = c.createdAtMs;
+        }
+      }
+      createdAtMs = earliest;
+    }
     return FeedPost(
-      id: '${json['id'] ?? ''}',
+      id: id,
       authorId: '${json['authorId'] ?? ''}',
       authorName: '${json['authorName'] ?? ''}',
       content: '${json['content'] ?? ''}',
-      createdAgo: relativeLabelFromMs(
-        _msOf(json['createdAtMs']),
-        raw: '${json['createdAgo'] ?? ''}',
-      ),
+      createdAgo: relativeLabelFromMs(createdAtMs, raw: rawCreatedAgo),
+      createdAtMs: createdAtMs,
       category: PostCategory.values.firstWhere(
         (c) => c.name == catName,
         orElse: () => PostCategory.berbagi,
@@ -943,10 +1007,7 @@ class FeedPost {
       likedBy: {
         for (final id in (json['likedBy'] as List<dynamic>?) ?? const []) '$id',
       },
-      comments: [
-        for (final c in (json['comments'] as List<dynamic>?) ?? const [])
-          if (c is Map<String, dynamic>) FeedComment.fromJson(c),
-      ],
+      comments: parsedComments,
       media: [
         for (final m in (json['media'] as List<dynamic>?) ?? const [])
           if (m is Map<String, dynamic> &&
@@ -998,10 +1059,11 @@ class PostReport {
     required this.reporterId,
     required this.reporterName,
     required this.reason,
-    required this.createdAgo,
+    required String createdAgo,
+    this.createdAtMs = 0,
     this.note = '',
     this.status = ReportStatus.pending,
-  });
+  }) : _createdAgo = createdAgo;
 
   final String id;
   final String postId;
@@ -1009,8 +1071,13 @@ class PostReport {
   final String reporterName;
   final String reason;
   final String note;
-  final String createdAgo;
+  final String _createdAgo;
+  final int createdAtMs;
   final ReportStatus status;
+
+  String get createdAgo => createdAtMs > 0
+      ? relativeLabelFromMs(createdAtMs, raw: _createdAgo)
+      : _createdAgo;
 
   PostReport withStatus(ReportStatus status) => PostReport(
     id: id,
@@ -1018,21 +1085,26 @@ class PostReport {
     reporterId: reporterId,
     reporterName: reporterName,
     reason: reason,
-    createdAgo: createdAgo,
+    createdAgo: _createdAgo,
+    createdAtMs: createdAtMs,
     note: note,
     status: status,
   );
 
   factory PostReport.fromJson(Map<String, dynamic> json) {
     final statusName = '${json['status'] ?? 'pending'}';
+    final id = '${json['id'] ?? ''}';
+    final createdAtMs = _msOfOrId(json['createdAtMs'], id);
+    final rawCreatedAgo = '${json['createdAgo'] ?? ''}';
     return PostReport(
-      id: '${json['id'] ?? ''}',
+      id: id,
       postId: '${json['postId'] ?? ''}',
       reporterId: '${json['reporterId'] ?? ''}',
       reporterName: '${json['reporterName'] ?? ''}',
       reason: '${json['reason'] ?? ''}',
       note: '${json['note'] ?? ''}',
-      createdAgo: '${json['createdAgo'] ?? ''}',
+      createdAgo: relativeLabelFromMs(createdAtMs, raw: rawCreatedAgo),
+      createdAtMs: createdAtMs,
       status: ReportStatus.values.firstWhere(
         (s) => s.name == statusName,
         orElse: () => ReportStatus.pending,
@@ -1060,11 +1132,12 @@ class AppNotification {
     required this.userId,
     required this.type,
     required this.message,
-    required this.createdAgo,
+    required String createdAgo,
+    this.createdAtMs = 0,
     this.postId,
     this.jobId,
     this.isRead = false,
-  });
+  }) : _createdAgo = createdAgo;
 
   final String id;
 
@@ -1072,17 +1145,23 @@ class AppNotification {
   final String userId;
   final NotificationType type;
   final String message;
-  final String createdAgo;
+  final String _createdAgo;
+  final int createdAtMs;
   final String? postId;
   final String? jobId;
   final bool isRead;
+
+  String get createdAgo => createdAtMs > 0
+      ? relativeLabelFromMs(createdAtMs, raw: _createdAgo)
+      : _createdAgo;
 
   AppNotification markRead() => AppNotification(
     id: id,
     userId: userId,
     type: type,
     message: message,
-    createdAgo: createdAgo,
+    createdAgo: _createdAgo,
+    createdAtMs: createdAtMs,
     postId: postId,
     jobId: jobId,
     isRead: true,
@@ -1090,18 +1169,19 @@ class AppNotification {
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {
     final typeName = '${json['type'] ?? 'like'}';
+    final id = '${json['id'] ?? ''}';
+    final createdAtMs = _msOfOrId(json['createdAtMs'], id);
+    final rawCreatedAgo = '${json['createdAgo'] ?? ''}';
     return AppNotification(
-      id: '${json['id'] ?? ''}',
+      id: id,
       userId: '${json['userId'] ?? ''}',
       type: NotificationType.values.firstWhere(
         (t) => t.name == typeName,
         orElse: () => NotificationType.like,
       ),
       message: '${json['message'] ?? ''}',
-      createdAgo: relativeLabelFromMs(
-        _msOf(json['createdAtMs']),
-        raw: '${json['createdAgo'] ?? ''}',
-      ),
+      createdAgo: relativeLabelFromMs(createdAtMs, raw: rawCreatedAgo),
+      createdAtMs: createdAtMs,
       postId: json['postId'] as String?,
       jobId: json['jobId'] as String?,
       isRead: json['isRead'] == true,
@@ -1117,9 +1197,9 @@ class ActivityLogEntry {
     required this.actorName,
     required this.actorRole,
     required this.detail,
-    required this.createdAgo,
+    required String createdAgo,
     this.atMs = 0,
-  });
+  }) : _createdAgo = createdAgo;
 
   final String id;
 
@@ -1128,8 +1208,11 @@ class ActivityLogEntry {
   final String actorName;
   final String actorRole;
   final String detail;
-  final String createdAgo;
+  final String _createdAgo;
   final int atMs;
+
+  String get createdAgo =>
+      atMs > 0 ? relativeLabelFromMs(atMs, raw: _createdAgo) : _createdAgo;
 
   factory ActivityLogEntry.fromJson(Map<String, dynamic> json) => ActivityLogEntry(
     id: '${json['id'] ?? ''}',
@@ -1150,10 +1233,10 @@ class JobCancellation {
     required this.jobTitle,
     required this.company,
     required this.reason,
-    required this.createdAgo,
+    required String createdAgo,
     this.type = 'lamaran',
     this.createdAtMs = 0,
-  });
+  }) : _createdAgo = createdAgo;
 
   final String id;
 
@@ -1163,8 +1246,12 @@ class JobCancellation {
   final String jobTitle;
   final String company;
   final String reason;
-  final String createdAgo;
+  final String _createdAgo;
   final int createdAtMs;
+
+  String get createdAgo => createdAtMs > 0
+      ? relativeLabelFromMs(createdAtMs, raw: _createdAgo)
+      : _createdAgo;
 
   /// true bila pembatalan pendaftaran pelatihan (bukan lamaran kerja).
   bool get isTraining => type == 'pelatihan';
@@ -1211,9 +1298,9 @@ class ChatMessage {
     required this.senderId,
     required this.senderRole,
     required this.text,
-    required this.createdAgo,
+    required String createdAgo,
     this.createdAtMs = 0,
-  });
+  }) : _createdAgo = createdAgo;
 
   final String id;
   final String senderId;
@@ -1221,8 +1308,12 @@ class ChatMessage {
   /// 'anggota' | 'staff' | 'admin'.
   final String senderRole;
   final String text;
-  final String createdAgo;
+  final String _createdAgo;
   final int createdAtMs;
+
+  String get createdAgo => createdAtMs > 0
+      ? relativeLabelFromMs(createdAtMs, raw: _createdAgo)
+      : _createdAgo;
 
   bool get fromStaff => senderRole == 'staff' || senderRole == 'admin';
 

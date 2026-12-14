@@ -394,6 +394,15 @@ function _sanitizeChatText(raw, maxLen = MAX_CHAT_CHARS) {
     .slice(0, maxLen);
 }
 
+// Ekstrak stempel waktu epoch ms (12-14 digit) dari id lama bila field *AtMs
+// belum sempat tersimpan (mis. postingan sebelum migrasi createdAtMs).
+function _extractMsFromId(id) {
+  const match = /^[a-zA-Z]+-(\d{12,14})(?:-|$)/.exec(String(id ?? ''));
+  if (!match) return 0;
+  const ms = Number(match[1]);
+  return Number.isFinite(ms) && ms > 1_000_000_000_000 ? ms : 0;
+}
+
 export const MAX_POSTS_PER_USER = 200;
 export const MAX_POSTS_PER_WINDOW = 10;
 export const POST_WINDOW_MS = 10 * 60 * 1000;
@@ -524,6 +533,7 @@ export class PortalDataStore {
             }
           }
           if (this._pruneOrphanedJobRefs()) changed = true;
+          if (this._backfillLegacyTimestamps()) changed = true;
           if (changed) this._save();
           return;
         }
@@ -978,6 +988,51 @@ export class PortalDataStore {
     this.jobs[idx] = { ...this.jobs[idx], ...safePatch, id: jobId };
     this._save();
     return { job: this.jobs[idx] };
+  }
+
+  /// Isi stempel waktu (*AtMs) untuk data lama yang tersimpan sebelum field
+  /// timestamp ditambahkan, supaya label "Baru saja" ikut menua secara nyata.
+  _backfillLegacyTimestamps() {
+    let changed = false;
+    const backfillField = (item, field) => {
+      if (!item || typeof item !== 'object') return 0;
+      const existing = Number(item[field] ?? 0);
+      if (Number.isFinite(existing) && existing > 0) return existing;
+      const fromId = _extractMsFromId(item.id);
+      if (fromId > 0) {
+        item[field] = fromId;
+        changed = true;
+        return fromId;
+      }
+      return 0;
+    };
+
+    for (const job of this.jobs) backfillField(job, 'postedAtMs');
+    for (const report of this.reports) backfillField(report, 'createdAtMs');
+    for (const notif of this.notifications) backfillField(notif, 'createdAtMs');
+
+    for (const post of this.posts) {
+      if (!post || typeof post !== 'object') continue;
+      let earliestCommentMs = 0;
+      if (Array.isArray(post.comments)) {
+        for (const c of post.comments) {
+          const cms = backfillField(c, 'createdAtMs');
+          if (cms > 0 && (earliestCommentMs === 0 || cms < earliestCommentMs)) {
+            earliestCommentMs = cms;
+          }
+        }
+      }
+      const postMs = backfillField(post, 'createdAtMs');
+      if (
+        postMs <= 0 &&
+        earliestCommentMs > 0 &&
+        (!post.createdAgo || post.createdAgo === 'Baru saja')
+      ) {
+        post.createdAtMs = earliestCommentMs;
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   _pruneOrphanedJobRefs() {
@@ -1713,6 +1768,7 @@ export class PortalDataStore {
       reason: String(reason || '').trim(),
       note: String(note || '').trim(),
       createdAgo: 'Baru saja',
+      createdAtMs: this.now(),
       status: 'pending',
     };
     this.reports.unshift(report);
