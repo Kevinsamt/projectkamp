@@ -76,7 +76,9 @@ class HomeTab extends StatelessWidget {
     );
 
     if (isDesktop) {
-      return Column(
+      return _wrapMascotFab(
+        context,
+        Column(
         children: [
           if (showTopBar)
             PortalTopBar(
@@ -140,10 +142,13 @@ class HomeTab extends StatelessWidget {
             ),
           ),
         ],
+        ),
       );
     }
 
-    return CustomScrollView(
+    return _wrapMascotFab(
+      context,
+      CustomScrollView(
       slivers: [
         if (showTopBar)
           SliverToBoxAdapter(
@@ -175,6 +180,55 @@ class HomeTab extends StatelessWidget {
             },
           ),
       ],
+      ),
+    );
+  }
+}
+
+/// Membungkus isi Beranda dengan tombol melayang karikatur Pak Sofyan.
+Widget _wrapMascotFab(BuildContext context, Widget child) {
+  return Stack(
+    fit: StackFit.expand,
+    children: [
+      child,
+      Positioned(
+        right: 16,
+        bottom: 16,
+        child: _MascotCaricatureFab(
+          onTap: () => showMascotCaricature(context),
+        ),
+      ),
+    ],
+  );
+}
+
+/// Tombol melayang bulat berisi maskot melambai; membuka karikatur interaktif.
+class _MascotCaricatureFab extends StatelessWidget {
+  const _MascotCaricatureFab({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Karikatur Pak Sofyan',
+      child: Material(
+        color: AppColors.surface,
+        elevation: 3,
+        shadowColor: Colors.black26,
+        clipBehavior: Clip.antiAlias,
+        shape: const CircleBorder(
+          side: BorderSide(color: AppColors.brandBorder),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: const Padding(
+            padding: EdgeInsets.all(7),
+            child: MascotSprite(action: MascotAction.lambai, size: 46),
+          ),
+        ),
+      ),
     );
   }
 }

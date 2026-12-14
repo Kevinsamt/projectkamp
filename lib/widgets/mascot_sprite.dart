@@ -440,3 +440,96 @@ Future<bool> showMascotTwoStepConfirm({
   );
 }
 
+/// Urutan gaya/aksi untuk karikatur interaktif Pak Sofyan.
+const List<MascotAction> _caricaturePoses = [
+  MascotAction.selamatDatang,
+  MascotAction.lambai,
+  MascotAction.semangatLompat,
+  MascotAction.horay,
+  MascotAction.umkm,
+  MascotAction.janganBersedih,
+  MascotAction.pleaseWait,
+  MascotAction.yakin,
+];
+
+/// Karikatur interaktif maskot PAMAS (Pak Sofyan), dibuka lewat tombol khusus
+/// di Beranda. Elemen interaktif: ketuk maskot untuk berganti gaya/animasi.
+Future<void> showMascotCaricature(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    barrierColor: Colors.black54,
+    builder: (ctx) {
+      var index = 0;
+      return StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final pose = _caricaturePoses[index];
+          void nextPose() => setLocal(
+            () => index = (index + 1) % _caricaturePoses.length,
+          );
+          return AlertDialog(
+            backgroundColor: AppColors.surface,
+            titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 0),
+            title: Row(
+              children: [
+                Expanded(
+                  child: Text('Karikatur Pak Sofyan', style: headingStyle(16)),
+                ),
+                IconButton(
+                  tooltip: 'Tutup',
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.brandSoft,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: AppColors.brandBorder),
+                  ),
+                  child: Text(
+                    pose.caption,
+                    style: headingStyle(14),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                GestureDetector(
+                  onTap: nextPose,
+                  behavior: HitTestBehavior.opaque,
+                  child: MascotSprite(
+                    key: ValueKey(pose),
+                    action: pose,
+                    size: 150,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Ketuk Pak Sofyan untuk gaya lain',
+                  style: bodyMutedStyle(size: 12),
+                ),
+              ],
+            ),
+            actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            actions: [
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
+                onPressed: nextPose,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Ganti gaya'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+}
+
