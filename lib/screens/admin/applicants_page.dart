@@ -285,63 +285,39 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
     UserDocumentKind.certificate => 'Sertifikat',
   };
 
-  /// Susun ringkasan data diri & profil pelamar untuk halaman awal PDF.
-  static String _dataDiri(JobApplicant a, PortalUser? u, List<String> notes) {
-    String row(String k, String v) =>
-        '${k.padRight(15)}: ${v.trim().isEmpty ? "-" : v.trim()}';
-    final sb = StringBuffer()
-      ..writeln('DATA DIRI PELAMAR - PORTAL PAMAS')
-      ..writeln('================================')
-      ..writeln(row('Nama', a.applicantName));
-    if (u != null) {
-      final ttl = [
-        u.birthPlace,
-        u.birthDate != null
-            ? formatTanggalId(u.birthDate!.millisecondsSinceEpoch)
-            : '',
-      ].where((s) => s.isNotEmpty).join(', ');
-      sb
-        ..writeln(row('Email', u.email))
-        ..writeln(row('WhatsApp', u.whatsapp))
-        ..writeln(row('NIK', u.nik))
-        ..writeln(row('Jenis Kelamin', u.gender?.label ?? ''))
-        ..writeln(row('TTL', ttl))
-        ..writeln(row('Domisili', u.city))
-        ..writeln(row('Universitas', u.university))
-        ..writeln(row('Pendidikan', u.education))
-        ..writeln(row('Tahun Lulus', u.graduationYear))
-        ..writeln(row('Keahlian', u.skills))
-        ..writeln(row('Preferensi', u.workPreference))
-        ..writeln(row('Pengalaman', u.experience))
-        ..writeln(row('Ringkasan', u.summary));
-    } else {
-      sb
-        ..writeln(row('Universitas', a.applicantUniversity))
-        ..writeln(row('WhatsApp', a.applicantWhatsapp));
-    }
-    sb
-      ..writeln()
-      ..writeln('LAMARAN')
-      ..writeln('----------------------------------------')
-      ..writeln(row('Lowongan', a.jobTitle))
-      ..writeln(row('Perusahaan', a.company))
-      ..writeln(row('Status', a.status))
-      ..writeln(row('Waktu Lamar', a.appliedAt))
-      ..writeln(
-        row(
-          'Surat Lamaran',
-          a.hasCoverLetter ? a.coverLetterName : 'tidak dilampirkan',
-        ),
-      );
-    if (notes.isNotEmpty) {
-      sb
-        ..writeln()
-        ..writeln('TAUTAN DOKUMEN (bukan berkas):');
-      for (final n in notes) {
-        sb.writeln('- $n');
-      }
-    }
-    return sb.toString();
+  /// Susun model profil terstruktur untuk dicetak sebagai CV berformat ATS.
+  static ApplicantAtsProfile _buildAtsProfile(
+    JobApplicant a,
+    PortalUser? u,
+    List<({String kind, String title, String url})> docLinks,
+  ) {
+    return ApplicantAtsProfile(
+      name: a.applicantName,
+      email: u?.email ?? '',
+      whatsapp: u != null && u.whatsapp.isNotEmpty
+          ? u.whatsapp
+          : a.applicantWhatsapp,
+      city: u?.city ?? '',
+      education: u?.education ?? '',
+      university: u != null && u.university.isNotEmpty
+          ? u.university
+          : a.applicantUniversity,
+      graduationYear: u?.graduationYear ?? '',
+      skills: u?.skills ?? '',
+      experience: u?.experience ?? '',
+      summary: u?.summary ?? '',
+      workPreference: u?.workPreference ?? '',
+      portfolioLinks: [
+        for (final p in u?.portfolio ?? const <PortfolioItem>[])
+          (title: p.title, url: p.url),
+      ],
+      documentLinks: docLinks,
+      jobTitle: a.jobTitle,
+      company: a.company,
+      status: a.status,
+      appliedAt: a.appliedAt,
+      coverLetterName: a.hasCoverLetter ? a.coverLetterName : '',
+    );
   }
 
   Future<void> _appendUserDocs(
@@ -349,20 +325,21 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
     String userId,
     List<UserDocument> docs,
     List<BundleSource> sources,
-    List<String> notes,
+    List<({String kind, String title, String url})> docLinks,
   ) async {
     for (final d in docs) {
       if (d.isLinkOnly) {
         if (d.url.isNotEmpty) {
-          notes.add('${_kindLabel(d.kind)}: ${d.title} -> ${d.url}');
+          docLinks.add((kind: _kindLabel(d.kind), title: d.title, url: d.url));
         }
         continue;
       }
       if (!d.hasFile) continue;
       final full = await store.loadDocumentFile(userId, d);
       if (full == null || full.data.isEmpty) {
-        if ((full ?? d).url.isNotEmpty) {
-          notes.add('${_kindLabel(d.kind)}: ${d.title} -> ${(full ?? d).url}');
+        final link = (full ?? d).url;
+        if (link.isNotEmpty) {
+          docLinks.add((kind: _kindLabel(d.kind), title: d.title, url: link));
         }
         continue;
       }
@@ -381,18 +358,19 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
     final store = PortalScope.read(context);
     final a = widget.applicant;
     try {
-      final sources = <BundleSource>[];
-      final notes = <String>[];
+      final cvSources = <BundleSource>[];
+      final trailingSources = <BundleSource>[];
+      final docLinks = <({String kind, String title, String url})>[];
       final user = store.userById(a.userId);
       final docs = user?.documents ?? const <UserDocument>[];
 
-      // 1. Mulai dari berkas CV.
+      // 1. Berkas CV diletakkan paling depan bila pelamar mengunggahnya.
       await _appendUserDocs(
         store,
         a.userId,
         docs.where((d) => d.kind == UserDocumentKind.cv).toList(),
-        sources,
-        notes,
+        cvSources,
+        docLinks,
       );
 
       // 2. Surat lamaran kerja (PDF) bila dilampirkan.
@@ -400,7 +378,7 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
         final cover = await store.fetchApplicantCoverLetter(a.userId, a.jobId);
         if (cover != null && cover.data.isNotEmpty) {
           try {
-            sources.add(
+            trailingSources.add(
               BundleSource(bytes: base64Decode(cover.data), isPdf: true),
             );
           } catch (_) {}
@@ -412,21 +390,23 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
         store,
         a.userId,
         docs.where((d) => d.kind == UserDocumentKind.portfolio).toList(),
-        sources,
-        notes,
+        trailingSources,
+        docLinks,
       );
       await _appendUserDocs(
         store,
         a.userId,
         docs.where((d) => d.kind == UserDocumentKind.certificate).toList(),
-        sources,
-        notes,
+        trailingSources,
+        docLinks,
       );
 
       final pdf = await buildApplicantBundlePdf(
-        documents: sources,
-        dataDiriText: _dataDiri(a, user, notes),
+        cvDocuments: cvSources,
+        documents: trailingSources,
+        profile: _buildAtsProfile(a, user, docLinks),
       );
+      final totalDocs = cvSources.length + trailingSources.length;
       final fname = 'berkas-${_safe(a.applicantName)}.pdf';
       final ok = await openDocumentBytes(
         bytes: pdf,
@@ -437,7 +417,7 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
         SnackBar(
           content: Text(
             ok
-                ? 'PDF "$fname" disiapkan (${sources.length} dokumen).'
+                ? 'PDF "$fname" disiapkan ($totalDocs lampiran + profil ATS).'
                 : 'Gagal menyiapkan PDF.',
           ),
         ),

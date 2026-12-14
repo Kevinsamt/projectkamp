@@ -200,10 +200,24 @@ void main() {
     expect(post.copyWith(likedBy: const {'u-1'}).createdAgo, '4 hari lalu');
   });
 
-  test('buildApplicantBundlePdf menghasilkan header PDF valid (%PDF-)', () async {
+  test('buildApplicantBundlePdf menghasilkan CV ATS valid (%PDF-)', () async {
     final pdf = await buildApplicantBundlePdf(
-      documents: const [],
-      dataDiriText: 'Nama: KEVIN SAMUEL T — Ringkasan • 🚀',
+      profile: const ApplicantAtsProfile(
+        name: 'KEVIN SAMUEL T',
+        email: 'sam@gmail.com',
+        whatsapp: '6281373590144',
+        city: 'Medan',
+        education: 'S1 Teknik Informatika',
+        university: 'Universitas SATYA TERRA BHINNEKA',
+        graduationYear: '2027',
+        skills: 'Mobile Dev, Web Developer',
+        summary: 'Halo — siap berkembang 🚀',
+        portfolioLinks: [(title: 'GitHub', url: 'https://github.com/test')],
+        jobTitle: 'ADMIN',
+        company: 'SNADIGITALTECH',
+        status: 'Ditinjau',
+        appliedAt: '11 menit lalu',
+      ),
     );
     expect(pdf.length, greaterThan(100));
     expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
