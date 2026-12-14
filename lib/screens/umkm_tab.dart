@@ -173,8 +173,9 @@ class _UpcomingChip extends StatelessWidget {
   }
 }
 
-/// Panggung animasi tower crane yang diam di tempat sambil menarik barang UMKM
-/// ke atas-bawah lewat kabel dan memunculkan pop-up status pembangunan.
+/// Panggung animasi tower crane yang tiangnya diam di tempat sementara bagian
+/// atas (kabin chibi + lengan jib) berputar kanan-kiri pada poros menara sambil
+/// menaik-turunkan peti "UMKM" lewat kabel dan memunculkan pop-up status.
 class _ChibiCraneStage extends StatefulWidget {
   const _ChibiCraneStage();
 
@@ -190,8 +191,8 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
 
   static const _popupMessages = [
     'Lagi angkut etalase UMKM!',
-    'Sabar ya, sedang dibangun!',
-    'Produk alumni segera hadir!',
+    'Muter geser rak produk lokal!',
+    'Katalog alumni segera hadir!',
     'Tap crane buat lihat info!',
   ];
 
@@ -200,7 +201,7 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3600),
+      duration: const Duration(milliseconds: 6200),
     );
     _controller.addListener(() {
       if (_controller.value < _lastValue) {
@@ -211,7 +212,7 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
     if (MascotSprite.animationsActive) {
       _controller.repeat();
     } else {
-      _controller.value = 0.55;
+      _controller.value = 0.52;
     }
   }
 
@@ -283,38 +284,99 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
                 final stageWidth = constraints.maxWidth;
                 const craneAspect = 513.0 / 462.0;
                 const maxH = 228.0;
-                final craneW = math.min(maxH * craneAspect, stageWidth - 16);
-                final craneH = craneW / craneAspect;
-                final craneLeft = (stageWidth - craneW) / 2;
+                const mastRatioX = 0.651;
+                const slewingRingY = 0.599;
+                const jibArmReachRatio = 0.622;
                 const floorH = 14.0;
-                // Posisi trolley tetap di ujung kiri lengan tower crane (tidak maju mundur).
-                final trolleyX = craneLeft + craneW * 0.16;
-                final jibY = 256.0 - floorH - craneH * (1.0 - 0.338);
+
+                // Ukuran crane disesuaikan agar saat lengan berputar penuh kiri-kanan
+                // terhadap poros menara di tengah panggung tidak terpotong di tepi layar.
+                final craneW = math.min(
+                  maxH * craneAspect,
+                  math.max(140.0, (stageWidth - 20) / (jibArmReachRatio * 2)),
+                );
+                final craneH = craneW / craneAspect;
+                final mastStageX = stageWidth * 0.5;
+                final craneLeft = mastStageX - craneW * mastRatioX;
+                final craneTopY = 256.0 - floorH - craneH;
+                final pivot = Offset(craneW * mastRatioX, craneH * 0.5);
+                final localTrolley = Offset(craneW * 0.16, craneH * 0.338);
 
                 return AnimatedBuilder(
                   animation: _controller,
                   builder: (context, _) {
                     final t = _controller.value;
-                    // Siklus tarik kabel vertikal:
-                    // 0.00..0.45: tarik barang dari bawah ke atas
-                    // 0.45..0.75: tahan di atas + tampilkan pop-up
-                    // 0.75..1.00: turunkan kabel kembali ke bawah
-                    final double liftProgress;
-                    if (t < 0.45) {
-                      liftProgress = Curves.easeInOut.transform(t / 0.45);
-                    } else if (t < 0.75) {
-                      liftProgress = 1.0;
+                    // Siklus kerja tower crane di tempat:
+                    // 0.00..0.16: tarik kabel naik di sisi kiri
+                    // 0.16..0.44: putar menara atas dari kiri ke kanan (slew 0 -> pi)
+                    // 0.44..0.68: turunkan & tarik lagi di sisi kanan + tampilkan pop-up
+                    // 0.68..0.94: putar kembali ke kiri (slew pi -> 0)
+                    // 0.94..1.00: turunkan kabel kembali ke posisi awal
+                    final double yaw;
+                    final double cableLen;
+                    final double swayAngle;
+
+                    if (t < 0.16) {
+                      final p = Curves.easeInOut.transform(t / 0.16);
+                      yaw = 0;
+                      cableLen = 76.0 - 52.0 * p;
+                      swayAngle = math.sin(p * math.pi) * 0.025;
+                    } else if (t < 0.44) {
+                      final p = Curves.easeInOutCubic.transform(
+                        (t - 0.16) / 0.28,
+                      );
+                      yaw = math.pi * p;
+                      cableLen = 24.0;
+                      swayAngle = math.sin(p * math.pi) * 0.15;
+                    } else if (t < 0.68) {
+                      yaw = math.pi;
+                      final sub = (t - 0.44) / 0.24;
+                      if (sub < 0.40) {
+                        final p = Curves.easeOut.transform(sub / 0.40);
+                        cableLen = 24.0 + 44.0 * p;
+                      } else if (sub < 0.65) {
+                        cableLen = 68.0;
+                      } else {
+                        final p = Curves.easeIn.transform((sub - 0.65) / 0.35);
+                        cableLen = 68.0 - 44.0 * p;
+                      }
+                      swayAngle = sub < 0.35
+                          ? -math.sin((sub / 0.35) * math.pi * 2) *
+                              0.09 *
+                              (1.0 - sub / 0.35)
+                          : math.sin(sub * math.pi * 2) * 0.02;
+                    } else if (t < 0.94) {
+                      final p = Curves.easeInOutCubic.transform(
+                        (t - 0.68) / 0.26,
+                      );
+                      yaw = math.pi * (1.0 - p);
+                      cableLen = 24.0;
+                      swayAngle = -math.sin(p * math.pi) * 0.15;
                     } else {
-                      liftProgress =
-                          1.0 - Curves.easeInOut.transform((t - 0.75) / 0.25);
+                      final p = Curves.easeInOut.transform((t - 0.94) / 0.06);
+                      yaw = 0;
+                      cableLen = 24.0 + 52.0 * p;
+                      swayAngle = math.sin(p * math.pi) * 0.04;
                     }
-                    final cableLen = 84.0 - 60.0 * liftProgress;
-                    final showPopup = t >= 0.40 && t <= 0.80;
+
+                    final yawMatrix = Matrix4.identity()
+                      ..setEntry(3, 2, 0.0012)
+                      ..rotateY(yaw);
+                    final projectedRel = MatrixUtils.transformPoint(
+                      yawMatrix,
+                      localTrolley - pivot,
+                    );
+                    final trolleyX = mastStageX + projectedRel.dx;
+                    final railY = craneTopY + pivot.dy + projectedRel.dy;
+                    final edgeTurnFactor =
+                        (1.0 - math.cos(yaw).abs()).clamp(0.0, 1.0);
+
+                    final showPopup = t >= 0.44 && t <= 0.72;
                     final popupMsg =
                         _popupMessages[_cycleCount % _popupMessages.length];
                     final beaconAlpha =
-                        0.22 + 0.55 * (0.5 + 0.5 * math.sin(t * math.pi * 10));
-                    final gearAngle = t * math.pi * 2;
+                        0.22 + 0.55 * (0.5 + 0.5 * math.sin(t * math.pi * 14));
+                    final gearAngle = t * math.pi * 4;
 
                     return Stack(
                       children: [
@@ -326,7 +388,7 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
                             angle: gearAngle,
                             child: Icon(
                               Icons.settings_rounded,
-                              size: 26,
+                              size: 24,
                               color: AppColors.amber.withValues(alpha: 0.4),
                             ),
                           ),
@@ -351,10 +413,10 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
                           height: floorH,
                           child: CustomPaint(painter: _HazardStripePainter()),
                         ),
-                        // Cahaya lampu rotator oranye di puncak tower crane.
+                        // Cahaya lampu rotator oranye di puncak poros menara.
                         Positioned(
-                          left: craneLeft + craneW * 0.652 - 14,
-                          bottom: floorH + craneH * (1.0 - 0.055) - 14,
+                          left: mastStageX - 14,
+                          top: craneTopY + craneH * 0.055 - 14,
                           child: Container(
                             width: 28,
                             height: 28,
@@ -366,31 +428,74 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
                             ),
                           ),
                         ),
-                        // Gambar tower crane diam dengan chibi operator di kabin.
+                        // Tiang penopang menara di balik poros putar saat crane menghadap ke samping.
+                        if (edgeTurnFactor > 0.05)
+                          Positioned(
+                            left: mastStageX - craneW * 0.045,
+                            top: craneTopY + craneH * 0.10,
+                            width: craneW * 0.09,
+                            height: craneH * 0.52,
+                            child: CustomPaint(
+                              painter: _MastCorePainter(alpha: edgeTurnFactor),
+                            ),
+                          ),
+                        // Kaki & tiang bawah tower crane tetap menancap diam di lantai proyek.
                         Positioned(
                           left: craneLeft,
                           bottom: floorH,
-                          child: Image.asset(
-                            'assets/mascot/chibi_crane.png',
-                            width: craneW,
-                            height: craneH,
-                            fit: BoxFit.contain,
+                          width: craneW,
+                          height: craneH,
+                          child: ClipRect(
+                            clipper: const _VerticalFractionClipper(
+                              top: slewingRingY,
+                              bottom: 1.0,
+                            ),
+                            child: Image.asset(
+                              'assets/mascot/chibi_crane.png',
+                              width: craneW,
+                              height: craneH,
+                              fit: BoxFit.contain,
+                            ),
                           ),
                         ),
-                        // Kabel hoist naik-turun menarik peti "UMKM".
+                        // Bagian atas crane (kabin chibi + lengan jib) berputar kanan-kiri.
+                        Positioned(
+                          left: craneLeft,
+                          bottom: floorH,
+                          width: craneW,
+                          height: craneH,
+                          child: Transform(
+                            alignment: Alignment.topLeft,
+                            origin: pivot,
+                            transform: yawMatrix,
+                            child: ClipRect(
+                              clipper: const _VerticalFractionClipper(
+                                top: 0.0,
+                                bottom: slewingRingY,
+                              ),
+                              child: Image.asset(
+                                'assets/mascot/chibi_crane.png',
+                                width: craneW,
+                                height: craneH,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Kabel hoist naik-turun + peti "UMKM" berayun mengikuti putaran lengan.
                         Positioned.fill(
                           child: CustomPaint(
                             painter: _TowerHoistPainter(
                               trolleyX: trolleyX,
-                              railY: jibY,
+                              railY: railY,
                               cableLength: cableLen,
-                              swayAngle: 0,
+                              swayAngle: swayAngle,
                             ),
                           ),
                         ),
-                        // Pop-up gelembung pesan tiap peti selesai ditarik ke atas.
+                        // Pop-up gelembung pesan di ruang terbuka saat peti diputar ke sisi kanan.
                         Positioned(
-                          left: math.max(12, craneLeft + craneW * 0.04),
+                          left: 12,
                           top: 12,
                           child: AnimatedOpacity(
                             duration: const Duration(milliseconds: 220),
@@ -475,6 +580,65 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
       ),
     );
   }
+}
+
+class _VerticalFractionClipper extends CustomClipper<Rect> {
+  const _VerticalFractionClipper({required this.top, required this.bottom});
+
+  final double top;
+  final double bottom;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+        0,
+        size.height * top,
+        size.width,
+        size.height * bottom,
+      );
+
+  @override
+  bool shouldReclip(covariant _VerticalFractionClipper oldClipper) =>
+      oldClipper.top != top || oldClipper.bottom != bottom;
+}
+
+class _MastCorePainter extends CustomPainter {
+  const _MastCorePainter({required this.alpha});
+
+  final double alpha;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fill = Paint()
+      ..color = const Color(0xFFD94436).withValues(alpha: 0.85 * alpha);
+    final frame = Paint()
+      ..color = const Color(0xFF1F2937).withValues(alpha: 0.7 * alpha)
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+
+    final leftBar = Rect.fromLTWH(size.width * 0.18, 0, 3.2, size.height);
+    final rightBar = Rect.fromLTWH(size.width * 0.82 - 3.2, 0, 3.2, size.height);
+    canvas.drawRect(leftBar, fill);
+    canvas.drawRect(rightBar, fill);
+    canvas.drawRect(leftBar, frame);
+    canvas.drawRect(rightBar, frame);
+
+    const step = 12.0;
+    for (double y = 4; y < size.height - step; y += step) {
+      canvas.drawLine(
+        Offset(size.width * 0.22, y),
+        Offset(size.width * 0.78, y + step),
+        frame,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.78, y),
+        Offset(size.width * 0.22, y + step),
+        frame,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MastCorePainter old) => old.alpha != alpha;
 }
 
 class _TowerHoistPainter extends CustomPainter {
