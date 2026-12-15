@@ -333,7 +333,7 @@ class _PortalShellState extends State<PortalShell> {
       title: 'Kirim lamaran?',
       message:
           'Posisi "${job.title}" di ${job.company}.\n'
-          'Profil dan berkas CV yang tersimpan di akunmu akan dikirim.',
+          'Data profilmu akan dikirim sebagai CV lamaran.',
       confirmQuestion: 'Yakin nih mau melamar?',
       checkLabel: 'Saya yakin ingin melamar posisi ini.',
       confirmLabel: 'Ya, Kirim Lamaran',
