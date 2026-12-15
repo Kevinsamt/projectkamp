@@ -140,21 +140,6 @@ class AccountSettingsPage extends StatelessWidget {
                 style: TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
             ),
-            const _SectionTitle('Privasi'),
-            _Card(
-              children: [
-                SwitchListTile(
-                  key: const Key('settings-show-in-search'),
-                  title: const Text('Tampil di pencarian anggota'),
-                  subtitle: const Text(
-                    'Bila dimatikan, profilmu hanya bisa dibuka dari '
-                    'postinganmu.',
-                  ),
-                  value: user.showInSearch,
-                  onChanged: (v) => store.updateMySettings(showInSearch: v),
-                ),
-              ],
-            ),
           ],
           if (!user.isAdmin) ...[
             const _SectionTitle('Hapus akun'),

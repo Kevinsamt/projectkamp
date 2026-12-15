@@ -2084,7 +2084,8 @@ class PortalStore extends ChangeNotifier {
   /// email & nomor WA tidak bisa ditebak.
   List<PortalUser> searchMembers(String query) {
     final q = query.trim().toLowerCase();
-    final visible = _users.where((u) => isPublicMember(u) && u.showInSearch);
+    // Semua anggota publik tampil di pencarian (tanpa opsi sembunyi).
+    final visible = _users.where(isPublicMember);
     if (q.isEmpty) return visible.toList();
     return visible
         .where(

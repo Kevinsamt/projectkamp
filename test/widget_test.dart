@@ -1220,16 +1220,17 @@ void main() {
     expect(find.text('Anda belum masuk'), findsOneWidget);
   });
 
-  test('Settings: notification and search privacy preferences', () async {
+  test('Settings: notification preferences; semua anggota selalu dicari', () async {
     final store = PortalStore();
     store.signIn(store.userById('u-andi')!);
-    store.updateMySettings(notifyLikes: false, showInSearch: false);
+    store.updateMySettings(notifyLikes: false);
 
     store.signIn(store.userById('u-sari')!);
     store.toggleLike('post-2'); // batal suka (sudah suka di data contoh)
     store.toggleLike('post-2'); // suka lagi → Andi tidak diberi notifikasi
     store.addComment('post-2', 'Mantap');
-    expect(store.searchMembers('andi'), isEmpty);
+    // Tak ada opsi privasi: setiap anggota publik selalu muncul di pencarian.
+    expect(store.searchMembers('andi'), isNotEmpty);
     // Email Andi tidak boleh dipakai akun lain.
     expect(
       await store.changeMyContact(OtpChannel.email, 'andi@example.com'),

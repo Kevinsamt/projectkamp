@@ -670,8 +670,7 @@ export class UserStore {
     const visible = this.users.filter(
       (u) =>
         u.role === 'anggota' &&
-        (u.status === 'active' || u.status === 'restricted') &&
-        u.showInSearch !== false,
+        (u.status === 'active' || u.status === 'restricted'),
     );
     // Anggota yang sudah login melihat profil publik lengkap; pengunjung
     // anonim hanya kartu dasar (lihat anonymousUserView).
