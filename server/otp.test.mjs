@@ -1578,25 +1578,30 @@ test('#4 pelamar: allApplications, ubah status (admin saja) + notifikasi anggota
   assert.equal(all[0].jobId, 'job-1');
   assert.equal(all[0].status, 'Terkirim');
 
-  // Anggota tidak boleh ubah status.
+  // Anggota tidak boleh ubah status lewat jalur admin.
   assert.equal(
-    portal.setApplicationStatus({ id: 'u-andi', role: 'anggota' }, 'u-andi', 'job-1', 'Diterima').error,
+    portal.setApplicationStatus({ id: 'u-andi', role: 'anggota' }, 'u-andi', 'job-1', 'Ditinjau').error,
     'forbidden',
   );
-  // Admin boleh; status berubah & anggota dapat notifikasi.
-  const r = portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-1', 'Diterima');
+  // Admin boleh set tahap tinjauan; status berubah & anggota dapat notifikasi.
+  const r = portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-1', 'Ditinjau');
   assert.equal(r.ok, true);
   const snap = portal.snapshotFor({ id: 'u-andi' });
-  assert.equal(snap.applications[0].status, 'Diterima');
-  assert.ok(snap.notifications.some((n) => /Diterima/.test(n.message)));
-  // Staff juga boleh.
+  assert.equal(snap.applications[0].status, 'Ditinjau');
+  assert.ok(snap.notifications.some((n) => /Ditinjau/.test(n.message)));
+  // Staff juga boleh (tahap Review HR).
   assert.equal(
-    portal.setApplicationStatus({ id: 's', role: 'staff' }, 'u-andi', 'job-1', 'Wawancara').ok,
+    portal.setApplicationStatus({ id: 's', role: 'staff' }, 'u-andi', 'job-1', 'Review HR').ok,
     true,
+  );
+  // Status tahap lanjut (mis. "Diterima") tak bisa diset lewat jalur admin ini.
+  assert.equal(
+    portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-1', 'Diterima').error,
+    'interview_locked',
   );
   // Lamaran tak ada -> not_found.
   assert.equal(
-    portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-999', 'Diterima').error,
+    portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-999', 'Ditinjau').error,
     'not_found',
   );
 });
@@ -1608,7 +1613,7 @@ test('#4 endpoint /api/applications & status butuh admin/staff (tanpa token -> 4
     res = await fetch(`${base}/api/applications/status`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ userId: 'u-andi', jobId: 'job-1', status: 'Diterima' }),
+      body: JSON.stringify({ userId: 'u-andi', jobId: 'job-1', status: 'Ditinjau' }),
     });
     assert.equal(res.status, 403);
   });
