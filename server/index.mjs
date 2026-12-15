@@ -1024,6 +1024,29 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         return send(res, 200, { chat: result.chat });
       }
 
+      // Edit (PATCH) / hapus (DELETE) satu pesan chat. Pemilik pesan atau
+      // staff/admin. Versi lama / isi terhapus dicatat ke log aktivitas.
+      if (parts.length === 3 && parts[1] === 'messages') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const messageId = decodeURIComponent(parts[2] || '');
+        if (req.method === 'PATCH') {
+          const body = await readJson(req, 64 * 1024);
+          const result = portal.editMessage(actor, seg0, messageId, body?.text);
+          if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+          if (result.error === 'empty') return send(res, 400, { error: 'empty' });
+          if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+          broadcastEvent('portal');
+          return send(res, 200, { chat: result.chat });
+        }
+        if (req.method === 'DELETE') {
+          const result = portal.deleteMessage(actor, seg0, messageId);
+          if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+          if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+          broadcastEvent('portal');
+          return send(res, 200, { chat: result.chat });
+        }
+      }
+
       // Staff menandai thread anggota sudah dibaca.
       if (parts.length === 2 && parts[1] === 'read' && req.method === 'POST') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });

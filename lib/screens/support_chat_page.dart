@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/chat_message_actions.dart';
 import 'package:sambung_app/widgets/chat_widgets.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
@@ -105,6 +106,14 @@ class _SupportChatPageState extends State<SupportChatPage> {
               emptyHint:
                   'Ada pertanyaan atau butuh bantuan? Kirim pesan ke Customer '
                   'Service PAMAS di bawah ini.',
+              // Anggota hanya boleh mengelola pesannya sendiri.
+              canManage: (m) => me != null && m.senderId == me.id,
+              onEdit: me == null
+                  ? null
+                  : (m) => editChatMessageFlow(context, me.id, m),
+              onDelete: me == null
+                  ? null
+                  : (m) => deleteChatMessageFlow(context, me.id, m),
             ),
           ),
           ChatComposer(

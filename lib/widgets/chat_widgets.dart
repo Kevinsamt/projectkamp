@@ -4,49 +4,122 @@ import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/mascot_sprite.dart';
 
 /// Gelembung satu pesan chat. [mine] menentukan sisi (kanan) & warna.
+///
+/// Bila [canManage] true, tekan-lama memunculkan menu Edit/Hapus (dialog &
+/// aksinya ditangani lewat [onEdit]/[onDelete] oleh halaman pemanggil).
 class ChatBubble extends StatelessWidget {
-  const ChatBubble({required this.message, required this.mine, super.key});
+  const ChatBubble({
+    required this.message,
+    required this.mine,
+    this.canManage = false,
+    this.onEdit,
+    this.onDelete,
+    super.key,
+  });
 
   final ChatMessage message;
   final bool mine;
+  final bool canManage;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+
+  Future<void> _openMenu(BuildContext context) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Edit pesan'),
+              onTap: () => Navigator.pop(ctx, 'edit'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: AppColors.danger),
+              title: const Text(
+                'Hapus pesan',
+                style: TextStyle(color: AppColors.danger),
+              ),
+              onTap: () => Navigator.pop(ctx, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == 'edit') onEdit?.call();
+    if (action == 'delete') onDelete?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final deleted = message.isDeleted;
     final align = mine ? Alignment.centerRight : Alignment.centerLeft;
-    final bg = mine ? AppColors.brand : AppColors.surface;
-    final fg = mine ? Colors.white : AppColors.textPrimary;
+    final bg = deleted
+        ? AppColors.surfaceMuted
+        : (mine ? AppColors.brand : AppColors.surface);
+    final fg = deleted
+        ? AppColors.textMuted
+        : (mine ? Colors.white : AppColors.textPrimary);
+    final metaColor = deleted
+        ? AppColors.textMuted
+        : (mine ? Colors.white70 : AppColors.textMuted);
+    final enableMenu = canManage && !deleted;
+
     return Align(
       alignment: align,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 3),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-        constraints: const BoxConstraints(maxWidth: 340),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(14),
-            topRight: const Radius.circular(14),
-            bottomLeft: Radius.circular(mine ? 14 : 4),
-            bottomRight: Radius.circular(mine ? 4 : 14),
+      child: GestureDetector(
+        onLongPress: enableMenu ? () => _openMenu(context) : null,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          constraints: const BoxConstraints(maxWidth: 340),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(14),
+              topRight: const Radius.circular(14),
+              bottomLeft: Radius.circular(mine ? 14 : 4),
+              bottomRight: Radius.circular(mine ? 4 : 14),
+            ),
+            border: (mine && !deleted)
+                ? null
+                : Border.all(color: AppColors.border),
           ),
-          border: mine ? null : Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              message.text,
-              style: TextStyle(fontSize: 14, height: 1.35, color: fg),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              message.createdAgo,
-              style: TextStyle(
-                fontSize: 10.5,
-                color: mine ? Colors.white70 : AppColors.textMuted,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (deleted)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.block_rounded, size: 13, color: fg),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Pesan dihapus',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.35,
+                        color: fg,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Text(
+                  message.text,
+                  style: TextStyle(fontSize: 14, height: 1.35, color: fg),
+                ),
+              const SizedBox(height: 3),
+              Text(
+                message.isEdited
+                    ? '${message.createdAgo} · diedit'
+                    : message.createdAgo,
+                style: TextStyle(fontSize: 10.5, color: metaColor),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -60,6 +133,9 @@ class ChatMessageList extends StatelessWidget {
     required this.isMine,
     this.controller,
     this.emptyHint = 'Belum ada pesan. Mulai percakapan di bawah.',
+    this.canManage,
+    this.onEdit,
+    this.onDelete,
     super.key,
   });
 
@@ -67,6 +143,11 @@ class ChatMessageList extends StatelessWidget {
   final bool Function(ChatMessage) isMine;
   final ScrollController? controller;
   final String emptyHint;
+
+  /// Apakah pesan ini boleh diedit/dihapus oleh pengguna saat ini.
+  final bool Function(ChatMessage)? canManage;
+  final void Function(ChatMessage)? onEdit;
+  final void Function(ChatMessage)? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -86,8 +167,16 @@ class ChatMessageList extends StatelessWidget {
       controller: controller,
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       itemCount: messages.length,
-      itemBuilder: (_, i) =>
-          ChatBubble(message: messages[i], mine: isMine(messages[i])),
+      itemBuilder: (_, i) {
+        final m = messages[i];
+        return ChatBubble(
+          message: m,
+          mine: isMine(m),
+          canManage: canManage?.call(m) ?? false,
+          onEdit: onEdit == null ? null : () => onEdit!(m),
+          onDelete: onDelete == null ? null : () => onDelete!(m),
+        );
+      },
     );
   }
 }

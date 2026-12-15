@@ -767,6 +767,56 @@ export class PortalDataStore {
     return { chat: this._chatView(thread), thread };
   }
 
+  /// Cari thread + pesan untuk aksi edit/hapus, sekaligus cek izin.
+  /// Pemilik pesan boleh mengelola miliknya; staff/admin boleh pesan apa pun.
+  _findMessageForManage(actor, userId, messageId) {
+    if (!actor) return { error: 'forbidden' };
+    const isMod = actor.role === 'staff' || actor.role === 'admin';
+    if (!isMod && actor.role !== 'anggota') return { error: 'forbidden' };
+    const targetUserId = isMod ? userId : actor.id;
+    const thread = this._findChatByUser(targetUserId);
+    if (!thread) return { error: 'not_found' };
+    const msg = (thread.messages || []).find((m) => m.id === messageId);
+    if (!msg || msg.deletedAtMs) return { error: 'not_found' };
+    if (!isMod && msg.senderId !== actor.id) return { error: 'forbidden' };
+    return { thread, msg, targetUserId };
+  }
+
+  /// Edit satu pesan chat. Versi sebelum edit dicatat ke log aktivitas.
+  editMessage(actor, userId, messageId, text) {
+    const found = this._findMessageForManage(actor, userId, messageId);
+    if (found.error) return found;
+    const body = _sanitizeChatText(text);
+    if (!body) return { error: 'empty' };
+    const { thread, msg, targetUserId } = found;
+    if (body !== msg.text) {
+      const before = msg.text;
+      msg.text = body;
+      msg.editedAtMs = this.now();
+      this.logActivity(
+        'chat_edit',
+        actor,
+        `Edit pesan CS (sebelum: "${before}" -> "${body}")`,
+      );
+      this._save();
+    }
+    return { chat: this._chatView(thread), thread, userId: targetUserId };
+  }
+
+  /// Hapus satu pesan chat (soft-delete). Isi asli dicatat ke log aktivitas.
+  deleteMessage(actor, userId, messageId) {
+    const found = this._findMessageForManage(actor, userId, messageId);
+    if (found.error) return found;
+    const { thread, msg, targetUserId } = found;
+    const before = msg.text;
+    msg.deletedAtMs = this.now();
+    msg.deletedByRole = actor.role || '';
+    msg.text = '';
+    this.logActivity('chat_delete', actor, `Hapus pesan CS (isi: "${before}")`);
+    this._save();
+    return { chat: this._chatView(thread), thread, userId: targetUserId };
+  }
+
   /// Staff/admin menerima (accept) atau menolak (reject) permintaan chat dari
   /// anggota. Setelah diterima, thread menjadi open dan staff bisa membalas.
   respondChatRequest(actor, userId, accept) {

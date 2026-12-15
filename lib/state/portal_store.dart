@@ -1736,6 +1736,88 @@ class PortalStore extends ChangeNotifier {
     return res;
   }
 
+  /// Edit satu pesan chat. [userId] = pemilik thread (untuk staff); anggota
+  /// hanya bisa mengedit pesannya sendiri (server yang memverifikasi).
+  Future<({bool ok, String? error})> editChatMessage(
+    String userId,
+    String messageId,
+    String text,
+  ) async {
+    final body = text.trim();
+    if (body.isEmpty) return (ok: false, error: 'empty');
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) {
+      _localEditMessage(userId, messageId, body);
+      return (ok: true, error: null);
+    }
+    final res = await api.editChatMessage(token, userId, messageId, body);
+    if (res.ok) await refreshPortalFromServer();
+    return res;
+  }
+
+  /// Hapus (soft-delete) satu pesan chat.
+  Future<({bool ok, String? error})> deleteChatMessage(
+    String userId,
+    String messageId,
+  ) async {
+    final api = userApi;
+    final token = _authToken;
+    if (api == null || token == null) {
+      _localDeleteMessage(userId, messageId);
+      return (ok: true, error: null);
+    }
+    final res = await api.deleteChatMessage(token, userId, messageId);
+    if (res.ok) await refreshPortalFromServer();
+    return res;
+  }
+
+  void _localEditMessage(String userId, String messageId, String text) {
+    final idx = _chats.indexWhere((c) => c.userId == userId);
+    if (idx == -1) return;
+    final c = _chats[idx];
+    final msgs = [
+      for (final m in c.messages)
+        if (m.id == messageId && !m.isDeleted)
+          ChatMessage(
+            id: m.id,
+            senderId: m.senderId,
+            senderRole: m.senderRole,
+            text: text,
+            createdAgo: m.createdAgo,
+            createdAtMs: m.createdAtMs,
+            editedAtMs: _nowMs(),
+          )
+        else
+          m,
+    ];
+    _chats[idx] = _rebuildChat(c, messages: msgs);
+    notifyListeners();
+  }
+
+  void _localDeleteMessage(String userId, String messageId) {
+    final idx = _chats.indexWhere((c) => c.userId == userId);
+    if (idx == -1) return;
+    final c = _chats[idx];
+    final msgs = [
+      for (final m in c.messages)
+        if (m.id == messageId && !m.isDeleted)
+          ChatMessage(
+            id: m.id,
+            senderId: m.senderId,
+            senderRole: m.senderRole,
+            text: '',
+            createdAgo: m.createdAgo,
+            createdAtMs: m.createdAtMs,
+            deletedAtMs: _nowMs(),
+          )
+        else
+          m,
+    ];
+    _chats[idx] = _rebuildChat(c, messages: msgs);
+    notifyListeners();
+  }
+
   /// Tandai thread sudah dibaca. [userId] null = thread anggota sendiri;
   /// berisi id = staff membaca thread anggota tsb.
   void markChatRead({String? userId}) {

@@ -1034,6 +1034,46 @@ class UserApiService {
     return (ok: false, error: _errorOf(res));
   }
 
+  /// Edit satu pesan chat (pemilik, atau staff/admin). [userId] = pemilik thread.
+  Future<({bool ok, String? error})> editChatMessage(
+    String token,
+    String userId,
+    String messageId,
+    String text,
+  ) async {
+    final res = await _client
+        .patch(
+          Uri.parse(
+            '$_baseUrl/chats/${Uri.encodeComponent(userId)}'
+            '/messages/${Uri.encodeComponent(messageId)}',
+          ),
+          headers: _headers(token),
+          body: jsonEncode({'text': text}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 200) return (ok: true, error: null);
+    return (ok: false, error: _errorOf(res));
+  }
+
+  /// Hapus satu pesan chat (pemilik, atau staff/admin).
+  Future<({bool ok, String? error})> deleteChatMessage(
+    String token,
+    String userId,
+    String messageId,
+  ) async {
+    final res = await _client
+        .delete(
+          Uri.parse(
+            '$_baseUrl/chats/${Uri.encodeComponent(userId)}'
+            '/messages/${Uri.encodeComponent(messageId)}',
+          ),
+          headers: _headers(token),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 200) return (ok: true, error: null);
+    return (ok: false, error: _errorOf(res));
+  }
+
   /// Tandai thread sudah dibaca. [userId] null = thread milik anggota sendiri;
   /// berisi id = staff menandai thread anggota tsb.
   Future<void> markChatRead(String token, {String? userId}) {

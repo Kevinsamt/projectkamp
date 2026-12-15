@@ -200,7 +200,11 @@ class MemberProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
-    final user = store.publicMemberById(userId);
+    // Staff/admin boleh melihat info anggota mana pun (mis. dari inbox CS),
+    // termasuk yang tak tampil di pencarian publik.
+    final isMod = store.currentUser?.canModerate ?? false;
+    final user =
+        store.publicMemberById(userId) ?? (isMod ? store.userById(userId) : null);
     final posts = store.posts.where((p) => p.authorId == userId).toList();
 
     return Scaffold(
@@ -262,7 +266,11 @@ class MemberProfilePage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                ProfileDetailsCard(user: user, showUniversity: false),
+                ProfileDetailsCard(
+                  user: user,
+                  showUniversity: false,
+                  showPrivate: isMod,
+                ),
                 if (user.documents.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   UserDocumentsSection(

@@ -1369,6 +1369,8 @@ class ChatMessage {
     required this.text,
     required String createdAgo,
     this.createdAtMs = 0,
+    this.editedAtMs = 0,
+    this.deletedAtMs = 0,
   }) : _createdAgo = createdAgo;
 
   final String id;
@@ -1379,6 +1381,8 @@ class ChatMessage {
   final String text;
   final String _createdAgo;
   final int createdAtMs;
+  final int editedAtMs;
+  final int deletedAtMs;
 
   String get createdAgo => createdAtMs > 0
       ? relativeLabelFromMs(createdAtMs, raw: _createdAgo)
@@ -1386,12 +1390,20 @@ class ChatMessage {
 
   bool get fromStaff => senderRole == 'staff' || senderRole == 'admin';
 
+  /// Pesan sudah dihapus (soft-delete) — tampilkan placeholder, bukan isi.
+  bool get isDeleted => deletedAtMs > 0;
+
+  /// Pesan pernah diedit (dan belum dihapus).
+  bool get isEdited => editedAtMs > 0 && !isDeleted;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'senderId': senderId,
     'senderRole': senderRole,
     'text': text,
     'createdAtMs': createdAtMs,
+    'editedAtMs': editedAtMs,
+    'deletedAtMs': deletedAtMs,
   };
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
@@ -1400,6 +1412,8 @@ class ChatMessage {
     senderRole: '${json['senderRole'] ?? 'anggota'}',
     text: '${json['text'] ?? ''}',
     createdAtMs: _msOf(json['createdAtMs']),
+    editedAtMs: _msOf(json['editedAtMs']),
+    deletedAtMs: _msOf(json['deletedAtMs']),
     createdAgo: relativeLabelFromMs(
       _msOf(json['createdAtMs']),
       raw: '${json['createdAgo'] ?? ''}',

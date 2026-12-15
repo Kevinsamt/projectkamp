@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/member_search_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
+import 'package:sambung_app/widgets/chat_message_actions.dart';
 import 'package:sambung_app/widgets/chat_widgets.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
@@ -237,7 +239,34 @@ class _StaffChatDetailPageState extends State<StaffChatDetailPage> {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        title: Text(chat?.userName ?? 'Percakapan', style: headingStyle(17)),
+        title: InkWell(
+          onTap: () => openMemberProfile(context, widget.userId),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  chat?.userName ?? 'Percakapan',
+                  overflow: TextOverflow.ellipsis,
+                  style: headingStyle(17),
+                ),
+              ),
+              const SizedBox(width: 3),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: AppColors.textMuted,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Informasi anggota',
+            icon: const Icon(Icons.info_outline_rounded),
+            onPressed: () => openMemberProfile(context, widget.userId),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -258,6 +287,9 @@ class _StaffChatDetailPageState extends State<StaffChatDetailPage> {
               emptyHint: pending
                   ? 'Terima percakapan untuk mulai membalas.'
                   : 'Belum ada pesan.',
+              canManage: (_) => me?.canModerate ?? false,
+              onEdit: (m) => editChatMessageFlow(context, widget.userId, m),
+              onDelete: (m) => deleteChatMessageFlow(context, widget.userId, m),
             ),
           ),
           ChatComposer(
