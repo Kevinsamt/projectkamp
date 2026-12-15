@@ -966,7 +966,9 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         users.staffIds(),
         'chat',
         `Pesan Customer Service baru dari ${actor.name || 'anggota'}.`,
-        { userId: actor.id },
+        // chatUserId = anggota pengirim, agar notifikasi staff bisa diklik
+        // langsung ke percakapan anggota tsb (tanpa menimpa userId penerima).
+        { chatUserId: actor.id },
       );
       broadcastEvent('portal');
       return send(res, 201, { chat: result.chat });
@@ -999,7 +1001,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
           [seg0],
           'chat',
           'Balasan baru dari Customer Service PAMAS.',
-          { userId: seg0 },
+          { chatUserId: seg0 },
         );
         broadcastEvent('portal');
         return send(res, 201, { chat: result.chat });
@@ -1018,7 +1020,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
           result.accepted
             ? 'Customer Service PAMAS menerima percakapan Anda. Silakan lanjut chat.'
             : 'Customer Service PAMAS belum dapat melayani percakapan Anda saat ini.',
-          { userId: seg0 },
+          { chatUserId: seg0 },
         );
         broadcastEvent('portal');
         return send(res, 200, { chat: result.chat });

@@ -1205,6 +1205,7 @@ class AppNotification {
     this.createdAtMs = 0,
     this.postId,
     this.jobId,
+    this.chatUserId,
     this.isRead = false,
   }) : _createdAgo = createdAgo;
 
@@ -1218,6 +1219,10 @@ class AppNotification {
   final int createdAtMs;
   final String? postId;
   final String? jobId;
+
+  /// Untuk notifikasi chat CS: id anggota pemilik thread yang dituju
+  /// (dipakai staff/admin untuk membuka percakapan anggota tsb).
+  final String? chatUserId;
   final bool isRead;
 
   String get createdAgo => createdAtMs > 0
@@ -1233,6 +1238,7 @@ class AppNotification {
     createdAtMs: createdAtMs,
     postId: postId,
     jobId: jobId,
+    chatUserId: chatUserId,
     isRead: true,
   );
 
@@ -1253,6 +1259,7 @@ class AppNotification {
       createdAtMs: createdAtMs,
       postId: json['postId'] as String?,
       jobId: json['jobId'] as String?,
+      chatUserId: json['chatUserId'] as String?,
       isRead: json['isRead'] == true,
     );
   }

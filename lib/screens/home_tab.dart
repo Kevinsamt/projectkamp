@@ -74,6 +74,7 @@ class HomeTab extends StatelessWidget {
               onNotificationsTap: () => openNotificationsPage(
                 context,
                 onOpenProfile: () => onNavigateTab(5),
+                onOpenTab: onNavigateTab,
               ),
             ),
           Expanded(
@@ -144,6 +145,7 @@ class HomeTab extends StatelessWidget {
               onNotificationsTap: () => openNotificationsPage(
                 context,
                 onOpenProfile: () => onNavigateTab(5),
+                onOpenTab: onNavigateTab,
               ),
             ),
           ),

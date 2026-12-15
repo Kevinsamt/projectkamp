@@ -465,6 +465,7 @@ class _PortalShellState extends State<PortalShell> {
             onNotificationsTap: () => openNotificationsPage(
               context,
               onOpenProfile: () => _selectTab(5),
+              onOpenTab: _selectTab,
             ),
             center: Wrap(
               alignment: WrapAlignment.center,
