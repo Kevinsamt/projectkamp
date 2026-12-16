@@ -7,6 +7,7 @@ import 'package:sambung_app/screens/umkm_tab.dart';
 import 'package:sambung_app/services/applicant_bundle.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/widgets/mascot_sprite.dart';
+import 'package:sambung_app/widgets/portal_widgets.dart';
 
 void main() {
   testWidgets('semua 8 MascotAction terpasang pada baris unik & tampil aman', (
@@ -240,5 +241,30 @@ void main() {
     );
     expect(pdf.length, greaterThan(100));
     expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
+  });
+
+  testWidgets('PamasBrandMark menampilkan emblem animasi & slogan PAMAS Connect', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              PamasBrandMark(),
+              PamasBrandMark(onDark: true, compact: true),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PamasLogoEmblem), findsNWidgets(2));
+    expect(find.textContaining('PAMAS Connect'), findsNWidgets(2));
+    expect(
+      find.text('PERSATUAN ALUMNI DAN MAHASISWA ASPIRASI'),
+      findsOneWidget,
+    );
   });
 }

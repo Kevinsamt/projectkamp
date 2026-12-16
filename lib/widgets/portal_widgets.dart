@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -42,7 +43,161 @@ class PortalInfoLink extends InheritedWidget {
   bool updateShouldNotify(PortalInfoLink oldWidget) => onTap != oldWidget.onTap;
 }
 
-/// Tanda merek geometris PAMAS: monogram P di kotak merah + wordmark bersih.
+/// Emblem bunga 4 kelopak diagonal PAMAS Connect yang beranimasi halus:
+/// berputar 180° saat kelopak memekar perlahan lalu berdenyut berurutan.
+class PamasLogoEmblem extends StatefulWidget {
+  const PamasLogoEmblem({
+    this.size = 36,
+    this.onDark = false,
+    this.animate = true,
+    super.key,
+  });
+
+  final double size;
+  final bool onDark;
+  final bool animate;
+
+  @override
+  State<PamasLogoEmblem> createState() => _PamasLogoEmblemState();
+}
+
+class _PamasLogoEmblemState extends State<PamasLogoEmblem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 4400),
+    );
+    if (widget.animate && MascotSprite.animationsActive) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant PamasLogoEmblem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final shouldRun = widget.animate && MascotSprite.animationsActive;
+    if (shouldRun && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if (!shouldRun && _controller.isAnimating) {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) => CustomPaint(
+          painter: _PamasLogoPainter(
+            progress: _controller.value,
+            onDark: widget.onDark,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PamasLogoPainter extends CustomPainter {
+  const _PamasLogoPainter({required this.progress, required this.onDark});
+
+  final double progress;
+  final bool onDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = math.min(size.width, size.height);
+    final center = Offset(size.width / 2, size.height / 2);
+
+    // Fase 0.00..0.40: putar halus 180° + kelopak mekar sedikit ke luar.
+    // Fase 0.40..1.00: diam di posisi simetris + denyut bergiliran tiap kelopak.
+    final double rotAngle;
+    final double bloomOffset;
+    final double dotScale;
+    if (progress < 0.40) {
+      final p = Curves.easeInOutCubic.transform(progress / 0.40);
+      rotAngle = p * math.pi;
+      final wave = math.sin(p * math.pi);
+      bloomOffset = 0.034 * wave;
+      dotScale = 1.0 + 0.16 * wave;
+    } else {
+      rotAngle = math.pi;
+      bloomOffset = 0;
+      dotScale = 1.0;
+    }
+
+    final lightPaint = Paint()
+      ..color = onDark ? Colors.white : const Color(0xFFB80A25);
+    final darkPaint = Paint()
+      ..color = onDark ? const Color(0xCCFFFFFF) : const Color(0xFF6E0215);
+    final dotPaint = Paint()
+      ..color = onDark ? Colors.white : const Color(0xFFA60822);
+
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(rotAngle);
+
+    const angles = [
+      -3 * math.pi / 4,
+      -math.pi / 4,
+      math.pi / 4,
+      3 * math.pi / 4,
+    ];
+
+    for (var i = 0; i < 4; i++) {
+      var petalScale = 1.0;
+      if (progress >= 0.45 && progress <= 0.95) {
+        final local = ((progress - 0.45) / 0.50) * 4.0 - i;
+        if (local > 0 && local < 1) {
+          petalScale = 1.0 + 0.08 * math.sin(local * math.pi);
+        }
+      }
+
+      canvas.save();
+      canvas.rotate(angles[i]);
+      canvas.scale(petalScale);
+
+      final innerX = (0.118 + bloomOffset) * s;
+      final outerX = innerX + 0.352 * s;
+      final midX = innerX + 0.215 * s;
+      final halfW = 0.124 * s;
+
+      final path = Path()
+        ..moveTo(innerX, 0)
+        ..cubicTo(innerX, -0.055 * s, midX - 0.08 * s, -halfW, midX, -halfW)
+        ..cubicTo(midX + 0.095 * s, -halfW, outerX, -0.085 * s, outerX, 0)
+        ..cubicTo(outerX, 0.085 * s, midX + 0.095 * s, halfW, midX, halfW)
+        ..cubicTo(midX - 0.08 * s, halfW, innerX, 0.055 * s, innerX, 0)
+        ..close();
+
+      canvas.drawPath(path, i.isEven ? lightPaint : darkPaint);
+      canvas.restore();
+    }
+
+    canvas.drawCircle(Offset.zero, 0.082 * s * dotScale, dotPaint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _PamasLogoPainter old) =>
+      old.progress != progress || old.onDark != onDark;
+}
+
+/// Tanda merek PAMAS Connect: emblem 4 kelopak beranimasi + wordmark + slogan.
 class PamasBrandMark extends StatelessWidget {
   const PamasBrandMark({this.onDark = false, this.compact = false, super.key});
 
@@ -51,35 +206,15 @@ class PamasBrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badgeBg = onDark ? Colors.white : AppColors.brand;
-    final badgeFg = onDark ? AppColors.brand : Colors.white;
-    final primaryFg = onDark ? Colors.white : AppColors.textPrimary;
-    final secondaryFg = onDark
-        ? const Color(0xCCFFFFFF)
-        : AppColors.textSecondary;
+    final primaryFg = onDark ? Colors.white : const Color(0xFF780217);
+    final accentFg = onDark ? const Color(0xFFE2E8F0) : const Color(0xFFB30924);
+    final subFg = onDark ? const Color(0xCCFFFFFF) : const Color(0xFF7A1C2A);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: compact ? 30 : 34,
-          height: compact ? 30 : 34,
-          decoration: BoxDecoration(
-            color: badgeBg,
-            borderRadius: BorderRadius.circular(AppRadius.control),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            'P',
-            style: TextStyle(
-              fontSize: compact ? 16 : 18,
-              fontWeight: FontWeight.w800,
-              color: badgeFg,
-              height: 1,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
+        PamasLogoEmblem(size: compact ? 32 : 40, onDark: onDark),
+        SizedBox(width: compact ? 8 : 11),
         Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,38 +225,44 @@ class PamasBrandMark extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 text: TextSpan(
                   style: TextStyle(
-                    fontSize: compact ? 16 : 17,
-                    letterSpacing: -0.4,
+                    fontSize: compact ? 16 : 19,
+                    letterSpacing: -0.3,
                     color: primaryFg,
-                    height: 1.1,
+                    height: 1.05,
                   ),
                   children: [
                     const TextSpan(
-                      text: 'PAMAS',
+                      text: 'PAMAS ',
                       style: TextStyle(fontWeight: FontWeight.w800),
                     ),
                     TextSpan(
-                      text: ' · Karier',
+                      text: 'Connect',
                       style: TextStyle(
-                        fontWeight: FontWeight.w500,
-                        color: secondaryFg,
+                        fontWeight: FontWeight.w600,
+                        color: accentFg,
                       ),
                     ),
                   ],
                 ),
               ),
-              if (!compact)
-                Text(
-                  'Pasukan Alumni Sofyan Tan',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                    color: secondaryFg,
-                    height: 1.2,
+              if (!compact) ...[
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'PERSATUAN ALUMNI DAN MAHASISWA ASPIRASI',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.7,
+                      color: subFg,
+                      height: 1.15,
+                    ),
                   ),
                 ),
+              ],
             ],
           ),
         ),

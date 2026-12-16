@@ -29,7 +29,7 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Pasukan Alumni · Career Connect</title>
+  <title>PAMAS Connect · Persatuan Alumni dan Mahasiswa Aspirasi</title>
   <link rel="manifest" href="manifest.json">
   <style>
     :root {
@@ -111,21 +111,16 @@
               mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
       animation: pamasSpin 1.1s linear infinite;
     }
-    .pamas-badge {
-      width: 52px; height: 52px;
-      border-radius: 16px;
-      background: linear-gradient(145deg, #B4042A, var(--pamas-crimson) 55%, var(--pamas-crimson-dark));
-      color: #fff;
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 26px; letter-spacing: -.5px;
-      box-shadow: 0 8px 22px rgba(161,0,25,.42), inset 0 1px 1px rgba(255,255,255,.4);
+    .pamas-emblem {
+      width: 58px; height: 58px;
+      animation: pamasEmblemSpin 3.6s cubic-bezier(.4, 0, .2, 1) infinite;
     }
     .pamas-word { text-align: center; line-height: 1; }
-    .pamas-word b { font-size: 20px; font-weight: 800; color: var(--pamas-ink); letter-spacing: -.3px; }
-    .pamas-word span { font-size: 20px; font-weight: 600; color: var(--pamas-crimson); }
+    .pamas-word b { font-size: 21px; font-weight: 800; color: #780217; letter-spacing: -.3px; }
+    .pamas-word span { font-size: 21px; font-weight: 600; color: #B30924; }
     .pamas-sub {
-      margin-top: 6px; font-size: 10.5px; font-weight: 700;
-      letter-spacing: 1.4px; color: var(--pamas-muted);
+      margin-top: 6px; font-size: 9.5px; font-weight: 700;
+      letter-spacing: 1px; color: #7A1C2A;
     }
     .pamas-bar {
       width: 168px; height: 5px; border-radius: 999px;
@@ -140,11 +135,16 @@
     }
     .pamas-txt { font-size: 12.5px; color: var(--pamas-muted); font-weight: 500; }
     @keyframes pamasSpin { to { transform: rotate(360deg); } }
+    @keyframes pamasEmblemSpin {
+      0%, 15% { transform: rotate(0deg) scale(1); }
+      45% { transform: rotate(90deg) scale(1.06); }
+      65%, 100% { transform: rotate(180deg) scale(1); }
+    }
     @keyframes pamasSlide { 0% { left: -42%; } 100% { left: 100%; } }
     @keyframes pamasFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
     @keyframes pamasDrift { 0% { transform: translate(0,0) scale(1); } 100% { transform: translate(28px,20px) scale(1.12); } }
     @media (prefers-reduced-motion: reduce) {
-      .pamas-card, .pamas-ring, .pamas-bar::before,
+      .pamas-card, .pamas-ring, .pamas-emblem, .pamas-bar::before,
       #pamas-loader::before, #pamas-loader::after { animation: none; }
     }
   </style>
@@ -154,11 +154,19 @@
     <div class="pamas-card">
       <div class="pamas-logo">
         <div class="pamas-ring"></div>
-        <div class="pamas-badge">P</div>
+        <svg class="pamas-emblem" viewBox="0 0 100 100" aria-hidden="true">
+          <g transform="translate(50 50)">
+            <ellipse cx="29.5" cy="0" rx="17.2" ry="12.2" fill="#B80A25" transform="rotate(-135)"/>
+            <ellipse cx="29.5" cy="0" rx="17.2" ry="12.2" fill="#6E0215" transform="rotate(-45)"/>
+            <ellipse cx="29.5" cy="0" rx="17.2" ry="12.2" fill="#B80A25" transform="rotate(45)"/>
+            <ellipse cx="29.5" cy="0" rx="17.2" ry="12.2" fill="#6E0215" transform="rotate(135)"/>
+            <circle cx="0" cy="0" r="8.2" fill="#A60822"/>
+          </g>
+        </svg>
       </div>
       <div class="pamas-word">
-        <div><b>PAMAS</b><span> · Karier</span></div>
-        <div class="pamas-sub">PASUKAN ALUMNI SOFYAN TAN</div>
+        <div><b>PAMAS</b><span> Connect</span></div>
+        <div class="pamas-sub">PERSATUAN ALUMNI DAN MAHASISWA ASPIRASI</div>
       </div>
       <div class="pamas-bar"></div>
       <div class="pamas-txt">Memuat portal PAMAS…</div>
