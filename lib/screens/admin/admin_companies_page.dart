@@ -368,11 +368,7 @@ class _CompanyTag extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: fg,
-        ),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
       ),
     );
   }
@@ -410,7 +406,9 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
     final c = widget.initial;
     _name = TextEditingController(text: c?.name ?? '');
     _industry = TextEditingController(text: c?.industry ?? '');
-    _location = TextEditingController(text: c?.location ?? 'Medan, Sumatera Utara');
+    _location = TextEditingController(
+      text: c?.location ?? 'Medan, Sumatera Utara',
+    );
     _address = TextEditingController(text: c?.address ?? '');
     _website = TextEditingController(text: c?.website ?? '');
     _badgeLabel = TextEditingController(
@@ -467,7 +465,12 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
     final words = name
         .trim()
         .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty && w.toUpperCase() != 'PT' && w.toUpperCase() != 'CV')
+        .where(
+          (w) =>
+              w.isNotEmpty &&
+              w.toUpperCase() != 'PT' &&
+              w.toUpperCase() != 'CV',
+        )
         .toList();
     if (words.isEmpty) return name.isNotEmpty ? name[0].toUpperCase() : 'PT';
     return words.take(2).map((w) => w[0].toUpperCase()).join();
@@ -480,7 +483,12 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
     final existing = widget.initial;
     final words = name
         .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty && w.toUpperCase() != 'PT' && w.toUpperCase() != 'CV')
+        .where(
+          (w) =>
+              w.isNotEmpty &&
+              w.toUpperCase() != 'PT' &&
+              w.toUpperCase() != 'CV',
+        )
         .toList();
     final logoText = existing != null && existing.logoText.isNotEmpty
         ? existing.logoText
@@ -707,9 +715,11 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
                       value: _isOfficialPartner,
                       onChanged: (v) => setState(() {
                         _isOfficialPartner = v;
-                        if (_badgeLabel.text.trim() == 'Mitra Resmi MoU' && !v) {
+                        if (_badgeLabel.text.trim() == 'Mitra Resmi MoU' &&
+                            !v) {
                           _badgeLabel.text = 'Alumni Referral';
-                        } else if (_badgeLabel.text.trim() == 'Alumni Referral' &&
+                        } else if (_badgeLabel.text.trim() ==
+                                'Alumni Referral' &&
                             v) {
                           _badgeLabel.text = 'Mitra Resmi MoU';
                         }
@@ -729,7 +739,8 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
                       maxLines: 4,
                       decoration: const InputDecoration(
                         labelText: 'Tentang perusahaan',
-                        hintText: 'Profil singkat perusahaan & kerja sama PAMAS',
+                        hintText:
+                            'Profil singkat perusahaan & kerja sama PAMAS',
                         alignLabelWithHint: true,
                       ),
                     ),

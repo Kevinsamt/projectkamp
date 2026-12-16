@@ -2236,7 +2236,38 @@ class PortalStore extends ChangeNotifier {
     final me = _currentUser;
     if (me == null || me.id != updated.id) return;
     // Peran & status tidak bisa diubah sendiri.
-    final next = updated.copyWith(role: me.role, status: me.status);
+    var next = updated.copyWith(role: me.role, status: me.status);
+    // Akun terverifikasi staff tidak dapat mengubah identitas & pendidikan.
+    if (me.isIdentityLocked) {
+      next = PortalUser(
+        id: me.id,
+        name: me.name,
+        email: next.email,
+        whatsapp: next.whatsapp,
+        role: me.role,
+        university: me.university,
+        status: me.status,
+        gender: me.gender,
+        birthPlace: me.birthPlace,
+        birthDate: me.birthDate,
+        city: me.city,
+        nik: me.nik,
+        avatarData: next.avatarData,
+        educationLevel: me.educationLevel,
+        major: me.major,
+        graduationYear: me.graduationYear,
+        experience: next.experience,
+        experiences: next.experiences,
+        skills: next.skills,
+        workPreference: next.workPreference,
+        summary: next.summary,
+        portfolio: next.portfolio,
+        notifyLikes: next.notifyLikes,
+        notifyComments: next.notifyComments,
+        showInSearch: next.showInSearch,
+        documents: next.documents,
+      );
+    }
     _replaceUser(next);
     final api = userApi;
     final token = _authToken;

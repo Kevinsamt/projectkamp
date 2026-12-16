@@ -355,6 +355,26 @@ void main() {
     expect(find.text('Mulai posting, Andi...'), findsOneWidget);
   });
 
+  testWidgets('Login layout fits a short viewport without zooming', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(659, 660);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const SambungApp());
+    await _openLogin(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getBottomRight(find.byKey(const Key('login-submit'))).dy,
+      lessThanOrEqualTo(660),
+    );
+    expect(
+      tester.getBottomRight(find.byKey(const Key('open-register'))).dy,
+      lessThanOrEqualTo(660),
+    );
+  });
+
   testWidgets(
     'Guest applying is asked to log in, then the apply goes through',
     (tester) async {
@@ -1461,4 +1481,101 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'Verified member locks identity & education in EditProfilePage while career remains editable',
+    (tester) async {
+      _usePhoneSize(tester);
+      final store = PortalStore();
+      addTearDown(store.dispose);
+      await tester.pumpWidget(SambungApp(store: store));
+      await _loginWithGoogle(tester);
+
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit profil'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('identity-locked-banner')), findsOneWidget);
+      for (final fieldKey in const [
+        'profile-name',
+        'profile-birth-place',
+        'profile-city',
+        'profile-university',
+        'profile-major',
+        'profile-grad-year',
+      ]) {
+        final field = tester.widget<TextFormField>(find.byKey(Key(fieldKey)));
+        expect(field.enabled, isFalse, reason: '$fieldKey harus terkunci');
+      }
+
+      // Bagian lain (karier: keahlian) tetap bisa diedit.
+      final skillsField = tester.widget<TextFormField>(
+        find.byKey(const Key('profile-skills')),
+      );
+      expect(skillsField.enabled, isTrue);
+      await tester.enterText(
+        find.byKey(const Key('profile-skills')),
+        'Flutter, Dart, SQL',
+      );
+      await tester.tap(find.byKey(const Key('profile-save')));
+      await tester.pumpAndSettle();
+
+      expect(store.currentUser!.skills, 'Flutter, Dart, SQL');
+      expect(store.currentUser!.name, 'Andi Pratama');
+      expect(store.currentUser!.university, 'Universitas Sumatera Utara');
+
+      // Proteksi di level store: updateMyProfile tidak mengubah identitas/pendidikan.
+      store.updateMyProfile(
+        store.currentUser!.copyWith(
+          name: 'Nama Palsu',
+          city: 'Jakarta',
+          university: 'Kampus Lain',
+          major: 'Hukum',
+          educationLevel: 'S3',
+          graduationYear: '2030',
+          summary: 'Ringkasan diperbarui',
+        ),
+      );
+      expect(store.currentUser!.name, 'Andi Pratama');
+      expect(store.currentUser!.city, 'Medan');
+      expect(store.currentUser!.university, 'Universitas Sumatera Utara');
+      expect(store.currentUser!.major, 'Teknik Informatika');
+      expect(store.currentUser!.educationLevel, 'S1');
+      expect(store.currentUser!.graduationYear, '2024');
+      expect(store.currentUser!.summary, 'Ringkasan diperbarui');
+    },
+  );
+
+  testWidgets(
+    'Unverified (pending) member can still edit identity & education until staff verifies',
+    (tester) async {
+      _usePhoneSize(tester);
+      final store = PortalStore();
+      addTearDown(store.dispose);
+      await tester.pumpWidget(SambungApp(store: store));
+      await _loginAs(tester, 'rizky.ramadhan@gmail.com');
+
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit profil'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('identity-locked-banner')), findsNothing);
+      final uniField = tester.widget<TextFormField>(
+        find.byKey(const Key('profile-university')),
+      );
+      expect(uniField.enabled, isTrue);
+
+      await tester.enterText(
+        find.byKey(const Key('profile-university')),
+        'Universitas Medan Area',
+      );
+      await tester.tap(find.byKey(const Key('profile-save')));
+      await tester.pumpAndSettle();
+
+      expect(store.currentUser!.university, 'Universitas Medan Area');
+      expect(store.currentUser!.isIdentityLocked, isFalse);
+    },
+  );
 }

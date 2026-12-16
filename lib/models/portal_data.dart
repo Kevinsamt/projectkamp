@@ -385,6 +385,11 @@ class PortalUser {
   /// Boleh posting, komentar, dan melamar.
   bool get canParticipate => status == AccountStatus.active;
 
+  /// Identitas (data diri) dan pendidikan terkunci rapat setelah akun
+  /// terverifikasi oleh staff.
+  bool get isIdentityLocked =>
+      !canModerate && status != AccountStatus.pending;
+
   String get initials => initialsOf(name);
 
   PortalUser copyWith({

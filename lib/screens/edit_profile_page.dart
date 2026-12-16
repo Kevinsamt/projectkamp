@@ -302,18 +302,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
               .where((s) => s.isNotEmpty)
               .join('; ')
         : _experience.text.trim();
+    final locked = _user.isIdentityLocked;
     PortalScope.read(context).updateMyProfile(
       _user.copyWith(
-        name: _name.text.trim(),
-        gender: _gender,
-        birthPlace: _birthPlace.text.trim(),
-        birthDate: _birthDate,
-        city: _city.text.trim(),
+        name: locked ? _user.name : _name.text.trim(),
+        gender: locked ? _user.gender : _gender,
+        birthPlace: locked ? _user.birthPlace : _birthPlace.text.trim(),
+        birthDate: locked ? _user.birthDate : _birthDate,
+        city: locked ? _user.city : _city.text.trim(),
         avatarData: _avatarData,
-        university: _university.text.trim(),
-        educationLevel: _level ?? '',
-        major: _major.text.trim(),
-        graduationYear: _gradYear.text.trim(),
+        university: locked ? _user.university : _university.text.trim(),
+        educationLevel: locked ? _user.educationLevel : (_level ?? ''),
+        major: locked ? _user.major : _major.text.trim(),
+        graduationYear: locked ? _user.graduationYear : _gradYear.text.trim(),
         experience: expSummary,
         experiences: List.unmodifiable(_experiences),
         skills: _skills.text.trim(),
@@ -325,11 +326,22 @@ class _EditProfilePageState extends State<EditProfilePage> {
     showPortalSnackBar(context, 'Profil disimpan.');
   }
 
-  InputDecoration _decoration(String label, {String? hint}) => InputDecoration(
+  InputDecoration _decoration(
+    String label, {
+    String? hint,
+    bool locked = false,
+  }) => InputDecoration(
     labelText: label,
     hintText: hint,
     filled: true,
-    fillColor: AppColors.surface,
+    fillColor: locked ? AppColors.surfaceMuted : AppColors.surface,
+    suffixIcon: locked
+        ? const Icon(
+            Icons.lock_outline_rounded,
+            size: 18,
+            color: AppColors.textMuted,
+          )
+        : null,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.control),
     ),
@@ -342,6 +354,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     String? hint,
     int maxLines = 1,
     bool required = false,
+    bool locked = false,
     TextInputType? keyboard,
     String? Function(String?)? validator,
   }) {
@@ -350,33 +363,71 @@ class _EditProfilePageState extends State<EditProfilePage> {
       child: TextFormField(
         key: key,
         controller: c,
+        enabled: !locked,
+        readOnly: locked,
         maxLines: maxLines,
         keyboardType: keyboard,
         textCapitalization: TextCapitalization.sentences,
-        decoration: _decoration(label, hint: hint),
-        validator:
-            validator ??
-            (required
-                ? (v) => (v ?? '').trim().isEmpty ? '$label wajib diisi' : null
-                : null),
+        decoration: _decoration(label, hint: hint, locked: locked),
+        validator: locked
+            ? null
+            : (validator ??
+                  (required
+                      ? (v) =>
+                            (v ?? '').trim().isEmpty ? '$label wajib diisi' : null
+                      : null)),
       ),
     );
   }
 
-  Widget _section(String title) => Padding(
+  Widget _section(String title, {bool locked = false}) => Padding(
     padding: const EdgeInsets.fromLTRB(2, 8, 2, 10),
-    child: Text(
-      title,
-      style: const TextStyle(
-        fontSize: 13.5,
-        fontWeight: FontWeight.w700,
-        color: AppColors.textSecondary,
-      ),
+    child: Row(
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        if (locked) ...[
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: AppColors.tagBg,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.lock_outline_rounded,
+                  size: 12,
+                  color: AppColors.textSecondary,
+                ),
+                SizedBox(width: 4),
+                Text(
+                  'Terkunci',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     ),
   );
 
   @override
   Widget build(BuildContext context) {
+    final locked = _user.isIdentityLocked;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -445,65 +496,139 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 ],
               ),
             ),
+            if (locked) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: const Key('identity-locked-banner'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  border: Border.all(
+                    color: AppColors.emerald.withValues(alpha: 0.28),
+                  ),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      size: 18,
+                      color: AppColors.emerald,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Akunmu sudah terverifikasi staff. Bagian identitas dan '
+                        'pendidikan terkunci rapat, sedangkan foto profil dan '
+                        'data karier tetap bisa diubah.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.4,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
-            _section('Data diri'),
-            _field(_name, 'Nama lengkap', required: true),
+            _section('Data diri', locked: locked),
+            _field(
+              _name,
+              'Nama lengkap',
+              key: const Key('profile-name'),
+              required: true,
+              locked: locked,
+            ),
             Wrap(
               spacing: 8,
               children: [
                 for (final g in Gender.values)
                   ChoiceChip(
+                    key: Key('profile-gender-${g.name}'),
                     label: Text(g.label),
                     selected: _gender == g,
                     showCheckmark: false,
                     labelStyle: TextStyle(
                       color: _gender == g
                           ? Colors.white
+                          : locked
+                          ? AppColors.textMuted
                           : AppColors.textPrimary,
                     ),
-                    onSelected: (_) => setState(() => _gender = g),
+                    onSelected: locked
+                        ? null
+                        : (_) => setState(() => _gender = g),
                   ),
               ],
             ),
             const SizedBox(height: 12),
-            _field(_birthPlace, 'Tempat lahir'),
+            _field(
+              _birthPlace,
+              'Tempat lahir',
+              key: const Key('profile-birth-place'),
+              locked: locked,
+            ),
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: InkWell(
-                onTap: _pickBirthDate,
+                key: const Key('profile-birth-date'),
+                onTap: locked ? null : _pickBirthDate,
                 child: InputDecorator(
-                  decoration: _decoration('Tanggal lahir'),
+                  decoration: _decoration('Tanggal lahir', locked: locked),
                   child: Text(
                     _birthDate == null
                         ? 'Pilih tanggal'
                         : formatDate(_birthDate!),
+                    style: TextStyle(
+                      color: locked
+                          ? AppColors.textMuted
+                          : AppColors.textPrimary,
+                    ),
                   ),
                 ),
               ),
             ),
-            _field(_city, 'Domisili (kota/kabupaten)'),
-            _section('Pendidikan'),
+            _field(
+              _city,
+              'Domisili (kota/kabupaten)',
+              key: const Key('profile-city'),
+              locked: locked,
+            ),
+            _section('Pendidikan', locked: locked),
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: DropdownButtonFormField<String>(
+                key: const Key('profile-education-level'),
                 initialValue: _level,
-                decoration: _decoration('Pendidikan terakhir'),
+                decoration: _decoration('Pendidikan terakhir', locked: locked),
                 items: [
                   for (final l in educationLevels)
                     DropdownMenuItem(value: l, child: Text(l)),
                 ],
-                onChanged: (v) => setState(() => _level = v),
+                onChanged: locked ? null : (v) => setState(() => _level = v),
               ),
             ),
             _field(
               _university,
               'Universitas / sekolah',
               key: const Key('profile-university'),
+              locked: locked,
             ),
-            _field(_major, 'Jurusan', key: const Key('profile-major')),
+            _field(
+              _major,
+              'Jurusan',
+              key: const Key('profile-major'),
+              locked: locked,
+            ),
             _field(
               _gradYear,
               'Tahun lulus (kosongkan bila belum lulus)',
+              key: const Key('profile-grad-year'),
+              locked: locked,
               keyboard: TextInputType.number,
               validator: (v) {
                 final text = (v ?? '').trim();
@@ -520,6 +645,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             _field(
               _skills,
               'Keahlian (pisahkan dengan koma)',
+              key: const Key('profile-skills'),
               hint: 'Microsoft Excel, administrasi, Flutter',
             ),
             Row(

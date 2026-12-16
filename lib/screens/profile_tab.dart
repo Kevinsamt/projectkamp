@@ -158,7 +158,9 @@ class ProfileTab extends StatelessWidget {
               _ProfileMenuTile(
                 icon: Icons.manage_accounts_outlined,
                 title: 'Edit profil',
-                subtitle: 'Universitas, pendidikan, keahlian, preferensi kerja',
+                subtitle: user.isIdentityLocked
+                    ? 'Foto, keahlian, pengalaman, ringkasan (identitas & pendidikan terkunci)'
+                    : 'Universitas, pendidikan, keahlian, preferensi kerja',
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const EditProfilePage(),

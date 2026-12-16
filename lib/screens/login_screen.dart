@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/otp_verification_page.dart';
@@ -187,25 +189,52 @@ class _LoginScreenState extends State<LoginScreen> {
     required String hint,
     IconData? prefixIcon,
     Widget? suffixIcon,
-  }) => InputDecoration(
-    hintText: hint,
-    hintStyle: const TextStyle(color: AppColors.textMuted),
-    prefixIcon: prefixIcon == null
-        ? null
-        : Icon(prefixIcon, size: 20, color: AppColors.textSecondary),
-    suffixIcon: suffixIcon,
-    filled: true,
-    fillColor: AppColors.background,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.control),
-      borderSide: const BorderSide(color: AppColors.border),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.control),
-      borderSide: const BorderSide(color: AppColors.border),
-    ),
-  );
+  }) {
+    final size = MediaQuery.sizeOf(context);
+    final compact = size.width < 500 || size.height < 750;
+    final radius = BorderRadius.circular(12);
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(
+        color: const Color(0xFF94949B),
+        fontSize: compact ? 13.5 : 15,
+      ),
+      prefixIcon: prefixIcon == null
+          ? null
+          : Icon(
+              prefixIcon,
+              size: compact ? 20 : 21,
+              color: const Color(0xFF4B5563),
+            ),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: const Color(0xFFF4F4F6),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: compact ? 14 : 16,
+        vertical: compact ? 14 : 15,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFFE4E4E7)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFFE4E4E7)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFF960920), width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: AppColors.danger),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
+      ),
+    );
+  }
 
   bool _isValidIdentifier(String input) {
     final trimmed = input.trim();
@@ -218,125 +247,241 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final viewport = MediaQuery.sizeOf(context);
+    final isCompact = viewport.width < 500 || viewport.height < 750;
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: constraints.maxHeight - 52,
+      backgroundColor: const Color(0xFFFDF8F7),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFFFFFFF),
+                  Color(0xFFFDF6F6),
+                  Color(0xFFF7E5E8),
+                ],
+                stops: [0.0, 0.55, 1.0],
               ),
-              child: Center(
+            ),
+          ),
+          // Soft right-side blush wash matching the screenshot.
+          Positioned(
+            top: -viewport.height * 0.06,
+            right: -viewport.width * 0.18,
+            width: viewport.width * 0.85,
+            height: viewport.height * 0.65,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0.45, -0.35),
+                  radius: 0.9,
+                  colors: [
+                    const Color(0xFFD98795).withValues(alpha: 0.34),
+                    const Color(0xFFF3CDD4).withValues(alpha: 0.16),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.52, 1.0],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            right: 0,
+            width: viewport.width * (isCompact ? 0.72 : 0.58),
+            height: viewport.height * (isCompact ? 0.44 : 0.48),
+            child: CustomPaint(painter: _LoginHeaderBatikPainter()),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: isCompact ? 175 : 220,
+            child: CustomPaint(painter: _LoginFooterBatikPainter()),
+          ),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  isCompact ? 22 : 44,
+                  isCompact ? 18 : 24,
+                  isCompact ? 22 : 44,
+                  isCompact ? 34 : 32,
+                ),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildHeader(context),
-                      const SizedBox(height: 28),
-                      if (widget.reason != null) ...[
-                        _buildReasonBanner(widget.reason!),
-                        const SizedBox(height: 18),
-                      ],
-                      Row(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight - (isCompact ? 52 : 56),
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              color: AppColors.brand,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Portal karier PAMAS',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: RichText(
-                              text: TextSpan(
-                                style: headingStyle(32),
-                                children: const [
-                                  TextSpan(text: 'Masuk ke\nportal PAMAS'),
-                                  TextSpan(
-                                    text: '.',
-                                    style: TextStyle(color: AppColors.brand),
-                                  ),
-                                ],
+                          _buildHeader(context),
+                          SizedBox(height: isCompact ? 28 : 44),
+                          if (widget.reason != null) ...[
+                            _buildReasonBanner(widget.reason!),
+                            const SizedBox(height: 18),
+                          ],
+                          Row(
+                            children: [
+                              Container(
+                                width: isCompact ? 7 : 8,
+                                height: isCompact ? 7 : 8,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF960920),
+                                  shape: BoxShape.circle,
+                                ),
                               ),
+                              SizedBox(width: isCompact ? 8 : 10),
+                              const Text(
+                                'Portal karier PAMAS',
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF3F4654),
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: isCompact ? 10 : 12),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: RichText(
+                                  text: TextSpan(
+                                    style: headingStyle(
+                                      isCompact ? 33 : 42,
+                                      color: const Color(0xFF141821),
+                                    ),
+                                    children: const [
+                                      TextSpan(text: 'Masuk ke\nportal PAMAS'),
+                                      TextSpan(
+                                        text: '.',
+                                        style: TextStyle(
+                                          color: Color(0xFF960920),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              SizedBox(
+                                width: isCompact ? 88 : 106,
+                                height: isCompact ? 88 : 106,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Container(
+                                      width: isCompact ? 78 : 94,
+                                      height: isCompact ? 70 : 84,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF6D9DE),
+                                        borderRadius: BorderRadius.circular(42),
+                                        boxShadow: const [
+                                          BoxShadow(
+                                            color: Color(0x33E9B8C2),
+                                            blurRadius: 14,
+                                            spreadRadius: 3,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    MascotSprite(
+                                      action: _submittingPassword
+                                          ? MascotAction.pleaseWait
+                                          : MascotAction.selamatDatang,
+                                      size: isCompact ? 72 : 90,
+                                      animate: false,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: isCompact ? 10 : 14),
+                          Text(
+                            'Masuk dengan email atau nomor WhatsApp dan kata '
+                            'sandi, lalu verifikasi dengan kode OTP yang dikirim '
+                            'lewat WhatsApp.',
+                            style: bodyMutedStyle(
+                              size: isCompact ? 13 : 15,
+                              color: const Color(0xFF667085),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          MascotSprite(
-                            action: _submittingPassword
-                                ? MascotAction.pleaseWait
-                                : MascotAction.selamatDatang,
-                            size: 68,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'Masuk dengan email atau nomor WhatsApp dan kata '
-                        'sandi, lalu verifikasi dengan kode OTP yang dikirim '
-                        'lewat WhatsApp.',
-                        style: bodyMutedStyle(size: 13.5),
-                      ),
-                      const SizedBox(height: 22),
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(AppRadius.card),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [_buildPasswordForm()],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Center(
-                        child: TextButton(
-                          key: const Key('open-register'),
-                          onPressed: _openRegister,
-                          child: const Text.rich(
-                            TextSpan(
-                              text: 'Belum punya akun? ',
-                              style: TextStyle(color: AppColors.textSecondary),
-                              children: [
-                                TextSpan(
-                                  text: 'Daftar',
-                                  style: TextStyle(
-                                    color: AppColors.brand,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                          SizedBox(height: isCompact ? 20 : 28),
+                          Container(
+                            padding: EdgeInsets.fromLTRB(
+                              isCompact ? 18 : 24,
+                              isCompact ? 20 : 24,
+                              isCompact ? 18 : 24,
+                              isCompact ? 18 : 22,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: const Color(0xFFF0E3E5),
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x145A1020),
+                                  blurRadius: 24,
+                                  offset: Offset(0, 10),
                                 ),
                               ],
                             ),
+                            child: _buildPasswordForm(),
                           ),
-                        ),
+                          const SizedBox(height: 16),
+                          Center(
+                            child: TextButton(
+                              key: const Key('open-register'),
+                              onPressed: _openRegister,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                foregroundColor: AppColors.textSecondary,
+                              ),
+                              child: const Text.rich(
+                                TextSpan(
+                                  text: 'Belum punya akun? ',
+                                  style: TextStyle(
+                                    color: Color(0xFF4B5563),
+                                    fontSize: 15,
+                                  ),
+                                  children: [
+                                    TextSpan(
+                                      text: 'Daftar',
+                                      style: TextStyle(
+                                        color: Color(0xFF960920),
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -344,13 +489,33 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildHeader(BuildContext context) {
     return Row(
       children: [
-        const PamasBrandMark(),
-        const Spacer(),
+        const Expanded(child: PamasBrandMark()),
+        const SizedBox(width: 8),
         if (Navigator.of(context).canPop())
-          IconButton(
-            tooltip: 'Tutup',
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.close_rounded, color: AppColors.brand),
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.82),
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFF0DFE2)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x140F172A),
+                  blurRadius: 10,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: IconButton(
+              tooltip: 'Tutup',
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(
+                Icons.close_rounded,
+                color: AppColors.brand,
+                size: 21,
+              ),
+            ),
           ),
       ],
     );
@@ -389,20 +554,22 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildPasswordForm() {
+    final size = MediaQuery.sizeOf(context);
+    final compact = size.width < 500 || size.height < 750;
     return Form(
       key: _passwordFormKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Email atau nomor WhatsApp',
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: compact ? 14 : 16,
               fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+              color: Color(0xFF424242),
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: compact ? 6 : 8),
           TextFormField(
             key: const Key('login-identifier'),
             controller: _identifierController,
@@ -418,16 +585,16 @@ class _LoginScreenState extends State<LoginScreen> {
               return null;
             },
           ),
-          const SizedBox(height: 14),
-          const Text(
+          SizedBox(height: compact ? 15 : 20),
+          Text(
             'Kata sandi',
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: compact ? 14 : 16,
               fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+              color: Color(0xFF424242),
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: compact ? 6 : 8),
           TextFormField(
             key: const Key('login-password'),
             controller: _passwordController,
@@ -443,7 +610,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   _obscurePassword
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
-                  size: 20,
+                  size: compact ? 20 : 22,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -463,10 +630,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: AppColors.brand,
               ),
-              child: const Text(
+              child: Text(
                 'Lupa password?',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontSize: compact ? 13 : 15,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
@@ -481,21 +652,23 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 16),
+          SizedBox(height: compact ? 14 : 18),
           SizedBox(
             width: double.infinity,
-            height: 50,
+            height: compact ? 50 : 56,
             child: FilledButton(
               key: const Key('login-submit'),
               onPressed: _submittingPassword ? null : _submitPasswordLogin,
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
+                backgroundColor: const Color(0xFF960920),
                 foregroundColor: Colors.white,
+                elevation: 2,
+                shadowColor: const Color(0x55960920),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 textStyle: const TextStyle(
-                  fontSize: 15.5,
+                  fontSize: 16.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -506,6 +679,282 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
+
+class _LoginHeaderBatikPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final dark = Paint()..color = const Color(0xFF8E0B20);
+    final midRibbon = Paint()..color = const Color(0xFFB54153);
+    final softWave = Paint()..color = const Color(0xFFE7B6BF).withValues(alpha: 0.55);
+    final batikLine = Paint()
+      ..color = const Color(0xFFFBF0F2).withValues(alpha: 0.65)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    final batikFill = Paint()
+      ..color = const Color(0xFFFDF3F5).withValues(alpha: 0.22);
+    final dotPaint = Paint()
+      ..color = const Color(0xFFFDF3F5).withValues(alpha: 0.72);
+
+    // Lapisan gelombang pink lembut di kanan atas
+    final backWave = Path()
+      ..moveTo(w * 0.14, 0)
+      ..cubicTo(w * 0.42, h * 0.20, w * 0.70, h * 0.45, w, h * 0.76)
+      ..lineTo(w, 0)
+      ..close();
+    canvas.drawPath(backWave, softWave);
+
+    // Pita merah menengah
+    final midPath = Path()
+      ..moveTo(w * 0.36, 0)
+      ..cubicTo(w * 0.56, h * 0.14, w * 0.80, h * 0.24, w, h * 0.36)
+      ..lineTo(w, 0)
+      ..close();
+    canvas.drawPath(midPath, midRibbon);
+
+    // Pita merah maroon utama di sudut kanan atas
+    final topCrimson = Path()
+      ..moveTo(w * 0.48, 0)
+      ..cubicTo(w * 0.68, h * 0.12, w * 0.86, h * 0.16, w, h * 0.24)
+      ..lineTo(w, 0)
+      ..close();
+    canvas.drawPath(topCrimson, dark);
+
+    // Motif bunga & daun batik halus di kanan atas dan sisi kanan
+    _drawBatikBlossom(
+      canvas,
+      Offset(w * 0.78, h * 0.28),
+      w * 0.13,
+      batikLine,
+      batikFill,
+      dotPaint,
+    );
+    _drawBatikBlossom(
+      canvas,
+      Offset(w * 0.90, h * 0.55),
+      w * 0.11,
+      batikLine,
+      batikFill,
+      dotPaint,
+    );
+    _drawBatikLeaf(
+      canvas,
+      Offset(w * 0.56, h * 0.15),
+      w * 0.15,
+      -0.45,
+      batikLine,
+      batikFill,
+    );
+    _drawBatikLeaf(
+      canvas,
+      Offset(w * 0.65, h * 0.44),
+      w * 0.16,
+      0.55,
+      batikLine,
+      batikFill,
+    );
+
+    // Titik-titik ornamen batik
+    for (var i = 0; i < 9; i++) {
+      final t = i / 8.0;
+      canvas.drawCircle(
+        Offset(w * (0.46 + t * 0.46), h * (0.05 + sin(t * pi) * 0.14)),
+        i.isEven ? 2.1 : 1.4,
+        dotPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _LoginFooterBatikPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final pale = Paint()..color = const Color(0xFFF3CFD6).withValues(alpha: 0.7);
+    final rose = Paint()..color = const Color(0xFFE3A8B5).withValues(alpha: 0.65);
+    final crimson = Paint()..color = const Color(0xFF960B22);
+    final deepCrimson = Paint()..color = const Color(0xFF7B071A);
+    final batikLine = Paint()
+      ..color = const Color(0xFFF8DCE2).withValues(alpha: 0.85)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    final batikFill = Paint()
+      ..color = const Color(0xFFFCEBEF).withValues(alpha: 0.18);
+    final dotPaint = Paint()
+      ..color = const Color(0xFFFCEBEF).withValues(alpha: 0.8);
+
+    final paleWave = Path()
+      ..moveTo(0, h * 0.16)
+      ..cubicTo(w * 0.24, h * 0.04, w * 0.44, h * 0.56, w * 0.68, h * 0.60)
+      ..cubicTo(w * 0.84, h * 0.62, w * 0.93, h * 0.44, w, h * 0.36)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(paleWave, pale);
+
+    final roseWave = Path()
+      ..moveTo(0, h * 0.36)
+      ..cubicTo(w * 0.20, h * 0.22, w * 0.36, h * 0.72, w * 0.62, h * 0.76)
+      ..cubicTo(w * 0.80, h * 0.78, w * 0.92, h * 0.62, w, h * 0.54)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(roseWave, rose);
+
+    final redCorner = Path()
+      ..moveTo(0, h * 0.42)
+      ..cubicTo(w * 0.18, h * 0.46, w * 0.30, h * 0.76, w * 0.48, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(redCorner, crimson);
+
+    final deepCorner = Path()
+      ..moveTo(0, h * 0.64)
+      ..cubicTo(w * 0.12, h * 0.68, w * 0.22, h * 0.84, w * 0.32, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(deepCorner, deepCrimson);
+
+    // Motif daun & bunga batik di sudut kiri bawah
+    _drawBatikBlossom(
+      canvas,
+      Offset(w * 0.11, h * 0.78),
+      h * 0.26,
+      batikLine,
+      batikFill,
+      dotPaint,
+    );
+    _drawBatikLeaf(
+      canvas,
+      Offset(w * 0.24, h * 0.84),
+      h * 0.28,
+      -0.35,
+      batikLine,
+      batikFill,
+    );
+    _drawBatikLeaf(
+      canvas,
+      Offset(w * 0.05, h * 0.54),
+      h * 0.22,
+      0.7,
+      batikLine,
+      batikFill,
+    );
+
+    for (var i = 0; i < 8; i++) {
+      final t = i / 7.0;
+      canvas.drawCircle(
+        Offset(w * (0.04 + t * 0.34), h * (0.52 + t * 0.42)),
+        i.isEven ? 2.2 : 1.5,
+        dotPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+void _drawBatikBlossom(
+  Canvas canvas,
+  Offset center,
+  double radius,
+  Paint stroke,
+  Paint fill,
+  Paint dot,
+) {
+  const petals = 6;
+  for (var i = 0; i < petals; i++) {
+    final angle = (2 * pi * i) / petals;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle);
+    final petal = Path()
+      ..moveTo(0, 0)
+      ..cubicTo(
+        -radius * 0.38,
+        -radius * 0.45,
+        -radius * 0.28,
+        -radius * 0.95,
+        0,
+        -radius,
+      )
+      ..cubicTo(
+        radius * 0.28,
+        -radius * 0.95,
+        radius * 0.38,
+        -radius * 0.45,
+        0,
+        0,
+      );
+    canvas.drawPath(petal, fill);
+    canvas.drawPath(petal, stroke);
+    canvas.drawLine(
+      Offset(0, -radius * 0.25),
+      Offset(0, -radius * 0.72),
+      stroke,
+    );
+    canvas.restore();
+  }
+  canvas.drawCircle(center, radius * 0.16, stroke);
+  canvas.drawCircle(center, radius * 0.06, dot);
+}
+
+void _drawBatikLeaf(
+  Canvas canvas,
+  Offset origin,
+  double length,
+  double angle,
+  Paint stroke,
+  Paint fill,
+) {
+  canvas.save();
+  canvas.translate(origin.dx, origin.dy);
+  canvas.rotate(angle);
+  final leaf = Path()
+    ..moveTo(0, 0)
+    ..cubicTo(
+      -length * 0.36,
+      -length * 0.32,
+      -length * 0.30,
+      -length * 0.78,
+      0,
+      -length,
+    )
+    ..cubicTo(
+      length * 0.30,
+      -length * 0.78,
+      length * 0.36,
+      -length * 0.32,
+      0,
+      0,
+    );
+  canvas.drawPath(leaf, fill);
+  canvas.drawPath(leaf, stroke);
+  canvas.drawLine(Offset.zero, Offset(0, -length * 0.88), stroke);
+  for (final y in [0.35, 0.58]) {
+    canvas.drawLine(
+      Offset(0, -length * y),
+      Offset(-length * 0.16, -length * (y + 0.12)),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(0, -length * y),
+      Offset(length * 0.16, -length * (y + 0.12)),
+      stroke,
+    );
+  }
+  canvas.restore();
 }
 
 /// Atur ulang kata sandi memakai verifikasi OTP WhatsApp ("PAMAS").
