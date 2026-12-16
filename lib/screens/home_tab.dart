@@ -50,7 +50,6 @@ class HomeTab extends StatelessWidget {
                 const MascotSprite(
                   action: MascotAction.semangatLompat,
                   size: 74,
-                  animate: false,
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -218,7 +217,6 @@ class _MascotCaricatureFab extends StatelessWidget {
             child: MascotSprite(
               action: MascotAction.lambai,
               size: 46,
-              animate: false,
             ),
           ),
         ),
@@ -276,7 +274,6 @@ class _DesktopProfileSidebar extends StatelessWidget {
                     const MascotSprite(
                       action: MascotAction.lambai,
                       size: 42,
-                      animate: false,
                     ),
                   ],
                 ),
@@ -438,7 +435,6 @@ class _Composer extends StatelessWidget {
               const MascotSprite(
                 action: MascotAction.semangatLompat,
                 size: 40,
-                animate: false,
               ),
             ],
           ),
