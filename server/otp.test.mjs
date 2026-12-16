@@ -573,6 +573,40 @@ test('env admin: ADMIN_1..ADMIN_6 dari .env tersinkron dan login lewat /api/auth
   }
 });
 
+test('env admin: kata sandi yang sudah diubah/reset tidak tertimpa balik oleh .env saat restart', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { UserStore } = await import('./user_store.mjs');
+
+  const dir = mkdtempSync(join(tmpdir(), 'pamas-env-pw-'));
+  try {
+    const dataFile = join(dir, 'users.json');
+    const env = {
+      ADMIN_1_EMAIL: 'ketua@pamas.id',
+      ADMIN_1_PASSWORD: 'SandiAwalEnv123!',
+      ADMIN_1_WHATSAPP: '6281200000011',
+    };
+
+    const first = new UserStore({ dataFile, initialUsers: [], env });
+    assert.ok(first.verifyLoginWithPassword('ketua@pamas.id', 'SandiAwalEnv123!').user);
+
+    // Admin mengganti/mereset kata sandi ke sandi baru.
+    const reset = first.resetPasswordWithOtp('6281200000011', 'SandiBaruPilihan99!');
+    assert.ok(reset.user);
+
+    // Simulasikan restart server (mis. setelah auto_update): sandi baru tetap berlaku.
+    const restarted = new UserStore({ dataFile, initialUsers: [], env });
+    assert.ok(restarted.verifyLoginWithPassword('ketua@pamas.id', 'SandiBaruPilihan99!').user);
+    assert.equal(
+      restarted.verifyLoginWithPassword('ketua@pamas.id', 'SandiAwalEnv123!').error,
+      'invalid_credentials',
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('reset password: pakai OTP WhatsApp kata kunci PAMAS lalu login dengan sandi baru', async () => {
   const { DEMO_USERS, UserStore } = await import('./user_store.mjs');
   await withServer(async () => {

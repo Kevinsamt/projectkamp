@@ -409,8 +409,12 @@ export class UserStore {
       const idx = this.users.findIndex((u) => u.email.toLowerCase() === email);
       if (idx >= 0) {
         const cur = this.users[idx];
-        const needsHash = !cur.passwordHash || !verifyPassword(password, cur.passwordHash);
-        const nextWa = phone || cur.whatsapp;
+        // Jangan timpa passwordHash atau nomor WA yang sudah ada bila admin
+        // sudah mengganti/mereset kata sandinya lewat aplikasi; hanya isi saat kosong.
+        const hasValidHash =
+          typeof cur.passwordHash === 'string' && cur.passwordHash.startsWith('scrypt:');
+        const needsHash = !hasValidHash;
+        const nextWa = cur.whatsapp || phone;
         if (cur.role !== 'admin' || cur.status !== 'active' || needsHash || nextWa !== cur.whatsapp) {
           this.users[idx] = {
             ...cur,
