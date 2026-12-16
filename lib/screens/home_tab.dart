@@ -210,6 +210,7 @@ class _MascotAssistantFab extends StatelessWidget {
         message: 'Chat Admin & AI',
         child: Stack(
           clipBehavior: Clip.none,
+          alignment: Alignment.center,
           children: [
             Material(
               key: const Key('mascot-assistant-fab'),
@@ -223,10 +224,35 @@ class _MascotAssistantFab extends StatelessWidget {
               child: InkWell(
                 onTap: onTap,
                 child: const Padding(
-                  padding: EdgeInsets.all(7),
+                  padding: EdgeInsets.fromLTRB(7, 5, 7, 11),
                   child: MascotSprite(
                     action: MascotAction.lambai,
                     size: 46,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: -4,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.brand,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: const Text(
+                    'AI · Admin',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: 0.2,
+                    ),
                   ),
                 ),
               ),
@@ -241,7 +267,7 @@ class _MascotAssistantFab extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.brand,
+                    color: AppColors.teal,
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(color: Colors.white, width: 1.5),
                   ),
