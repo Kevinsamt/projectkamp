@@ -174,7 +174,8 @@ void main() {
       find.text('Lowongan resmi dan kabar sesama anggota PAMAS'),
       findsOneWidget,
     );
-    expect(find.text('Lowongan terbaru'), findsOneWidget);
+    // Kartu melayang di hero + section "Lowongan terbaru" yang terkunci.
+    expect(find.text('Lowongan terbaru'), findsWidgets);
     // Angka karangan sudah tidak ada (anti-slop R-17).
     expect(find.text('mitra perusahaan'), findsNothing);
     // Belum masuk portal: belum ada bar atas dengan notifikasi.
@@ -184,7 +185,12 @@ void main() {
       400,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.ensureVisible(find.byKey(const Key('landing-enter')));
+    // Halaman informasi panjang: gulir balik ke tombol di hero.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('landing-enter')),
+      -400,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('landing-enter')));
@@ -375,36 +381,37 @@ void main() {
     );
   });
 
-  testWidgets(
-    'Guest applying is asked to log in, then the apply goes through',
-    (tester) async {
-      _usePhoneSize(tester);
-      await tester.pumpWidget(const SambungApp());
+  testWidgets('Guest applying is asked to log in, then the apply goes through', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    await tester.pumpWidget(const SambungApp());
 
-      await tester.tap(find.text('Lowongan'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Masuk sebagai anggota PAMAS untuk melihat dan melamar lowongan kerja dari perusahaan mitra.'),
-        findsOneWidget,
-      );
-      await _loginWithGoogle(tester);
-      await tester.tap(find.text('Lowongan'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Junior Data Analyst'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Kirim Lamaran Sekarang'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('apply-sheet-next')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('apply-confirm-check')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('apply-confirm-submit')));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('Lowongan'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Masuk sebagai anggota PAMAS untuk melihat dan melamar lowongan kerja dari perusahaan mitra.',
+      ),
+      findsOneWidget,
+    );
+    await _loginWithGoogle(tester);
+    await tester.tap(find.text('Lowongan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Junior Data Analyst'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim Lamaran Sekarang'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('apply-sheet-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('apply-confirm-check')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('apply-confirm-submit')));
+    await tester.pumpAndSettle();
 
-      expect(find.text('Detail Lowongan'), findsOneWidget);
-      expect(find.text('Lamaran Sudah Terkirim'), findsOneWidget);
-    },
-  );
+    expect(find.text('Detail Lowongan'), findsOneWidget);
+    expect(find.text('Lamaran Sudah Terkirim'), findsOneWidget);
+  });
 
   testWidgets('Guest can close login screen and keep browsing', (tester) async {
     _usePhoneSize(tester);
@@ -1086,25 +1093,31 @@ void main() {
     expect(find.textContaining('Postingan dilaporkan'), findsNothing);
   });
 
-  test('Reports: once per member, visible to staff/admin, dismiss keeps post', () {
-    final store = PortalStore();
-    store.signIn(store.userById('u-sari')!);
-    expect(store.reportPost('post-2', reportReasons.first), isTrue);
-    expect(store.reportPost('post-2', reportReasons.first), isFalse);
-    // Tidak bisa melaporkan postingan sendiri.
-    expect(store.reportPost('post-3', reportReasons.first), isFalse);
+  test(
+    'Reports: once per member, visible to staff/admin, dismiss keeps post',
+    () {
+      final store = PortalStore();
+      store.signIn(store.userById('u-sari')!);
+      expect(store.reportPost('post-2', reportReasons.first), isTrue);
+      expect(store.reportPost('post-2', reportReasons.first), isFalse);
+      // Tidak bisa melaporkan postingan sendiri.
+      expect(store.reportPost('post-3', reportReasons.first), isFalse);
 
-    store.signIn(store.userById('u-andi')!);
-    expect(store.pendingReportsByPost, isEmpty);
-    store.dismissReports('post-2');
+      store.signIn(store.userById('u-andi')!);
+      expect(store.pendingReportsByPost, isEmpty);
+      store.dismissReports('post-2');
 
-    store.signIn(store.userById('u-staff')!);
-    expect(store.pendingReportsByPost.keys, containsAll(['post-2', 'post-3']));
-    store.dismissReports('post-2');
-    expect(store.pendingReportsByPost.keys, ['post-3']);
-    expect(store.findPost('post-2'), isNotNull);
-    store.dispose();
-  });
+      store.signIn(store.userById('u-staff')!);
+      expect(
+        store.pendingReportsByPost.keys,
+        containsAll(['post-2', 'post-3']),
+      );
+      store.dismissReports('post-2');
+      expect(store.pendingReportsByPost.keys, ['post-3']);
+      expect(store.findPost('post-2'), isNotNull);
+      store.dispose();
+    },
+  );
 
   test('Staff and admin can give or revoke staff role, not admin', () {
     final store = PortalStore();
@@ -1240,34 +1253,37 @@ void main() {
     expect(find.text('Anda belum masuk'), findsOneWidget);
   });
 
-  test('Settings: notification preferences; semua anggota selalu dicari', () async {
-    final store = PortalStore();
-    store.signIn(store.userById('u-andi')!);
-    store.updateMySettings(notifyLikes: false);
+  test(
+    'Settings: notification preferences; semua anggota selalu dicari',
+    () async {
+      final store = PortalStore();
+      store.signIn(store.userById('u-andi')!);
+      store.updateMySettings(notifyLikes: false);
 
-    store.signIn(store.userById('u-sari')!);
-    store.toggleLike('post-2'); // batal suka (sudah suka di data contoh)
-    store.toggleLike('post-2'); // suka lagi → Andi tidak diberi notifikasi
-    store.addComment('post-2', 'Mantap');
-    // Tak ada opsi privasi: setiap anggota publik selalu muncul di pencarian.
-    expect(store.searchMembers('andi'), isNotEmpty);
-    // Email Andi tidak boleh dipakai akun lain.
-    expect(
-      await store.changeMyContact(OtpChannel.email, 'andi@example.com'),
-      isNotNull,
-    );
+      store.signIn(store.userById('u-sari')!);
+      store.toggleLike('post-2'); // batal suka (sudah suka di data contoh)
+      store.toggleLike('post-2'); // suka lagi → Andi tidak diberi notifikasi
+      store.addComment('post-2', 'Mantap');
+      // Tak ada opsi privasi: setiap anggota publik selalu muncul di pencarian.
+      expect(store.searchMembers('andi'), isNotEmpty);
+      // Email Andi tidak boleh dipakai akun lain.
+      expect(
+        await store.changeMyContact(OtpChannel.email, 'andi@example.com'),
+        isNotNull,
+      );
 
-    store.signIn(store.userById('u-andi')!);
-    final types = store.myNotifications.take(1).map((n) => n.type);
-    expect(types, [NotificationType.comment]);
-    expect(
-      store.myNotifications.where(
-        (n) => n.type == NotificationType.like && n.createdAgo == 'Baru saja',
-      ),
-      isEmpty,
-    );
-    store.dispose();
-  });
+      store.signIn(store.userById('u-andi')!);
+      final types = store.myNotifications.take(1).map((n) => n.type);
+      expect(types, [NotificationType.comment]);
+      expect(
+        store.myNotifications.where(
+          (n) => n.type == NotificationType.like && n.createdAgo == 'Baru saja',
+        ),
+        isEmpty,
+      );
+      store.dispose();
+    },
+  );
 
   Future<void> openPanelSettings(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key('top-bar-avatar')));
@@ -1452,7 +1468,10 @@ void main() {
     await tester.pumpAndSettle();
     // Langkah 1: hanya input nomor WA, password baru belum tampil sebelum OTP lolos.
     expect(find.byKey(const Key('reset-password')), findsNothing);
-    await tester.enterText(find.byKey(const Key('reset-phone')), '081234567890');
+    await tester.enterText(
+      find.byKey(const Key('reset-phone')),
+      '081234567890',
+    );
     await tester.tap(find.byKey(const Key('reset-verify-otp')));
     await tester.pumpAndSettle();
 
