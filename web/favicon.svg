@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PAMAS Connect">
+  <title>PAMAS Connect</title>
+  <rect width="64" height="64" rx="14" fill="#FFFFFF"/>
+  <g transform="translate(32 32) scale(0.55)">
+    <ellipse cx="29.5" cy="0" rx="17.2" ry="12.2" fill="#B80A25" transform="rotate(-135)"/>
+    <ellipse cx="29.5" cy="0" rx="17.2" ry="12.2" fill="#6E0215" transform="rotate(-45)"/>
+    <ellipse cx="29.5" cy="0" rx="17.2" ry="12.2" fill="#B80A25" transform="rotate(45)"/>
+    <ellipse cx="29.5" cy="0" rx="17.2" ry="12.2" fill="#6E0215" transform="rotate(135)"/>
+    <circle cx="0" cy="0" r="8.2" fill="#A60822"/>
+  </g>
+</svg>
