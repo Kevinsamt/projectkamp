@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
+import 'package:sambung_app/screens/assistant_hub.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -174,8 +175,9 @@ class HomeTab extends StatelessWidget {
   }
 }
 
-/// Membungkus isi Beranda dengan tombol melayang karikatur Pak Sofyan.
+/// Membungkus isi Beranda dengan tombol melayang maskot PAMAS untuk membuka Chat Admin & AI.
 Widget _wrapMascotFab(BuildContext context, Widget child) {
+  final unread = PortalScope.of(context).myChat?.unreadForUser ?? 0;
   return Stack(
     fit: StackFit.expand,
     children: [
@@ -183,42 +185,77 @@ Widget _wrapMascotFab(BuildContext context, Widget child) {
       Positioned(
         right: 16,
         bottom: 16,
-        child: _MascotCaricatureFab(
-          onTap: () => showMascotCaricature(context),
+        child: _MascotAssistantFab(
+          unreadCount: unread,
+          onTap: () => showAssistantHubSheet(context),
         ),
       ),
     ],
   );
 }
 
-/// Tombol melayang bulat berisi maskot melambai; membuka karikatur interaktif.
-class _MascotCaricatureFab extends StatelessWidget {
-  const _MascotCaricatureFab({required this.onTap});
+/// Tombol melayang bulat berisi maskot melambai; membuka pilihan Chat Admin & AI.
+class _MascotAssistantFab extends StatelessWidget {
+  const _MascotAssistantFab({required this.onTap, this.unreadCount = 0});
 
   final VoidCallback onTap;
+  final int unreadCount;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Karikatur Pak Sofyan',
-      child: Material(
-        color: AppColors.surface,
-        elevation: 3,
-        shadowColor: Colors.black26,
-        clipBehavior: Clip.antiAlias,
-        shape: const CircleBorder(
-          side: BorderSide(color: AppColors.brandBorder),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          child: const Padding(
-            padding: EdgeInsets.all(7),
-            child: MascotSprite(
-              action: MascotAction.lambai,
-              size: 46,
+      label: 'Chat Admin & AI PAMAS',
+      child: Tooltip(
+        message: 'Chat Admin & AI',
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Material(
+              key: const Key('mascot-assistant-fab'),
+              color: AppColors.surface,
+              elevation: 3,
+              shadowColor: Colors.black26,
+              clipBehavior: Clip.antiAlias,
+              shape: const CircleBorder(
+                side: BorderSide(color: AppColors.brandBorder),
+              ),
+              child: InkWell(
+                onTap: onTap,
+                child: const Padding(
+                  padding: EdgeInsets.all(7),
+                  child: MascotSprite(
+                    action: MascotAction.lambai,
+                    size: 46,
+                  ),
+                ),
+              ),
             ),
-          ),
+            if (unreadCount > 0)
+              Positioned(
+                right: -2,
+                top: -2,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.brand,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: Text(
+                    unreadCount > 9 ? '9+' : '$unreadCount',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

@@ -1093,6 +1093,79 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       return send(res, 200, { ok: true });
     }
 
+    if (req.method === 'POST' && path === '/api/ai/chat') {
+      if (!verifyLimiter.allow(clientIp(req))) {
+        return send(res, 429, { error: 'rate_limited' });
+      }
+      const body = await readJson(req);
+      const message = String(body.message || '').trim().slice(0, 800);
+      if (!message) return send(res, 400, { error: 'invalid_fields' });
+
+      const geminiKey = String(env.GEMINI_API_KEY || '').trim();
+      const openaiKey = String(env.OPENAI_API_KEY || '').trim();
+      if (!geminiKey && !openaiKey) {
+        return send(res, 200, { configured: false, reply: null });
+      }
+
+      const jobSummary = portal.jobs
+        .slice(0, 8)
+        .map((j) => `${j.title} di ${j.company} (${j.workType}, ${j.location})`)
+        .join('; ');
+      const trainingSummary = portal.trainings
+        .slice(0, 6)
+        .map((t) => `${t.title} (${t.badgeLabel})`)
+        .join('; ');
+      const sysPrompt =
+        'Kamu adalah Asisten AI PAMAS Connect (Persatuan Alumni dan Mahasiswa Aspirasi). ' +
+        'Jawab singkat, ramah, jelas dalam Bahasa Indonesia. Jika butuh verifikasi akun atau bantuan staf langsung, arahkan ke Chat Admin. ' +
+        (jobSummary ? `Lowongan aktif: ${jobSummary}. ` : '') +
+        (trainingSummary ? `Kelas pelatihan aktif: ${trainingSummary}.` : '');
+
+      try {
+        if (geminiKey) {
+          const r = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: sysPrompt }] },
+                contents: [{ role: 'user', parts: [{ text: message }] }],
+              }),
+            },
+          );
+          if (r.ok) {
+            const out = await r.json();
+            const reply = out?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
+            if (reply) return send(res, 200, { configured: true, reply });
+          }
+        } else if (openaiKey) {
+          const r = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              authorization: `Bearer ${openaiKey}`,
+            },
+            body: JSON.stringify({
+              model: env.OPENAI_MODEL || 'gpt-4o-mini',
+              messages: [
+                { role: 'system', content: sysPrompt },
+                { role: 'user', content: message },
+              ],
+            }),
+          });
+          if (r.ok) {
+            const out = await r.json();
+            const reply = out?.choices?.[0]?.message?.content?.trim() || null;
+            if (reply) return send(res, 200, { configured: true, reply });
+          }
+        }
+      } catch {
+        // Jatuh kembali ke penjawab lokal klien bila panggilan eksternal gagal.
+      }
+      return send(res, 200, { configured: true, reply: null });
+    }
+
     if (req.method === 'POST' && path === '/api/notifications/read') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
       portal.markNotificationsRead(actor);

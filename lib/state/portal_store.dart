@@ -1702,6 +1702,13 @@ class PortalStore extends ChangeNotifier {
     return res;
   }
 
+  /// Tanyakan pertanyaan ke endpoint AI server bila tersedia (`null` bila tidak).
+  Future<String?> askAiAssistant(String message) async {
+    final api = userApi;
+    if (api == null) return null;
+    return api.askAiAssistant(message: message, token: _authToken);
+  }
+
   /// Staff/CS menerima (accept) atau menolak permintaan chat dari anggota.
   Future<({bool ok, String? error})> respondToChatRequest(
     String userId,

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sambung_app/main.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/admin/admin_shell.dart';
+import 'package:sambung_app/screens/assistant_hub.dart';
 import 'package:sambung_app/screens/umkm_tab.dart';
 import 'package:sambung_app/services/applicant_bundle.dart';
 import 'package:sambung_app/state/portal_store.dart';
@@ -266,5 +267,46 @@ void main() {
       find.text('PERSATUAN ALUMNI DAN MAHASISWA ASPIRASI'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Tombol maskot Beranda membuka opsi Chat AI & Chat Admin', (
+    tester,
+  ) async {
+    final store = PortalStore();
+    addTearDown(store.dispose);
+
+    await tester.pumpWidget(
+      PortalScope(
+        store: store,
+        child: MaterialApp(home: Scaffold(body: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () => showAssistantHubSheet(context),
+            child: const Text('Buka Bantuan'),
+          ),
+        ))),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Buka Bantuan'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('hub-open-ai')), findsOneWidget);
+    expect(find.byKey(const Key('hub-open-admin')), findsOneWidget);
+    expect(find.text('Chat AI PAMAS'), findsOneWidget);
+    expect(find.text('Chat Admin (Customer Service)'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('hub-open-ai')));
+    await tester.pumpAndSettle();
+    expect(find.text('AI PAMAS Connect'), findsOneWidget);
+    expect(find.byKey(const Key('ai-switch-admin')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('ai-chat-input')),
+      'Ada lowongan kerja apa?',
+    );
+    await tester.tap(find.byKey(const Key('ai-chat-send')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('lowongan aktif'), findsOneWidget);
   });
 }

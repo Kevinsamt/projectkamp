@@ -1085,6 +1085,32 @@ class UserApiService {
         .timeout(_timeout);
   }
 
+  /// Kirim pertanyaan ke asisten AI PAMAS di server (mengembalikan `null`
+  /// bila kunci AI server belum dikonfigurasi sehingga UI memakai AI lokal).
+  Future<String?> askAiAssistant({
+    required String message,
+    String? token,
+  }) async {
+    try {
+      final res = await _client
+          .post(
+            Uri.parse('$_baseUrl/ai/chat'),
+            headers: _headers(token),
+            body: jsonEncode({'message': message}),
+          )
+          .timeout(_timeout);
+      if (res.statusCode != 200) return null;
+      final data = jsonDecode(res.body);
+      if (data is Map && data['reply'] is String) {
+        final reply = (data['reply'] as String).trim();
+        return reply.isEmpty ? null : reply;
+      }
+      return null;
+    } on Object {
+      return null;
+    }
+  }
+
   String _errorOf(http.Response res) {
     try {
       final d = jsonDecode(res.body);
