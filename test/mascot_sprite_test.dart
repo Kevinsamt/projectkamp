@@ -4,6 +4,7 @@ import 'package:sambung_app/main.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/admin/admin_shell.dart';
 import 'package:sambung_app/screens/assistant_hub.dart';
+import 'package:sambung_app/screens/landing_page.dart';
 import 'package:sambung_app/screens/umkm_tab.dart';
 import 'package:sambung_app/services/applicant_bundle.dart';
 import 'package:sambung_app/state/portal_store.dart';
@@ -298,15 +299,25 @@ void main() {
 
     await tester.tap(find.byKey(const Key('hub-open-ai')));
     await tester.pumpAndSettle();
-    expect(find.text('AI PAMAS Connect'), findsOneWidget);
+    expect(find.text('AI PAMAS Connect'), findsNWidgets(2));
+    expect(find.text('IN BUILDING'), findsOneWidget);
+    expect(find.text('Asisten AI Sedang Dibangun'), findsOneWidget);
     expect(find.byKey(const Key('ai-switch-admin')), findsOneWidget);
+  });
 
-    await tester.enterText(
-      find.byKey(const Key('ai-chat-input')),
-      'Ada lowongan kerja apa?',
-    );
-    await tester.tap(find.byKey(const Key('ai-chat-send')));
+  testWidgets('Sesi anggota yang dipulihkan saat web reload langsung masuk Beranda (tanpa terjebak LandingPage)', (
+    tester,
+  ) async {
+    final store = PortalStore();
+    addTearDown(store.dispose);
+
+    await tester.pumpWidget(SambungApp(store: store, showLanding: true));
     await tester.pumpAndSettle();
-    expect(find.textContaining('lowongan aktif'), findsOneWidget);
+    expect(find.byType(LandingPage), findsOneWidget);
+
+    store.signIn(sampleUsers.firstWhere((u) => !u.canModerate));
+    await tester.pumpAndSettle();
+    expect(find.byType(LandingPage), findsNothing);
+    expect(find.byType(PortalShell), findsOneWidget);
   });
 }

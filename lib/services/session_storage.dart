@@ -29,8 +29,27 @@ class StoredSession {
   Map<String, dynamic> toJson() => {
     'token': token,
     'expiresAt': expiresAt?.millisecondsSinceEpoch,
-    'user': user.toJson(),
+    'user': _compactUserJson(user),
   };
+
+  /// Simpan salinan profil yang ringkas ke localStorage/SecureStorage agar
+  /// tidak melebihi kuota penyimpanan web (foto & berkas dimuat ulang saat `/api/auth/me`).
+  static Map<String, dynamic> _compactUserJson(PortalUser user) {
+    final json = user.toJson();
+    final avatar = json['avatarData'];
+    if (avatar is String && avatar.length > 32 * 1024) {
+      json.remove('avatarData');
+    }
+    final docs = json['documents'];
+    if (docs is List) {
+      json['documents'] = [
+        for (final d in docs)
+          if (d is Map<String, dynamic>)
+            Map<String, dynamic>.from(d)..remove('data'),
+      ];
+    }
+    return json;
+  }
 
   static StoredSession? fromJson(Object? raw) {
     if (raw is! Map<String, dynamic>) return null;

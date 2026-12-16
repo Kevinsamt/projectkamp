@@ -12,6 +12,84 @@ class UmkmTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return const InBuildingPageContent(
+      title: 'UMKM PAMAS',
+      subtitle: 'Lapak usaha, produk lokal, dan jasa karya alumni serta mitra PAMAS.',
+      cardTitle: 'Etalase UMKM Segera Hadir',
+      cardDescription:
+          'Kami sedang merapikan ruang khusus bagi alumni untuk memajang '
+          'produk, daftar harga, dan kontak usaha agar lebih gampang ditemukan '
+          'anggota.',
+      crateLabel: 'UMKM',
+      popupMessages: [
+        'Angkat etalase UMKM dulu...',
+        'Putar ke rak sebelah kanan!',
+        'Menyusun katalog usaha alumni',
+        'Ketuk crane untuk info fitur',
+      ],
+      chips: [
+        (icon: Icons.storefront_rounded, label: 'Direktori Usaha Alumni'),
+        (icon: Icons.local_offer_rounded, label: 'Info Produk & Harga'),
+        (icon: Icons.chat_rounded, label: 'Kontak Penjual Langsung'),
+      ],
+      dialogTitle: 'UMKM PAMAS',
+      dialogSubtitle: 'Masih dalam tahap penyusunan',
+      dialogDescription:
+          'Sebentar lagi alumni dan mitra PAMAS bisa menampilkan profil '
+          'usaha, foto produk, kisaran harga, hingga tautan WhatsApp penjual '
+          'langsung di sini.',
+      dialogFeatures: [
+        (icon: Icons.storefront_rounded, label: 'Direktori Usaha Alumni & Mitra'),
+        (icon: Icons.chat_rounded, label: 'Pesan Langsung via WhatsApp'),
+      ],
+      bannerAction: MascotAction.umkm,
+      bannerTitle: 'Dukung Usaha Alumni PAMAS',
+      bannerSubtitle:
+          'Begitu halaman ini aktif, anggota bisa langsung melihat katalog produk dan menghubungi penjual tanpa perantara.',
+    );
+  }
+}
+
+/// Konten standar halaman tahap pembangunan (`In Building`) lengkap dengan
+/// animasi tower crane chibi berputar kiri-kanan dan banner status.
+class InBuildingPageContent extends StatelessWidget {
+  const InBuildingPageContent({
+    required this.title,
+    required this.subtitle,
+    required this.cardTitle,
+    required this.cardDescription,
+    required this.crateLabel,
+    required this.popupMessages,
+    required this.chips,
+    required this.dialogTitle,
+    required this.dialogSubtitle,
+    required this.dialogDescription,
+    required this.dialogFeatures,
+    required this.bannerAction,
+    required this.bannerTitle,
+    required this.bannerSubtitle,
+    this.extraAction,
+    super.key,
+  });
+
+  final String title;
+  final String subtitle;
+  final String cardTitle;
+  final String cardDescription;
+  final String crateLabel;
+  final List<String> popupMessages;
+  final List<({IconData icon, String label})> chips;
+  final String dialogTitle;
+  final String dialogSubtitle;
+  final String dialogDescription;
+  final List<({IconData icon, String label})> dialogFeatures;
+  final MascotAction bannerAction;
+  final String bannerTitle;
+  final String bannerSubtitle;
+  final Widget? extraAction;
+
+  @override
+  Widget build(BuildContext context) {
     final isDesktop = MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
     return ListView(
       padding: EdgeInsets.zero,
@@ -33,12 +111,9 @@ class UmkmTab extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('UMKM PAMAS', style: headingStyle(24)),
+                        Text(title, style: headingStyle(24)),
                         const SizedBox(height: 4),
-                        Text(
-                          'Lapak usaha, produk lokal, dan jasa karya alumni serta mitra PAMAS.',
-                          style: bodyMutedStyle(size: 13),
-                        ),
+                        Text(subtitle, style: bodyMutedStyle(size: 13)),
                       ],
                     ),
                   ),
@@ -82,10 +157,18 @@ class UmkmTab extends StatelessWidget {
                 decoration: portalCardDecoration(elevated: true),
                 child: Column(
                   children: [
-                    const _ChibiCraneStage(),
+                    _ChibiCraneStage(
+                      crateLabel: crateLabel,
+                      popupMessages: popupMessages,
+                      dialogTitle: dialogTitle,
+                      dialogSubtitle: dialogSubtitle,
+                      dialogDescription: dialogDescription,
+                      dialogFeatures: dialogFeatures,
+                      dialogAction: bannerAction,
+                    ),
                     const SizedBox(height: 18),
                     Text(
-                      'Etalase UMKM Segera Hadir',
+                      cardTitle,
                       textAlign: TextAlign.center,
                       style: headingStyle(19),
                     ),
@@ -93,42 +176,33 @@ class UmkmTab extends StatelessWidget {
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 460),
                       child: Text(
-                        'Kami sedang merapikan ruang khusus bagi alumni untuk '
-                        'memajang produk, daftar harga, dan kontak usaha agar '
-                        'lebih gampang ditemukan anggota.',
+                        cardDescription,
                         textAlign: TextAlign.center,
                         style: bodyMutedStyle(size: 13),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Wrap(
+                    Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       alignment: WrapAlignment.center,
                       children: [
-                        _UpcomingChip(
-                          icon: Icons.storefront_rounded,
-                          label: 'Direktori Usaha Alumni',
-                        ),
-                        _UpcomingChip(
-                          icon: Icons.local_offer_rounded,
-                          label: 'Info Produk & Harga',
-                        ),
-                        _UpcomingChip(
-                          icon: Icons.chat_rounded,
-                          label: 'Kontak Penjual Langsung',
-                        ),
+                        for (final c in chips)
+                          _UpcomingChip(icon: c.icon, label: c.label),
                       ],
                     ),
+                    if (extraAction != null) ...[
+                      const SizedBox(height: 16),
+                      extraAction!,
+                    ],
                   ],
                 ),
               ),
               const SizedBox(height: 14),
-              const MascotStatusBanner(
-                action: MascotAction.umkm,
-                title: 'Dukung Usaha Alumni PAMAS',
-                subtitle:
-                    'Begitu halaman ini aktif, anggota bisa langsung melihat katalog produk dan menghubungi penjual tanpa perantara.',
+              MascotStatusBanner(
+                action: bannerAction,
+                title: bannerTitle,
+                subtitle: bannerSubtitle,
                 mascotSize: 56,
               ),
             ],
@@ -175,9 +249,25 @@ class _UpcomingChip extends StatelessWidget {
 
 /// Panggung animasi tower crane yang tiangnya diam di tempat sementara bagian
 /// atas (kabin chibi + lengan jib) berputar kanan-kiri pada poros menara sambil
-/// menaik-turunkan peti "UMKM" lewat kabel dan memunculkan pop-up status.
+/// menaik-turunkan peti lewat kabel dan memunculkan pop-up status.
 class _ChibiCraneStage extends StatefulWidget {
-  const _ChibiCraneStage();
+  const _ChibiCraneStage({
+    required this.crateLabel,
+    required this.popupMessages,
+    required this.dialogTitle,
+    required this.dialogSubtitle,
+    required this.dialogDescription,
+    required this.dialogFeatures,
+    required this.dialogAction,
+  });
+
+  final String crateLabel;
+  final List<String> popupMessages;
+  final String dialogTitle;
+  final String dialogSubtitle;
+  final String dialogDescription;
+  final List<({IconData icon, String label})> dialogFeatures;
+  final MascotAction dialogAction;
 
   @override
   State<_ChibiCraneStage> createState() => _ChibiCraneStageState();
@@ -188,13 +278,6 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
   late final AnimationController _controller;
   int _cycleCount = 0;
   double _lastValue = 0;
-
-  static const _popupMessages = [
-    'Angkat etalase UMKM dulu...',
-    'Putar ke rak sebelah kanan!',
-    'Menyusun katalog usaha alumni',
-    'Ketuk crane untuk info fitur',
-  ];
 
   @override
   void initState() {
@@ -227,32 +310,25 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: const MascotDialogTitle(
-          title: 'UMKM PAMAS',
-          subtitle: 'Masih dalam tahap penyusunan',
-          action: MascotAction.umkm,
+        title: MascotDialogTitle(
+          title: widget.dialogTitle,
+          subtitle: widget.dialogSubtitle,
+          action: widget.dialogAction,
           mascotSize: 50,
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Sebentar lagi alumni dan mitra PAMAS bisa menampilkan profil '
-              'usaha, foto produk, kisaran harga, hingga tautan WhatsApp '
-              'penjual langsung di sini.',
-              style: bodyMutedStyle(size: 13),
-            ),
+            Text(widget.dialogDescription, style: bodyMutedStyle(size: 13)),
             const SizedBox(height: 12),
-            const _UpcomingChip(
-              icon: Icons.storefront_rounded,
-              label: 'Direktori Usaha Alumni & Mitra',
-            ),
-            const SizedBox(height: 6),
-            const _UpcomingChip(
-              icon: Icons.chat_rounded,
-              label: 'Pesan Langsung via WhatsApp',
-            ),
+            for (var i = 0; i < widget.dialogFeatures.length; i++) ...[
+              if (i > 0) const SizedBox(height: 6),
+              _UpcomingChip(
+                icon: widget.dialogFeatures[i].icon,
+                label: widget.dialogFeatures[i].label,
+              ),
+            ],
           ],
         ),
         actions: [
@@ -372,8 +448,10 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
                         (1.0 - math.cos(yaw).abs()).clamp(0.0, 1.0);
 
                     final showPopup = t >= 0.44 && t <= 0.72;
-                    final popupMsg =
-                        _popupMessages[_cycleCount % _popupMessages.length];
+                    final messages = widget.popupMessages;
+                    final popupMsg = messages.isEmpty
+                        ? ''
+                        : messages[_cycleCount % messages.length];
                     final beaconAlpha =
                         0.22 + 0.55 * (0.5 + 0.5 * math.sin(t * math.pi * 14));
                     final gearAngle = t * math.pi * 4;
@@ -482,7 +560,7 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
                             ),
                           ),
                         ),
-                        // Kabel hoist naik-turun + peti "UMKM" berayun mengikuti putaran lengan.
+                        // Kabel hoist naik-turun + peti berayun mengikuti putaran lengan.
                         Positioned.fill(
                           child: CustomPaint(
                             painter: _TowerHoistPainter(
@@ -490,6 +568,7 @@ class _ChibiCraneStageState extends State<_ChibiCraneStage>
                               railY: railY,
                               cableLength: cableLen,
                               swayAngle: swayAngle,
+                              crateLabel: widget.crateLabel,
                             ),
                           ),
                         ),
@@ -647,12 +726,14 @@ class _TowerHoistPainter extends CustomPainter {
     required this.railY,
     required this.cableLength,
     required this.swayAngle,
+    required this.crateLabel,
   });
 
   final double trolleyX;
   final double railY;
   final double cableLength;
   final double swayAngle;
+  final String crateLabel;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -706,9 +787,9 @@ class _TowerHoistPainter extends CustomPainter {
     );
 
     final tp = TextPainter(
-      text: const TextSpan(
-        text: 'UMKM',
-        style: TextStyle(
+      text: TextSpan(
+        text: crateLabel,
+        style: const TextStyle(
           fontSize: 8.5,
           fontWeight: FontWeight.w800,
           color: Color(0xFF291D0E),
@@ -727,7 +808,8 @@ class _TowerHoistPainter extends CustomPainter {
       old.trolleyX != trolleyX ||
       old.railY != railY ||
       old.cableLength != cableLength ||
-      old.swayAngle != swayAngle;
+      old.swayAngle != swayAngle ||
+      old.crateLabel != crateLabel;
 }
 
 class _HazardStripePainter extends CustomPainter {

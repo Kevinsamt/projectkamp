@@ -105,9 +105,15 @@ class _RootViewState extends State<_RootView> {
   }
 
   void _handleStoreChange() {
+    if (!mounted) return;
     final nextId = _currentModeratorId();
-    if (nextId != _moderatorId && mounted) {
-      setState(() => _moderatorId = nextId);
+    final hasUser = widget.store.currentUser != null;
+    final shouldEnterPortal = _entry == null && hasUser;
+    if (nextId != _moderatorId || shouldEnterPortal) {
+      setState(() {
+        _moderatorId = nextId;
+        if (shouldEnterPortal) _entry = PortalEntry.beranda;
+      });
     }
   }
 

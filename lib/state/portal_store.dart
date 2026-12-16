@@ -200,28 +200,54 @@ class PortalStore extends ChangeNotifier {
       await _sessionStorage.clear().catchError((_) {});
       return;
     }
-    PortalUser user = saved.user;
-    try {
-      final me = await api.fetchMe(saved.token);
-      if (me.unauthorized || me.user == null) {
-        await _sessionStorage.clear().catchError((_) {});
-        return;
-      }
-      user = me.user!;
-    } on Object {
-      // Server tidak terjangkau (mis. HP sedang offline): tetap masuk dengan
-      // data terakhir; server menolak sendiri bila sesinya sudah tidak sah.
-    }
-    if (_currentUser != null) return; // sudah login lewat layar Masuk
+
+    // Pulihkan sesi lokal seketika agar reload web tidak sempat menampilkan
+    // layar tamu/login, lalu validasi token di latar ke /api/auth/me.
     _authToken = saved.token;
     _scheduleExpiry(saved.expiresAt);
-    final idx = _users.indexWhere((u) => u.id == user.id);
-    if (idx >= 0) {
-      _users[idx] = user;
+    final savedIdx = _users.indexWhere((u) => u.id == saved!.user.id);
+    if (savedIdx >= 0) {
+      _users[savedIdx] = saved.user;
     } else {
-      _users.add(user);
+      _users.add(saved.user);
     }
-    signIn(user);
+    signIn(saved.user);
+
+    try {
+      final me = await api.fetchMe(saved.token);
+      if (_disposed) return;
+      if (me.unauthorized || me.user == null) {
+        if (_authToken == saved.token) {
+          signOut();
+        }
+        return;
+      }
+      final fresh = me.user!;
+      if (_authToken == saved.token) {
+        final idx = _users.indexWhere((u) => u.id == fresh.id);
+        if (idx >= 0) {
+          _users[idx] = fresh;
+        } else {
+          _users.add(fresh);
+        }
+        _currentUser = fresh;
+        _resetPersonalData(fresh);
+        unawaited(
+          _sessionStorage
+              .save(
+                StoredSession(
+                  token: saved.token,
+                  user: fresh,
+                  expiresAt: saved.expiresAt,
+                ),
+              )
+              .catchError((_) {}),
+        );
+        notifyListeners();
+      }
+    } on Object {
+      // Server tidak terjangkau sementara: pertahankan sesi lokal.
+    }
   }
 
   void _startRealtime() {
