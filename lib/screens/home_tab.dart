@@ -13,11 +13,17 @@ import 'package:sambung_app/widgets/portal_widgets.dart';
 class HomeTab extends StatelessWidget {
   const HomeTab({
     required this.onNavigateTab,
+    this.onOpenLamaran,
+    this.onOpenPelatihan,
+    this.onOpenUmkm,
     this.showTopBar = true,
     super.key,
   });
 
   final ValueChanged<int> onNavigateTab;
+  final VoidCallback? onOpenLamaran;
+  final VoidCallback? onOpenPelatihan;
+  final VoidCallback? onOpenUmkm;
   final bool showTopBar;
 
   @override
@@ -30,6 +36,14 @@ class HomeTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Composer(onJobsTap: () => onNavigateTab(1)),
+        if (!isDesktop) ...[
+          const SizedBox(height: 12),
+          _QuickNavStrip(
+            onLamaranTap: onOpenLamaran ?? () => onNavigateTab(2),
+            onPelatihanTap: onOpenPelatihan ?? () => onNavigateTab(3),
+            onUmkmTap: onOpenUmkm ?? () => onNavigateTab(4),
+          ),
+        ],
         const SizedBox(height: 18),
         Row(
           children: [
@@ -430,6 +444,98 @@ class _SidebarStatRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _QuickNavStrip extends StatelessWidget {
+  const _QuickNavStrip({
+    this.onLamaranTap,
+    this.onPelatihanTap,
+    this.onUmkmTap,
+  });
+
+  final VoidCallback? onLamaranTap;
+  final VoidCallback? onPelatihanTap;
+  final VoidCallback? onUmkmTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (
+        key: const Key('quick-nav-lamaran'),
+        icon: Icons.description_outlined,
+        label: 'Lamaran',
+        color: AppColors.brand,
+        bg: AppColors.brandSoft,
+        onTap: onLamaranTap,
+      ),
+      (
+        key: const Key('quick-nav-pelatihan'),
+        icon: Icons.menu_book_outlined,
+        label: 'Pelatihan',
+        color: AppColors.teal,
+        bg: AppColors.tealSoft,
+        onTap: onPelatihanTap,
+      ),
+      (
+        key: const Key('quick-nav-umkm'),
+        icon: Icons.storefront_outlined,
+        label: 'UMKM',
+        color: AppColors.amber,
+        bg: AppColors.amberSoft,
+        onTap: onUmkmTap,
+      ),
+    ];
+
+    return Row(
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: InkWell(
+              key: items[i].key,
+              onTap: items[i].onTap,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
+                decoration: portalCardDecoration(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: items[i].bg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        items[i].icon,
+                        size: 20,
+                        color: items[i].color,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      items[i].label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

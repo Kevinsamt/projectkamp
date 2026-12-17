@@ -127,7 +127,7 @@ void main() {
     expect(find.text('Dukung Usaha Alumni PAMAS'), findsOneWidget);
   });
 
-  testWidgets('Taskbar memuat tab Lamaran/Pelatihan/UMKM & navigasi UMKM', (
+  testWidgets('Navbar mobile ringkas 3 tab & pintasan Lamaran/Pelatihan/UMKM di Beranda', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(420, 900);
@@ -139,12 +139,16 @@ void main() {
     await tester.pumpWidget(SambungApp(store: store, showLanding: false));
     await tester.pumpAndSettle();
 
-    // Lamaran/Pelatihan/UMKM kini jadi tab di taskbar, bukan shortcut di beranda.
-    expect(find.text('Lamaran'), findsOneWidget);
-    expect(find.text('Pelatihan'), findsOneWidget);
-    expect(find.text('UMKM'), findsOneWidget);
+    // Navbar bawah mobile tetap ringkas 3 tab (Beranda, Lowongan, Profil);
+    // Lamaran/Pelatihan/UMKM tampil sebagai strip pintasan di bawah postingan.
+    expect(find.text('Beranda'), findsOneWidget);
+    expect(find.text('Lowongan'), findsOneWidget);
+    expect(find.text('Profil'), findsOneWidget);
+    expect(find.byKey(const Key('quick-nav-lamaran')), findsOneWidget);
+    expect(find.byKey(const Key('quick-nav-pelatihan')), findsOneWidget);
+    expect(find.byKey(const Key('quick-nav-umkm')), findsOneWidget);
 
-    await tester.tap(find.text('UMKM'));
+    await tester.tap(find.byKey(const Key('quick-nav-umkm')));
     await tester.pumpAndSettle();
     expect(find.text('Etalase UMKM Segera Hadir'), findsOneWidget);
   });

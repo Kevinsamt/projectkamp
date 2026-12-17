@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -370,26 +370,43 @@ class PortalTopBar extends StatelessWidget {
             ],
           );
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
+    final topInset = MediaQuery.paddingOf(context).top;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(height: 2.5, color: AppColors.brand),
-          PortalPageFrame(
-            padding: EdgeInsets.fromLTRB(16, 10, 12, bottom == null ? 10 : 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                barRow,
-                if (bottom != null) ...[const SizedBox(height: 10), bottom!],
-              ],
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(bottom: BorderSide(color: AppColors.border)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (topInset > 0)
+              SizedBox(height: topInset)
+            else
+              Container(height: 2.5, color: AppColors.brand),
+            PortalPageFrame(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                topInset > 0 ? 8 : 10,
+                12,
+                bottom == null ? 10 : 14,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  barRow,
+                  if (bottom != null) ...[const SizedBox(height: 10), bottom!],
+                ],
+              ),
             ),
-          ),
-        ],
+            if (topInset > 0) Container(height: 2, color: AppColors.brand),
+          ],
+        ),
       ),
     );
   }

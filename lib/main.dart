@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/about_pamas_page.dart';
@@ -21,6 +22,16 @@ import 'package:sambung_app/widgets/portal_widgets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      statusBarBrightness: Brightness.light,
+      systemNavigationBarColor: Colors.white,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
+  );
   // Batasi cache dekode gambar agar tab browser/HP tidak boros RAM.
   PaintingBinding.instance.imageCache
     ..maximumSize = 100
@@ -380,6 +391,87 @@ class _PortalShellState extends State<PortalShell> {
     (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
   ];
 
+  void _openSubpage({
+    required String title,
+    required Widget Function(BuildContext, PortalStore, PortalUser?) builder,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => Builder(
+          builder: (innerCtx) {
+            final store = PortalScope.of(innerCtx);
+            return Scaffold(
+              backgroundColor: AppColors.background,
+              appBar: AppBar(
+                backgroundColor: AppColors.surface,
+                surfaceTintColor: Colors.transparent,
+                title: Text(title, style: headingStyle(18)),
+                bottom: const PreferredSize(
+                  preferredSize: Size.fromHeight(1),
+                  child: Divider(height: 1, color: AppColors.divider),
+                ),
+              ),
+              body: builder(innerCtx, store, store.currentUser),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openLamaran() => _openSubpage(
+    title: 'Lamaran Saya',
+    builder: (ctx, store, user) => user == null
+        ? const GuestPrompt(
+            title: 'Lamaran Saya',
+            message:
+                'Masuk untuk mengirim lamaran dan memantau progres seleksi.',
+            icon: Icons.description_outlined,
+          )
+        : ApplicationsTab(
+            applications: store.applications,
+            onBrowseJobs: () {
+              Navigator.of(ctx).pop();
+              _selectTab(1);
+            },
+            onOpenJob: (job) => openJobDetailPage(
+              context: ctx,
+              job: job,
+              savedJobIds: store.savedJobIds,
+              appliedJobIds: store.appliedJobIds,
+              onToggleSave: _toggleSave,
+              onApplyJob: _applyJob,
+            ),
+          ),
+  );
+
+  void _openPelatihan() => _openSubpage(
+    title: 'Pelatihan',
+    builder: (ctx, store, user) => user == null
+        ? const GuestPrompt(
+            title: 'Pelatihan',
+            message:
+                'Masuk sebagai anggota PAMAS untuk melihat pelatihan & '
+                'kelas yang tersedia.',
+            icon: Icons.menu_book_outlined,
+          )
+        : TrainingTab(trainings: store.trainings),
+  );
+
+  void _openUmkm() => _openSubpage(
+    title: 'UMKM PAMAS',
+    builder: (_, _, _) => const UmkmTab(),
+  );
+
+  void _openTabOrSubpage(int index, {required bool isDesktop}) {
+    if (!isDesktop) {
+      if (index == 2) return _openLamaran();
+      if (index == 3) return _openPelatihan();
+      if (index == 4) return _openUmkm();
+    }
+    _selectTab(index);
+  }
+
   Widget _buildTab(
     int index, {
     required PortalStore store,
@@ -389,7 +481,13 @@ class _PortalShellState extends State<PortalShell> {
     required Set<String> appliedIds,
     required bool isDesktop,
   }) => switch (index) {
-    0 => HomeTab(showTopBar: !isDesktop, onNavigateTab: _selectTab),
+    0 => HomeTab(
+      showTopBar: !isDesktop,
+      onNavigateTab: (i) => _openTabOrSubpage(i, isDesktop: isDesktop),
+      onOpenLamaran: _openLamaran,
+      onOpenPelatihan: _openPelatihan,
+      onOpenUmkm: _openUmkm,
+    ),
     1 =>
       user == null
           ? const GuestPrompt(
@@ -534,7 +632,11 @@ class _PortalShellState extends State<PortalShell> {
         ),
       ],
     );
-    final body = SafeArea(child: content);
+    final body = SafeArea(
+      top: !isDesktop && _currentIndex != 0,
+      bottom: false,
+      child: content,
+    );
     return Scaffold(
       body: widget.onShowInfo == null
           ? body
@@ -604,7 +706,13 @@ class _PortalBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
-  static const _items = _PortalShellState._navTabs;
+  // Mobile bottom navbar hanya 3 menu utama agar lega dan tidak menabrak
+  // sudut layar / home indicator; Lamaran, Pelatihan & UMKM ada di pintasan Beranda.
+  static const _mobileItems = [
+    (index: 0, icon: Icons.home_outlined, active: Icons.home_rounded, label: 'Beranda'),
+    (index: 1, icon: Icons.work_outline_rounded, active: Icons.work_rounded, label: 'Lowongan'),
+    (index: 5, icon: Icons.person_outline_rounded, active: Icons.person_rounded, label: 'Profil'),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -615,56 +723,63 @@ class _PortalBottomNavBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 62,
-          child: Row(
-            children: [
-              for (var i = 0; i < _items.length; i++)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => onTap(i),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 4,
+        minimum: const EdgeInsets.only(bottom: 4),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: SizedBox(
+            height: 60,
+            child: Row(
+              children: [
+                for (final item in _mobileItems)
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => onTap(item.index),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: currentIndex == item.index
+                                  ? AppColors.brandSoft
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Icon(
+                              currentIndex == item.index
+                                  ? item.active
+                                  : item.icon,
+                              size: 22,
+                              color: currentIndex == item.index
+                                  ? AppColors.brand
+                                  : AppColors.textSecondary,
+                            ),
                           ),
-                          decoration: BoxDecoration(
-                            color: currentIndex == i
-                                ? AppColors.brandSoft
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(999),
+                          const SizedBox(height: 2),
+                          Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: currentIndex == item.index
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: currentIndex == item.index
+                                  ? AppColors.brand
+                                  : AppColors.textSecondary,
+                            ),
                           ),
-                          child: Icon(
-                            currentIndex == i ? _items[i].$2 : _items[i].$1,
-                            size: 22,
-                            color: currentIndex == i
-                                ? AppColors.brand
-                                : AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _items[i].$3,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: currentIndex == i
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: currentIndex == i
-                                ? AppColors.brand
-                                : AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

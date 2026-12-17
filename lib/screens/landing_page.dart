@@ -520,16 +520,19 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Colors.white,
         border: Border(
-          top: BorderSide(color: _brand, width: 3),
-          bottom: BorderSide(color: _line),
+          top: topInset > 0
+              ? BorderSide.none
+              : const BorderSide(color: _brand, width: 3),
+          bottom: BorderSide(color: topInset > 0 ? _brand : _line, width: topInset > 0 ? 2 : 1),
         ),
       ),
       child: _Bounded(
-        top: 14,
+        top: 14 + topInset,
         bottom: 14,
         child: Row(
           children: [

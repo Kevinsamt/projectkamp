@@ -183,6 +183,8 @@ class _AdminShellState extends State<AdminShell> {
 
     return Scaffold(
       body: SafeArea(
+        top: false,
+        bottom: false,
         child: Column(
           children: [
             PortalTopBar(
