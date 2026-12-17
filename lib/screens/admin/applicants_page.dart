@@ -7,10 +7,11 @@ import 'package:sambung_app/services/applicant_bundle.dart';
 import 'package:sambung_app/services/doc_picker.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
-import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Daftar pelamar per lowongan untuk admin & staff: lihat siapa yang melamar
-/// dan ubah status lamaran (status ikut terlihat oleh anggota di tab Lamaran).
+/// dan unduh berkasnya untuk dikirim ke perusahaan. Setelah itu perusahaan
+/// berkomunikasi langsung dengan pelamar; tahap lamaran (Review HR, Wawancara,
+/// Penawaran, hasil) dikonfirmasi pelamar sendiri, staff hanya memantau.
 class ApplicantsPage extends StatefulWidget {
   const ApplicantsPage({super.key});
 
@@ -19,8 +20,6 @@ class ApplicantsPage extends StatefulWidget {
 }
 
 class _ApplicantsPageState extends State<ApplicantsPage> {
-  static const _statuses = ['Terkirim', 'Ditinjau', 'Review HR'];
-
   late Future<List<JobApplicant>> _future;
 
   @override
@@ -33,39 +32,6 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
     setState(() {
       _future = PortalScope.read(context).fetchApplicants();
     });
-  }
-
-  Future<void> _setStatus(JobApplicant a, String status) async {
-    final store = PortalScope.read(context);
-    var ok = await store.updateApplicationStatus(
-      userId: a.userId,
-      jobId: a.jobId,
-      status: status,
-    );
-    // Server lambat kadang membuat permintaan time-out walau perubahan sudah
-    // tersimpan. Cek ulang ke server sebelum menyatakan gagal, supaya tidak
-    // keliru menampilkan "Gagal" padahal status sudah berubah.
-    List<JobApplicant>? fresh;
-    if (!ok) {
-      fresh = await store.fetchApplicants();
-      final match = fresh
-          .where((x) => x.userId == a.userId && x.jobId == a.jobId)
-          .cast<JobApplicant?>()
-          .firstWhere((_) => true, orElse: () => null);
-      if (match != null && match.status == status) ok = true;
-    }
-    if (!mounted) return;
-    showPortalSnackBar(
-      context,
-      ok ? 'Status lamaran diperbarui.' : 'Gagal memperbarui status.',
-    );
-    if (ok) {
-      if (fresh != null) {
-        setState(() => _future = Future.value(fresh));
-      } else {
-        _reload();
-      }
-    }
   }
 
   @override
@@ -136,12 +102,7 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
                       ),
                     ),
                     const Divider(height: 1, color: AppColors.divider),
-                    for (final a in list)
-                      _ApplicantTile(
-                        applicant: a,
-                        statuses: _statuses,
-                        onStatus: (st) => _setStatus(a, st),
-                      ),
+                    for (final a in list) _ApplicantTile(applicant: a),
                   ],
                 ),
               );
@@ -154,27 +115,15 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
 }
 
 class _ApplicantTile extends StatelessWidget {
-  const _ApplicantTile({
-    required this.applicant,
-    required this.statuses,
-    required this.onStatus,
-  });
+  const _ApplicantTile({required this.applicant});
 
   final JobApplicant applicant;
-  final List<String> statuses;
-  final ValueChanged<String> onStatus;
 
   @override
   Widget build(BuildContext context) {
     final a = applicant;
-    final locked =
-        a.stepIndex >= 2 ||
-        a.status == 'Wawancara' ||
-        a.status == 'Diterima' ||
-        a.status == 'Ditolak' ||
-        a.status == 'Tidak diterima';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -208,7 +157,10 @@ class _ApplicantTile extends StatelessWidget {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    _StatusChip(status: a.status),
+                    Tooltip(
+                      message: 'Tahap diperbarui oleh pelamar',
+                      child: _StatusChip(status: a.status),
+                    ),
                     if (a.appliedAt.isNotEmpty) ...[
                       const SizedBox(width: 8),
                       Text(a.appliedAt, style: bodyMutedStyle(size: 11.5)),
@@ -238,40 +190,6 @@ class _ApplicantTile extends StatelessWidget {
               ],
             ),
           ),
-          locked
-              ? const Tooltip(
-                  message: 'Tahap wawancara — terkunci',
-                  child: Padding(
-                    padding: EdgeInsets.all(10),
-                    child: Icon(Icons.lock_outline_rounded, size: 20),
-                  ),
-                )
-              : PopupMenuButton<String>(
-                  tooltip: 'Ubah status',
-                  icon: const Icon(Icons.more_vert_rounded, size: 20),
-                  onSelected: onStatus,
-                  itemBuilder: (_) => [
-                    for (final st in statuses)
-                      PopupMenuItem(
-                        value: st,
-                        child: Row(
-                          children: [
-                            Icon(
-                              st == a.status
-                                  ? Icons.radio_button_checked_rounded
-                                  : Icons.radio_button_unchecked_rounded,
-                              size: 18,
-                              color: st == a.status
-                                  ? AppColors.brand
-                                  : AppColors.textMuted,
-                            ),
-                            const SizedBox(width: 10),
-                            Text(st),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
         ],
       ),
     );
@@ -442,7 +360,8 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
 
       final certTitles = [
         for (final d in docs)
-          if (d.kind == UserDocumentKind.certificate && d.title.trim().isNotEmpty)
+          if (d.kind == UserDocumentKind.certificate &&
+              d.title.trim().isNotEmpty)
             d.title.trim(),
       ];
 
@@ -542,7 +461,10 @@ class _StatusChip extends StatelessWidget {
     final (bg, fg) = switch (status) {
       'Diterima' => (AppColors.emeraldSoft, AppColors.emerald),
       'Ditolak' => (AppColors.dangerSoft, AppColors.danger),
-      'Wawancara' || 'Ditinjau' => (AppColors.amberSoft, AppColors.amber),
+      'Wawancara' ||
+      'Penawaran' ||
+      'Ditinjau' ||
+      'Review HR' => (AppColors.amberSoft, AppColors.amber),
       _ => (AppColors.tagBg, AppColors.tagText),
     };
     return Container(

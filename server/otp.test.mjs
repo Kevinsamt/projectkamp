@@ -1623,44 +1623,103 @@ test('#3 sanitizeUserRecord menyimpan portofolio yang valid, membuang yang koson
   ]);
 });
 
-test('#4 pelamar: allApplications, ubah status (admin saja) + notifikasi anggota', async () => {
+test('#4 pelamar: allApplications; tahap lamaran dikonfirmasi anggota sendiri', async () => {
   const { PortalDataStore } = await import('./portal_data_store.mjs');
   const portal = new PortalDataStore({});
-  portal.jobs = [{ id: 'job-1', title: 'Developer', company: 'PT X' }];
-  portal.applyJob({ id: 'u-andi', status: 'active', role: 'anggota' }, 'job-1');
+  portal.jobs = [
+    { id: 'job-1', title: 'Developer', company: 'PT X' },
+    { id: 'job-2', title: 'Analis', company: 'PT Y' },
+  ];
+  const andi = { id: 'u-andi', status: 'active', role: 'anggota' };
+  portal.applyJob(andi, 'job-1');
+  portal.applyJob(andi, 'job-2');
 
   const all = portal.allApplications();
-  assert.equal(all.length, 1);
+  assert.equal(all.length, 2);
   assert.equal(all[0].userId, 'u-andi');
-  assert.equal(all[0].jobId, 'job-1');
   assert.equal(all[0].status, 'Terkirim');
 
-  // Anggota tidak boleh ubah status lewat jalur admin.
+  // Staff/admin tidak lagi mengubah status (komunikasi perusahaan <-> pelamar).
   assert.equal(
-    portal.setApplicationStatus({ id: 'u-andi', role: 'anggota' }, 'u-andi', 'job-1', 'Ditinjau').error,
+    portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-1', 'Review HR').error,
+    'member_managed',
+  );
+  assert.equal(
+    portal.setApplicationStatus({ id: 's', role: 'staff' }, 'u-andi', 'job-1', 'Review HR').error,
+    'member_managed',
+  );
+  assert.equal(
+    portal.setApplicationStatus({ id: 'u-andi', role: 'anggota' }, 'u-andi', 'job-1', 'Review HR').error,
     'forbidden',
   );
-  // Admin boleh set tahap tinjauan; status berubah & anggota dapat notifikasi.
-  const r = portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-1', 'Ditinjau');
-  assert.equal(r.ok, true);
-  const snap = portal.snapshotFor({ id: 'u-andi' });
-  assert.equal(snap.applications[0].status, 'Ditinjau');
-  assert.ok(snap.notifications.some((n) => /Ditinjau/.test(n.message)));
-  // Staff juga boleh (tahap Review HR).
+  // Staff tidak bisa memakai jalur anggota.
   assert.equal(
-    portal.setApplicationStatus({ id: 's', role: 'staff' }, 'u-andi', 'job-1', 'Review HR').ok,
-    true,
+    portal.updateMyApplicationStatus({ id: 's', role: 'staff' }, 'job-1', 'Review HR').error,
+    'forbidden',
   );
-  // Status tahap lanjut (mis. "Diterima") tak bisa diset lewat jalur admin ini.
-  assert.equal(
-    portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-1', 'Diterima').error,
-    'interview_locked',
-  );
-  // Lamaran tak ada -> not_found.
-  assert.equal(
-    portal.setApplicationStatus({ id: 'adm', role: 'admin' }, 'u-andi', 'job-999', 'Ditinjau').error,
-    'not_found',
-  );
+
+  const stage = (jobId) =>
+    portal.snapshotFor({ id: 'u-andi' }).applications.find((a) => a.job.id === jobId);
+  // Anggota maju tahap demi tahap; tahap boleh dilompati, tapi tidak mundur.
+  assert.equal(portal.updateMyApplicationStatus(andi, 'job-1', 'Review HR').application.stepIndex, 1);
+  assert.equal(portal.updateMyApplicationStatus(andi, 'job-1', 'Terkirim').error, 'invalid_status');
+  assert.equal(portal.updateMyApplicationStatus(andi, 'job-1', 'Review HR').error, 'invalid_status');
+  assert.equal(portal.updateMyApplicationStatus(andi, 'job-1', 'Penawaran').application.stepIndex, 3);
+  assert.equal(stage('job-1').status, 'Penawaran');
+  // "Diterima" baru boleh setelah wawancara/penawaran.
+  assert.equal(portal.updateMyApplicationStatus(andi, 'job-2', 'Diterima').error, 'invalid_status');
+  assert.equal(portal.updateMyApplicationStatus(andi, 'job-1', 'Diterima').application.status, 'Diterima');
+  // Hasil akhir mengunci tahap.
+  assert.equal(portal.updateMyApplicationStatus(andi, 'job-1', 'Penawaran').error, 'final');
+  // Tidak lolos bisa di tahap mana pun; progres berhenti di tahap terakhir.
+  portal.updateMyApplicationStatus(andi, 'job-2', 'Review HR');
+  const rejected = portal.updateMyApplicationStatus(andi, 'job-2', 'Tidak diterima').application;
+  assert.equal(rejected.status, 'Ditolak');
+  assert.equal(rejected.stepIndex, 1);
+  assert.equal(portal.updateMyApplicationStatus(andi, 'job-404', 'Review HR').error, 'not_found');
+  assert.equal(portal.updateMyApplicationStatus(andi, 'job-2', 'Lolos?').error, 'final');
+});
+
+test('#4 endpoint tahap lamaran: anggota lewat PATCH /api/jobs/:id/application-status', async () => {
+  const { UserStore, DEMO_USERS } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+  const users = new UserStore({ initialUsers: DEMO_USERS.map((u) => ({ ...u })) });
+  const portal = new PortalDataStore({});
+  portal.jobs = [{ id: 'job-1', title: 'Dev', company: 'X' }];
+  portal.applyJob({ id: 'u-andi', status: 'active', role: 'anggota' }, 'job-1');
+  const andiToken = users.issueSession('u-andi').token;
+  const adminToken = users.issueSession('u-admin').token;
+  const server = createApp(CONFIG, { userStore: users, portalStore: portal });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const patch = (token, status) =>
+    fetch(`${base}/api/jobs/job-1/application-status`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ status }),
+    });
+  try {
+    assert.equal((await patch(null, 'Wawancara')).status, 401);
+    assert.equal((await patch(adminToken, 'Wawancara')).status, 403);
+    const ok = await patch(andiToken, 'Wawancara');
+    assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).application.stepIndex, 2);
+    assert.equal((await patch(andiToken, 'Review HR')).status, 409);
+    // Jalur staff lama ditolak.
+    const staffRes = await fetch(`${base}/api/applications/status`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ userId: 'u-andi', jobId: 'job-1', status: 'Review HR' }),
+    });
+    assert.equal(staffRes.status, 409);
+    assert.equal((await staffRes.json()).error, 'member_managed');
+  } finally {
+    server.close();
+  }
 });
 
 test('#4 endpoint /api/applications & status butuh admin/staff (tanpa token -> 403)', async () => {
@@ -1686,7 +1745,7 @@ test('broadcast tidak error saat ada klien SSE & status disiarkan (now default)'
   const portal = new PortalDataStore({});
   portal.jobs = [{ id: 'job-1', title: 'Dev', company: 'X' }];
   portal.applyJob({ id: 'u-andi', status: 'active', role: 'anggota' }, 'job-1');
-  const adminToken = users.issueSession('u-admin').token;
+  const andiToken = users.issueSession('u-andi').token;
 
   const server = createApp(CONFIG, { userStore: users, portalStore: portal });
   server.listen(0, '127.0.0.1');
@@ -1710,13 +1769,13 @@ test('broadcast tidak error saat ada klien SSE & status disiarkan (now default)'
     })();
     await new Promise((r) => setTimeout(r, 50));
 
-    const res = await fetch(`${base}/api/applications/status`, {
-      method: 'POST',
+    const res = await fetch(`${base}/api/jobs/job-1/application-status`, {
+      method: 'PATCH',
       headers: {
         'content-type': 'application/json',
-        authorization: `Bearer ${adminToken}`,
+        authorization: `Bearer ${andiToken}`,
       },
-      body: JSON.stringify({ userId: 'u-andi', jobId: 'job-1', status: 'Ditinjau' }),
+      body: JSON.stringify({ status: 'Review HR' }),
     });
     assert.equal(res.status, 200); // bukan 500
     await Promise.race([

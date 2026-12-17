@@ -882,27 +882,6 @@ class UserApiService {
     ];
   }
 
-  /// Admin/staff mengubah status lamaran seorang anggota.
-  Future<bool> setApplicationStatus(
-    String token, {
-    required String userId,
-    required String jobId,
-    required String status,
-  }) async {
-    final res = await _client
-        .post(
-          Uri.parse('$_baseUrl/applications/status'),
-          headers: _headers(token),
-          body: jsonEncode({
-            'userId': userId,
-            'jobId': jobId,
-            'status': status,
-          }),
-        )
-        .timeout(_timeout);
-    return res.statusCode == 200;
-  }
-
   FeedPost? _parsePostResponse(http.Response res, int expectedStatus) {
     if (res.statusCode != expectedStatus) return null;
     final decoded = jsonDecode(res.body);

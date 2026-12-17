@@ -3,6 +3,11 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+/** Tahap lamaran yang dikonfirmasi pelamar, berurutan (indeks = stepIndex). */
+export const APPLICATION_STAGES = ['Terkirim', 'Review HR', 'Wawancara', 'Penawaran'];
+/** Hasil akhir lamaran; setelah ini tahap tidak bisa diubah lagi. */
+const FINAL_APPLICATION_STATUSES = ['Diterima', 'Ditolak'];
+
 export const DEMO_JOBS = [
   {
     id: 'job-1',
@@ -1563,29 +1568,42 @@ export class PortalDataStore {
     return { ok: true, cancellation: this.cancellations[0] };
   }
 
+  /**
+   * Anggota sendiri yang mengonfirmasi tahap lamarannya (Review HR ->
+   * Wawancara -> Penawaran) beserta hasil akhirnya. Setelah berkas dikirim
+   * staff ke perusahaan, komunikasi berlangsung antara perusahaan & pelamar,
+   * jadi staff/admin tidak lagi mengubah status.
+   */
   updateMyApplicationStatus(actor, jobId, status) {
     if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
     const applications = this.applicationsByUser[actor.id] ?? [];
     const index = applications.findIndex((application) => application.job?.id === jobId);
     if (index < 0) return { error: 'not_found' };
     const current = applications[index];
+    if (FINAL_APPLICATION_STATUSES.includes(current.status)) {
+      return { error: 'final' };
+    }
+    const step = Number(current.stepIndex ?? 0);
     const clean = String(status || '').trim();
-    if (clean === 'Wawancara') {
-      if (Number(current.stepIndex ?? 0) < 1) return { error: 'invalid_status' };
-      applications[index] = { ...current, status: 'Wawancara', stepIndex: 2 };
-    } else if (clean === 'Diterima' || clean === 'Tidak diterima' || clean === 'Ditolak') {
-      if (Number(current.stepIndex ?? 0) < 2) return { error: 'invalid_status' };
-      applications[index] = {
-        ...current,
-        status: clean === 'Tidak diterima' ? 'Ditolak' : clean,
-        stepIndex: 3,
-      };
+    const target = APPLICATION_STAGES.indexOf(clean);
+    let next;
+    if (target >= 0) {
+      // Hanya maju; tahap boleh dilompati (mis. langsung dipanggil wawancara).
+      if (target <= step) return { error: 'invalid_status' };
+      next = { ...current, status: clean, stepIndex: target };
+    } else if (clean === 'Diterima') {
+      if (step < 2) return { error: 'invalid_status' };
+      next = { ...current, status: 'Diterima', stepIndex: 3 };
+    } else if (clean === 'Tidak diterima' || clean === 'Ditolak') {
+      // Bisa tidak lolos di tahap mana pun; progres berhenti di tahap terakhir.
+      next = { ...current, status: 'Ditolak', stepIndex: step };
     } else {
       return { error: 'invalid_status' };
     }
+    applications[index] = next;
     this.applicationsByUser[actor.id] = [...applications];
     this._save();
-    return { application: applications[index] };
+    return { application: next };
   }
 
   /** Semua lamaran lintas anggota (untuk admin/staff). */
@@ -1611,39 +1629,15 @@ export class PortalDataStore {
     return out;
   }
 
-  /** Admin/staff mengubah status lamaran seorang anggota; anggota diberi tahu. */
-  setApplicationStatus(actor, userId, jobId, status) {
+  /**
+   * Dulu admin/staff mengubah status lamaran. Kini tahap lamaran dikonfirmasi
+   * anggota sendiri (lihat updateMyApplicationStatus), jadi jalur ini ditolak.
+   */
+  setApplicationStatus(actor) {
     if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
       return { error: 'forbidden' };
     }
-    const clean = String(status || '').trim().slice(0, 40);
-    if (!clean) return { error: 'invalid_fields' };
-    if (!['Terkirim', 'Ditinjau', 'Review HR'].includes(clean)) {
-      return { error: 'interview_locked' };
-    }
-    const apps = this.applicationsByUser[String(userId || '')];
-    if (!apps) return { error: 'not_found' };
-    const idx = apps.findIndex((a) => a.job?.id === jobId);
-    if (idx < 0) return { error: 'not_found' };
-    if (Number(apps[idx].stepIndex ?? 0) >= 2) {
-      return { error: 'interview_locked' };
-    }
-    if (apps[idx].status !== clean) {
-      apps[idx] = {
-        ...apps[idx],
-        status: clean,
-        stepIndex: clean === 'Terkirim' ? 0 : 1,
-      };
-      this._notify(
-        String(userId),
-        'moderation',
-        `Status lamaranmu untuk "${apps[idx].job?.title ?? 'lowongan'}" ` +
-          `diperbarui: ${clean}.`,
-        { jobId },
-      );
-      this._save();
-    }
-    return { ok: true, application: apps[idx] };
+    return { error: 'member_managed' };
   }
 
   /// Catat satu aktivitas sistem untuk panel log admin (#7.2).

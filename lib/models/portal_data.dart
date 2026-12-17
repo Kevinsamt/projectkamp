@@ -1830,6 +1830,11 @@ class JobApplicant {
   );
 }
 
+/// Tahap lamaran yang dikonfirmasi pelamar sendiri (indeks = `stepIndex`).
+/// Setelah staff mengirim berkas ke perusahaan, perusahaan berkomunikasi
+/// langsung dengan pelamar; staff/admin tidak lagi mengubah status.
+const applicationStages = ['Terkirim', 'Review HR', 'Wawancara', 'Penawaran'];
+
 class ApplicationItem {
   const ApplicationItem({
     required this.job,
@@ -1850,6 +1855,9 @@ class ApplicationItem {
   final String coverLetterName;
 
   bool get hasCoverLetter => coverLetterName.isNotEmpty;
+
+  /// Hasil akhir (diterima / tidak diterima): tahap tidak bisa diubah lagi.
+  bool get isFinal => status == 'Diterima' || status == 'Ditolak';
 
   factory ApplicationItem.fromJson(Map<String, dynamic> json) =>
       ApplicationItem(

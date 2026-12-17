@@ -865,41 +865,49 @@ class PortalStore extends ChangeNotifier {
     return ok;
   }
 
-  Future<bool> updateMyApplicationStatus(String jobId, String status) async {
-    ApplicationItem? application;
-    for (final item in applications) {
-      if (item.job.id == jobId) {
-        application = item;
-        break;
-      }
+  /// Pelamar mengonfirmasi tahap lamarannya sendiri: maju ke tahap
+  /// [applicationStages] berikutnya (boleh melompati), "Diterima" setelah
+  /// wawancara, atau "Tidak diterima" di tahap mana pun. Mengembalikan pesan
+  /// galat, atau `null` bila berhasil.
+  Future<String?> updateMyApplicationStatus(String jobId, String status) async {
+    final index = applications.indexWhere((item) => item.job.id == jobId);
+    if (index < 0) return 'Lamaran tidak ditemukan.';
+    final application = applications[index];
+    if (application.isFinal) return 'Hasil lamaran ini sudah final.';
+    final step = application.stepIndex;
+    final target = applicationStages.indexOf(status);
+    final ({String status, int step})? next;
+    if (target >= 0) {
+      next = target > step ? (status: status, step: target) : null;
+    } else if (status == 'Diterima') {
+      next = step >= 2 ? (status: 'Diterima', step: 3) : null;
+    } else if (status == 'Tidak diterima' || status == 'Ditolak') {
+      next = (status: 'Ditolak', step: step);
+    } else {
+      next = null;
     }
-    if (application == null) return false;
-    final allowed = status == 'Wawancara'
-        ? application.stepIndex >= 1
-        : (status == 'Diterima' ||
-              status == 'Tidak diterima' ||
-              status == 'Ditolak')
-        ? application.stepIndex >= 2
-        : false;
-    if (!allowed) return false;
+    if (next == null) return 'Tahap ini tidak bisa dipilih.';
+
     final api = userApi;
     final token = _authToken;
-    if (api == null || token == null) {
-      final index = applications.indexWhere((item) => item.job.id == jobId);
-      if (index < 0) return false;
-      applications[index] = ApplicationItem(
+    if (api != null && token != null) {
+      final ok = await api.updateMyApplicationStatus(token, jobId, status);
+      if (!ok) return 'Gagal memperbarui tahap lamaran. Coba lagi.';
+    }
+    final i = applications.indexWhere((item) => item.job.id == jobId);
+    if (i >= 0) {
+      applications[i] = ApplicationItem(
         job: application.job,
-        status: status,
+        status: next.status,
         appliedAt: application.appliedAt,
-        stepIndex: status == 'Wawancara' ? 2 : 3,
+        stepIndex: next.step,
         appliedAtMs: application.appliedAtMs,
+        coverLetterName: application.coverLetterName,
       );
       notifyListeners();
-      return true;
     }
-    final ok = await api.updateMyApplicationStatus(token, jobId, status);
-    if (ok) await refreshPortalFromServer();
-    return ok;
+    if (api != null && token != null) unawaited(refreshPortalFromServer());
+    return null;
   }
 
   // ------------------------------------------------------------ Lowongan
@@ -2414,31 +2422,6 @@ class PortalStore extends ChangeNotifier {
       return await api.fetchApplications(token);
     } on Object {
       return const [];
-    }
-  }
-
-  /// Ubah status lamaran seorang anggota. Mengembalikan `true` bila berhasil.
-  Future<bool> updateApplicationStatus({
-    required String userId,
-    required String jobId,
-    required String status,
-  }) async {
-    final api = userApi;
-    final token = _authToken;
-    if (api == null || token == null || !(_currentUser?.canModerate ?? false)) {
-      return false;
-    }
-    try {
-      final ok = await api.setApplicationStatus(
-        token,
-        userId: userId,
-        jobId: jobId,
-        status: status,
-      );
-      if (ok) notifyListeners();
-      return ok;
-    } on Object {
-      return false;
     }
   }
 

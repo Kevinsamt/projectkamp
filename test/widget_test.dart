@@ -1701,4 +1701,69 @@ void main() {
     await _submitPasswordLogin(tester, password: 'SandiBaru123');
     expect(store.currentUser?.id, 'u-andi');
   });
+
+  testWidgets(
+    'Lamaran: tahap jadi tombol yang dikonfirmasi pelamar, bukan staff',
+    (tester) async {
+      _usePhoneSize(tester);
+      final store = PortalStore();
+      addTearDown(store.dispose);
+      await tester.pumpWidget(SambungApp(store: store));
+      await _loginWithGoogle(tester);
+      // Demo: Andi punya satu lamaran di tahap Review HR.
+      final app = store.applications.single;
+      final jobId = app.job.id;
+      expect(app.stepIndex, 1);
+
+      await tester.tap(find.byKey(const Key('quick-nav-lamaran')));
+      await tester.pumpAndSettle();
+      // Tahap yang sudah lewat tidak bisa diketuk; belum ada "Diterima"
+      // sebelum wawancara.
+      for (final done in [0, 1]) {
+        expect(
+          find.descendant(
+            of: find.byKey(Key('application-stage-$jobId-$done')),
+            matching: find.byType(InkWell),
+          ),
+          findsNothing,
+        );
+      }
+      expect(find.byKey(Key('application-accepted-$jobId')), findsNothing);
+
+      // Ketuk tahap "Wawancara" → konfirmasi 2 langkah → tersimpan.
+      await tester.tap(find.byKey(Key('application-stage-$jobId-2')));
+      await tester.pumpAndSettle();
+      expect(find.text('Masuk tahap wawancara?'), findsOneWidget);
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pump();
+      await tester.tap(find.text('Ya, Tandai Wawancara'));
+      await tester.pumpAndSettle();
+      expect(store.applications.single.status, 'Wawancara');
+      expect(store.applications.single.stepIndex, 2);
+
+      // Setelah wawancara boleh menandai diterima; hasil akhir mengunci tahap.
+      await tester.tap(find.byKey(Key('application-accepted-$jobId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pump();
+      await tester.tap(find.text('Ya, Sudah Diterima'));
+      await tester.pumpAndSettle();
+      expect(store.applications.single.status, 'Diterima');
+      expect(find.byKey(Key('application-rejected-$jobId')), findsNothing);
+      expect(
+        await store.updateMyApplicationStatus(jobId, 'Penawaran'),
+        isNotNull,
+      );
+
+      // Tahap tidak bisa mundur.
+      expect(
+        await store.updateMyApplicationStatus(jobId, 'Terkirim'),
+        isNotNull,
+      );
+    },
+  );
 }

@@ -878,6 +878,17 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         broadcastEvent('portal');
         return send(res, 201, result);
       }
+      if (parts.length === 2 && parts[1] === 'application-status' && req.method === 'PATCH') {
+        // Pelamar sendiri yang mengonfirmasi tahap lamarannya.
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const body = await readJson(req, 4 * 1024).catch(() => ({}));
+        const result = portal.updateMyApplicationStatus(actor, jobId, body?.status);
+        if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        if (result.error) return send(res, 409, { error: result.error });
+        broadcastEvent('portal');
+        return send(res, 200, { application: result.application });
+      }
       if (parts.length === 2 && parts[1] === 'withdraw' && req.method === 'POST') {
         if (!actor) return send(res, 401, { error: 'unauthorized' });
         const body = await readJson(req, 8 * 1024).catch(() => ({}));
@@ -1108,19 +1119,9 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
         return send(res, 403, { error: 'forbidden' });
       }
-      const body = await readJson(req);
-      const result = portal.setApplicationStatus(
-        actor,
-        body.userId,
-        body.jobId,
-        body.status,
-      );
-      if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
-      if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
-      if (result.error === 'interview_locked') return send(res, 409, { error: 'interview_locked' });
-      if (result.error) return send(res, 400, { error: result.error });
-      broadcastEvent('portal');
-      return send(res, 200, { ok: true });
+      // Tahap lamaran kini dikonfirmasi pelamar sendiri; staff/admin cukup
+      // mengirim berkas ke perusahaan.
+      return send(res, 409, { error: 'member_managed' });
     }
 
     if (req.method === 'POST' && path === '/api/ai/chat') {
