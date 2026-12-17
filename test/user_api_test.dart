@@ -484,7 +484,12 @@ void main() {
       final mockClient = MockClient((req) async {
         requests.add('${req.method} ${req.url.path}');
         if (req.method == 'GET' && req.url.path == '/api/users') {
-          return http.Response(jsonEncode({'users': [adminJson]}), 200);
+          return http.Response(
+            jsonEncode({
+              'users': [adminJson],
+            }),
+            200,
+          );
         }
         if (req.method == 'POST' && req.url.path == '/api/auth/login') {
           return http.Response(
@@ -510,7 +515,8 @@ void main() {
           final body = jsonDecode(req.body) as Map<String, dynamic>;
           return http.Response(jsonEncode({'training': body}), 201);
         }
-        if (req.method == 'PATCH' && req.url.path.startsWith('/api/trainings/')) {
+        if (req.method == 'PATCH' &&
+            req.url.path.startsWith('/api/trainings/')) {
           final body = jsonDecode(req.body) as Map<String, dynamic>;
           return http.Response(jsonEncode({'training': body}), 200);
         }
@@ -575,10 +581,7 @@ void main() {
         ),
       );
       await _settle();
-      expect(
-        store.trainings.any((t) => t.title == 'Kelas UI/UX Pro'),
-        isTrue,
-      );
+      expect(store.trainings.any((t) => t.title == 'Kelas UI/UX Pro'), isTrue);
       expect(requests, contains('PATCH /api/trainings/${created.id}'));
 
       store.deleteTraining(created.id);
@@ -671,7 +674,12 @@ void main() {
       final mockClient = MockClient((req) async {
         requests.add('${req.method} ${req.url.path}');
         if (req.method == 'GET' && req.url.path == '/api/users') {
-          return http.Response(jsonEncode({'users': [adminJson]}), 200);
+          return http.Response(
+            jsonEncode({
+              'users': [adminJson],
+            }),
+            200,
+          );
         }
         if (req.method == 'POST' && req.url.path == '/api/auth/login') {
           return http.Response(
@@ -698,7 +706,8 @@ void main() {
           final body = jsonDecode(req.body) as Map<String, dynamic>;
           return http.Response(jsonEncode({'company': body}), 201);
         }
-        if (req.method == 'PATCH' && req.url.path.startsWith('/api/companies/')) {
+        if (req.method == 'PATCH' &&
+            req.url.path.startsWith('/api/companies/')) {
           final body = jsonDecode(req.body) as Map<String, dynamic>;
           return http.Response(jsonEncode({'company': body}), 200);
         }
@@ -795,6 +804,78 @@ void main() {
       expect(requests, contains('DELETE /api/companies/${created.id}'));
     },
   );
+
+  test(
+    'Daftar akun baru langsung memuat isi portal (bukan sisa mode tamu)',
+    () async {
+      final store = PortalStore(
+        otpService: MockOtpService(),
+        userApi: UserApiService(
+          baseUrl: 'https://pamas.example/api',
+          client: _memberOnlyPortalServer(),
+        ),
+        sessionStorage: MemorySessionStorage(),
+      );
+      addTearDown(store.dispose);
+      await store.sessionRestored;
+      await _settle();
+      // Tamu: isi kosong, hanya jumlah untuk halaman informasi.
+      expect(store.posts, isEmpty);
+      expect(store.publicPostCount, 1);
+
+      final user = await store.registerMemberWithServer(
+        const PortalUser(
+          id: '',
+          name: 'Budi Baru',
+          email: 'budi.baru@gmail.com',
+          whatsapp: '081355566677',
+          role: UserRole.anggota,
+          university: 'Universitas Sumatera Utara',
+        ),
+        channel: OtpChannel.whatsapp,
+        password: 'sandibaru123',
+      );
+      expect(user, isNotNull);
+      store.signIn(user!);
+      await _settle();
+      expect(store.posts, hasLength(1));
+    },
+  );
+}
+
+/// Server palsu yang meniru aturan baru: isi portal hanya untuk sesi login,
+/// tamu cukup menerima jumlahnya.
+MockClient _memberOnlyPortalServer() {
+  final budi = {
+    'id': 'u-budi',
+    'name': 'Budi Baru',
+    'email': 'budi.baru@gmail.com',
+    'whatsapp': '6281355566677',
+    'role': 'anggota',
+    'status': 'pending',
+  };
+  return MockClient((req) async {
+    final signedIn = (req.headers['authorization'] ?? '').startsWith('Bearer ');
+    switch (req.url.path) {
+      case '/api/auth/register':
+        return http.Response(
+          jsonEncode({'token': 'tok-budi', 'user': budi}),
+          201,
+        );
+      case '/api/users':
+        return http.Response('{"users":[]}', 200);
+      case '/api/portal':
+        return http.Response(
+          jsonEncode({
+            'posts': signedIn ? [samplePosts.first.toJson()] : [],
+            'jobs': [],
+            'stats': {'jobs': 0, 'posts': 1},
+          }),
+          200,
+        );
+    }
+    return http.Response('{"error":"not_found"}', 404);
+  });
 }
 
 /// Server palsu untuk sesi: login selalu berhasil (bukti OTP dianggap sah),

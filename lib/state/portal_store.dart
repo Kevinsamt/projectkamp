@@ -137,9 +137,17 @@ class PortalStore extends ChangeNotifier {
   int get publicPostCount => _publicPostCount ?? _posts.length;
 
   void signIn(PortalUser user) {
+    final wasSignedIn = _currentUser != null;
     _currentUser = user;
     _resetPersonalData(user);
     notifyListeners();
+    // Isi portal hanya dikirim server untuk sesi yang login: begitu masuk
+    // (login, daftar akun baru, atau sesi tersimpan), muat ulang dengan token
+    // supaya Beranda/lowongan tidak tertinggal kosong dari mode tamu.
+    if (!wasSignedIn && _authToken != null && userApi != null) {
+      unawaited(refreshUsersFromServer());
+      unawaited(refreshPortalFromServer());
+    }
   }
 
   void signOut() {
@@ -462,8 +470,6 @@ class PortalStore extends ChangeNotifier {
             _users.add(result.user!);
           }
           signIn(result.user!);
-          unawaited(refreshUsersFromServer());
-          unawaited(refreshPortalFromServer());
           return (user: result.user, error: null, otpPhone: null);
         }
         if (result.error == 'otp_required' && result.otpPhone != null) {
