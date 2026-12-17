@@ -115,7 +115,7 @@
     }
     .pamas-emblem {
       width: 58px; height: 58px;
-      animation: pamasEmblemSpin 3.6s cubic-bezier(.4, 0, .2, 1) infinite;
+      animation: pamasEmblemSpin 4.8s linear infinite;
     }
     .pamas-word { text-align: center; line-height: 1; }
     .pamas-word b { font-size: 21px; font-weight: 800; color: #780217; letter-spacing: -.3px; }
@@ -138,9 +138,9 @@
     .pamas-txt { font-size: 12.5px; color: var(--pamas-muted); font-weight: 500; }
     @keyframes pamasSpin { to { transform: rotate(360deg); } }
     @keyframes pamasEmblemSpin {
-      0%, 15% { transform: rotate(0deg) scale(1); }
-      45% { transform: rotate(90deg) scale(1.06); }
-      65%, 100% { transform: rotate(180deg) scale(1); }
+      0% { transform: rotate(0deg) scale(1); }
+      50% { transform: rotate(180deg) scale(1.06); }
+      100% { transform: rotate(360deg) scale(1); }
     }
     @keyframes pamasSlide { 0% { left: -42%; } 100% { left: 100%; } }
     @keyframes pamasFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }

@@ -8,6 +8,7 @@ import 'package:sambung_app/screens/about_pamas_page.dart';
 import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/widgets/mascot_sprite.dart';
+import 'package:sambung_app/widgets/portal_widgets.dart';
 
 /// Tab portal yang dituju dari halaman informasi.
 enum PortalEntry { beranda, lowongan }
@@ -228,7 +229,8 @@ class _Bounded extends StatelessWidget {
   }
 }
 
-/// Logo 4 kelopak PAMAS, geometri sama dengan SVG desain (viewBox 12 12 76 76).
+/// Logo 4 kelopak PAMAS beranimasi (memakai [PamasLogoEmblem] bersama,
+/// dan tetap tenang untuk watermark dekoratif berukuran besar).
 class _PamasMark extends StatelessWidget {
   const _PamasMark({required this.size, this.white = false});
 
@@ -237,49 +239,12 @@ class _PamasMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.square(
-      dimension: size,
-      child: CustomPaint(painter: _PamasMarkPainter(white: white)),
+    return PamasLogoEmblem(
+      size: size,
+      onDark: white,
+      animate: size < 200,
     );
   }
-}
-
-class _PamasMarkPainter extends CustomPainter {
-  const _PamasMarkPainter({required this.white});
-
-  final bool white;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final light = Paint()..color = white ? Colors.white : _brand;
-    final dark = Paint()..color = white ? Colors.white : _brandDark;
-    canvas
-      ..save()
-      ..scale(size.width / 76)
-      ..translate(-12, -12);
-    void petal(double cx, double cy, double deg, Paint paint) {
-      canvas
-        ..save()
-        ..translate(cx, cy)
-        ..rotate(deg * math.pi / 180)
-        ..drawOval(
-          Rect.fromCenter(center: Offset.zero, width: 39, height: 25),
-          paint,
-        )
-        ..restore();
-    }
-
-    petal(30.55, 30.55, 225, light);
-    petal(69.45, 30.55, 315, dark);
-    petal(69.45, 69.45, 45, light);
-    petal(30.55, 69.45, 135, dark);
-    canvas
-      ..drawCircle(const Offset(50, 50), 5.5, light)
-      ..restore();
-  }
-
-  @override
-  bool shouldRepaint(_PamasMarkPainter old) => old.white != white;
 }
 
 ButtonStyle _filledStyle({

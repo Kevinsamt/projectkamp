@@ -399,7 +399,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                           ? MascotAction.pleaseWait
                                           : MascotAction.selamatDatang,
                                       size: isCompact ? 72 : 90,
-                                      animate: false,
                                     ),
                                   ],
                                 ),

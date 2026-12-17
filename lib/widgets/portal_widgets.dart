@@ -44,7 +44,7 @@ class PortalInfoLink extends InheritedWidget {
 }
 
 /// Emblem bunga 4 kelopak diagonal PAMAS Connect yang beranimasi halus:
-/// berputar 180° saat kelopak memekar perlahan lalu berdenyut berurutan.
+/// berputar kontinu perlahan sambil kelopak & titik pusat bernafas lembut.
 class PamasLogoEmblem extends StatefulWidget {
   const PamasLogoEmblem({
     this.size = 36,
@@ -70,7 +70,7 @@ class _PamasLogoEmblemState extends State<PamasLogoEmblem>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 4400),
+      duration: const Duration(milliseconds: 5200),
     );
     if (widget.animate && MascotSprite.animationsActive) {
       _controller.repeat();
@@ -123,22 +123,12 @@ class _PamasLogoPainter extends CustomPainter {
     final s = math.min(size.width, size.height);
     final center = Offset(size.width / 2, size.height / 2);
 
-    // Fase 0.00..0.40: putar halus 180° + kelopak mekar sedikit ke luar.
-    // Fase 0.40..1.00: diam di posisi simetris + denyut bergiliran tiap kelopak.
-    final double rotAngle;
-    final double bloomOffset;
-    final double dotScale;
-    if (progress < 0.40) {
-      final p = Curves.easeInOutCubic.transform(progress / 0.40);
-      rotAngle = p * math.pi;
-      final wave = math.sin(p * math.pi);
-      bloomOffset = 0.034 * wave;
-      dotScale = 1.0 + 0.16 * wave;
-    } else {
-      rotAngle = math.pi;
-      bloomOffset = 0;
-      dotScale = 1.0;
-    }
+    // Putar kontinu penuh 360° agar logo selalu tampak hidup tanpa jeda beku,
+    // disertai mekar-kuncup lembut dua kali tiap putaran.
+    final rotAngle = progress * math.pi * 2;
+    final breathe = 0.5 - 0.5 * math.cos(progress * math.pi * 4);
+    final bloomOffset = 0.022 * breathe;
+    final dotScale = 1.0 + 0.14 * breathe;
 
     final lightPaint = Paint()
       ..color = onDark ? Colors.white : const Color(0xFFB80A25);
@@ -159,13 +149,8 @@ class _PamasLogoPainter extends CustomPainter {
     ];
 
     for (var i = 0; i < 4; i++) {
-      var petalScale = 1.0;
-      if (progress >= 0.45 && progress <= 0.95) {
-        final local = ((progress - 0.45) / 0.50) * 4.0 - i;
-        if (local > 0 && local < 1) {
-          petalScale = 1.0 + 0.08 * math.sin(local * math.pi);
-        }
-      }
+      final wave = math.sin((progress * 2 - i * 0.25) * math.pi * 2);
+      final petalScale = progress == 0 ? 1.0 : (1.0 + 0.045 * wave);
 
       canvas.save();
       canvas.rotate(angles[i]);
