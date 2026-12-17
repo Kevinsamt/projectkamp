@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:sambung_app/main.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/services/otp_service.dart';
 import 'package:sambung_app/services/session_storage.dart';
@@ -837,10 +839,64 @@ void main() {
       );
       expect(user, isNotNull);
       store.signIn(user!);
+      // Selama data sesi diunduh, aplikasi menampilkan layar memuat.
+      expect(store.isLoadingSessionData, isTrue);
       await _settle();
+      expect(store.isLoadingSessionData, isFalse);
       expect(store.posts, hasLength(1));
     },
   );
+
+  testWidgets('Setelah login, layar memuat tampil sampai isi portal tiba', (
+    tester,
+  ) async {
+    final andi = sampleUsers.firstWhere((u) => u.id == 'u-andi');
+    final client = MockClient((req) async {
+      final signedIn = (req.headers['authorization'] ?? '').startsWith(
+        'Bearer ',
+      );
+      switch (req.url.path) {
+        case '/api/auth/me':
+          return http.Response(jsonEncode({'user': andi.toJson()}), 200);
+        case '/api/users':
+          return http.Response('{"users":[]}', 200);
+        case '/api/portal':
+          // Server lambat: isi baru tiba setelah 2 detik.
+          await Future<void>.delayed(const Duration(seconds: 2));
+          return http.Response(
+            jsonEncode({
+              'posts': signedIn ? [samplePosts.first.toJson()] : [],
+              'jobs': [],
+            }),
+            200,
+          );
+      }
+      return http.Response('{"error":"not_found"}', 404);
+    });
+    final storage = MemorySessionStorage()
+      ..session = StoredSession(token: 'tok-andi', user: andi);
+    final store = PortalStore(
+      otpService: MockOtpService(),
+      userApi: UserApiService(
+        baseUrl: 'https://pamas.example/api',
+        client: client,
+      ),
+      sessionStorage: storage,
+    );
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+    await tester.pump();
+    await tester.pump();
+
+    expect(store.currentUser?.id, 'u-andi');
+    expect(find.text('Memuat data PAMAS…'), findsOneWidget);
+    expect(find.text('Kabar Pasukan'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(find.text('Memuat data PAMAS…'), findsNothing);
+    expect(store.posts, hasLength(1));
+  });
 }
 
 /// Server palsu yang meniru aturan baru: isi portal hanya untuk sesi login,

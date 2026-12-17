@@ -43,8 +43,12 @@ class PortalStore extends ChangeNotifier {
     sessionRestored = this.userApi != null
         ? _restoreSession().whenComplete(() {
             if (_disposed) return;
-            unawaited(refreshUsersFromServer());
-            unawaited(refreshPortalFromServer());
+            // Sesi yang berhasil dipulihkan sudah memuat datanya lewat
+            // signIn(); tamu cukup mengambil jumlah untuk halaman informasi.
+            if (_currentUser == null) {
+              unawaited(refreshUsersFromServer());
+              unawaited(refreshPortalFromServer());
+            }
             _startRealtime();
           })
         : Future<void>.value();
@@ -78,6 +82,15 @@ class PortalStore extends ChangeNotifier {
   bool _pollingVersion = false;
   bool _refreshingPortal = false;
   bool _pendingPortalRefresh = false;
+
+  /// Selesai saat rangkaian muat-ulang portal (termasuk antreannya) tuntas.
+  Completer<void>? _portalIdle;
+
+  /// Benar selama data pertama sesi (isi portal & akun) sedang diunduh
+  /// setelah login. Isi portal khusus anggota, jadi sebelum unduhan selesai
+  /// daftar masih kosong; UI menampilkan layar memuat, bukan "data hilang".
+  bool get isLoadingSessionData => _loadingSessionData;
+  bool _loadingSessionData = false;
   bool _refreshingUsers = false;
   bool _disposed = false;
 
@@ -145,9 +158,25 @@ class PortalStore extends ChangeNotifier {
     // (login, daftar akun baru, atau sesi tersimpan), muat ulang dengan token
     // supaya Beranda/lowongan tidak tertinggal kosong dari mode tamu.
     if (!wasSignedIn && _authToken != null && userApi != null) {
-      unawaited(refreshUsersFromServer());
-      unawaited(refreshPortalFromServer());
+      unawaited(_loadSessionData());
     }
+  }
+
+  Future<void> _loadSessionData() async {
+    _loadingSessionData = true;
+    notifyListeners();
+    try {
+      await Future.wait([
+        refreshUsersFromServer(),
+        refreshPortalFromServer(),
+      ]).timeout(const Duration(seconds: 20));
+    } on Object {
+      // Jaringan lambat/putus: tampilkan portal apa adanya; sinkron realtime
+      // akan melengkapi datanya begitu server terjangkau lagi.
+    }
+    if (_disposed || !_loadingSessionData) return;
+    _loadingSessionData = false;
+    notifyListeners();
   }
 
   void signOut() {
@@ -157,6 +186,7 @@ class PortalStore extends ChangeNotifier {
       unawaited(api.logout(token).catchError((_) {}));
     }
     _endSession();
+    _loadingSessionData = false;
     _currentUser = null;
     if (!seedDemo) _users.clear();
     _trainingSubmissions.clear();
@@ -569,10 +599,11 @@ class PortalStore extends ChangeNotifier {
     if (_disposed || api == null) return;
     if (_refreshingPortal) {
       _pendingPortalRefresh = true;
-      return;
+      return _portalIdle?.future ?? Future<void>.value();
     }
     _refreshingPortal = true;
     _pendingPortalRefresh = false;
+    final idle = _portalIdle ??= Completer<void>();
     try {
       final snap = await api.fetchPortal(token: _authToken);
       if (_disposed) return;
@@ -667,8 +698,12 @@ class PortalStore extends ChangeNotifier {
       if (_pendingPortalRefresh && !_disposed) {
         _pendingPortalRefresh = false;
         unawaited(refreshPortalFromServer());
+      } else {
+        _portalIdle = null;
+        idle.complete();
       }
     }
+    return idle.future;
   }
 
   /// Pendaftaran anggota baru yang otomatis tersimpan di server bila aktif.

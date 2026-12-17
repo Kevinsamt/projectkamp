@@ -95,6 +95,7 @@ class _RootViewState extends State<_RootView> {
   PortalEntry _entry = PortalEntry.beranda;
   late String? _moderatorId = _currentModeratorId();
   late bool _signedIn = widget.store.currentUser != null;
+  late bool _loadingData = widget.store.isLoadingSessionData;
 
   String? _currentModeratorId() {
     final user = widget.store.currentUser;
@@ -115,6 +116,7 @@ class _RootViewState extends State<_RootView> {
       widget.store.addListener(_handleStoreChange);
       _moderatorId = _currentModeratorId();
       _signedIn = widget.store.currentUser != null;
+      _loadingData = widget.store.isLoadingSessionData;
     }
   }
 
@@ -122,10 +124,14 @@ class _RootViewState extends State<_RootView> {
     if (!mounted) return;
     final nextId = _currentModeratorId();
     final signedIn = widget.store.currentUser != null;
-    if (nextId != _moderatorId || signedIn != _signedIn) {
+    final loadingData = widget.store.isLoadingSessionData;
+    if (nextId != _moderatorId ||
+        signedIn != _signedIn ||
+        loadingData != _loadingData) {
       setState(() {
         _moderatorId = nextId;
         _signedIn = signedIn;
+        _loadingData = loadingData;
         if (!signedIn) _entry = PortalEntry.beranda;
       });
     }
@@ -139,6 +145,11 @@ class _RootViewState extends State<_RootView> {
 
   @override
   Widget build(BuildContext context) {
+    // Isi portal baru diunduh setelah login: tahan di layar memuat supaya
+    // Beranda/panel admin tidak sempat tampil kosong seolah data hilang.
+    if (_signedIn && _loadingData) {
+      return const _SessionLoadingView(key: ValueKey('session-loading'));
+    }
     final modId = _moderatorId;
     if (modId != null) {
       return AdminShell(key: ValueKey(modId), onLogout: widget.store.signOut);
@@ -164,6 +175,42 @@ class _RootViewState extends State<_RootView> {
               context,
             ).push(MaterialPageRoute(builder: (_) => const AboutPamasPage()))
           : null,
+    );
+  }
+}
+
+/// Layar singkat setelah login sementara data anggota diunduh dari server.
+class _SessionLoadingView extends StatelessWidget {
+  const _SessionLoadingView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: AppColors.background,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 36,
+              height: 36,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                color: AppColors.brand,
+              ),
+            ),
+            SizedBox(height: 18),
+            Text(
+              'Memuat data PAMAS…',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
