@@ -1119,7 +1119,6 @@ class _BerandaPhoneMockup extends StatelessWidget {
             color: _brand,
           ),
           Container(
-            color: Colors.white,
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             decoration: const BoxDecoration(
               color: Colors.white,
