@@ -48,6 +48,14 @@ class ProfileDetailsCard extends StatelessWidget {
               ? user.education
               : '${user.education} · lulus ${user.graduationYear}',
         ),
+      if (user.degrees.isNotEmpty)
+        (Icons.workspace_premium_outlined, 'Gelar', user.degrees.join(', ')),
+      if (showPrivate && user.pendingDegrees.isNotEmpty)
+        (
+          Icons.hourglass_top_rounded,
+          'Gelar menunggu verifikasi',
+          user.pendingDegrees.join(', '),
+        ),
       if (user.experience.isNotEmpty)
         (Icons.work_history_outlined, 'Pengalaman', user.experience),
       if (user.workPreference.isNotEmpty)

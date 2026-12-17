@@ -62,7 +62,7 @@ class CvPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(user.name, style: headingStyle(22)),
+                Text(user.nameWithDegrees, style: headingStyle(22)),
                 const SizedBox(height: 4),
                 Text(
                   user.education.isNotEmpty ? user.education : user.role.label,

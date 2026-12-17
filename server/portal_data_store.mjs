@@ -617,6 +617,27 @@ export class PortalDataStore {
   }
 
   snapshotFor(actor) {
+    // Pengunjung yang belum login hanya mendapat jumlah lowongan & kabar
+    // untuk halaman informasi. Seluruh isi portal khusus anggota.
+    if (!actor) {
+      return {
+        jobs: [],
+        companies: [],
+        trainings: [],
+        posts: [],
+        reports: [],
+        notifications: [],
+        savedJobIds: [],
+        applications: [],
+        trainingSubmissions: [],
+        trainingProgress: {},
+        registeredTrainingIds: [],
+        cancellations: [],
+        activityLog: [],
+        chats: [],
+        stats: { jobs: this.jobs.length, posts: this.posts.length },
+      };
+    }
     const uid = actor?.id;
     const isMod = actor?.role === 'admin' || actor?.role === 'staff';
     const visibleSubmissions = isMod

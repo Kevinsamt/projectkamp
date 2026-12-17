@@ -45,8 +45,8 @@ class SambungApp extends StatefulWidget {
   /// Opsional, untuk test. Default: store in-memory dengan OTP demo.
   final PortalStore? store;
 
-  /// Tampilkan halaman informasi sebelum Beranda. Default hanya di versi
-  /// web; aplikasi Android/iOS langsung masuk ke Beranda.
+  /// Tampilkan halaman informasi bagi pengunjung yang belum login. Default
+  /// hanya di versi web; aplikasi Android/iOS langsung ke layar login.
   final bool showLanding;
 
   @override
@@ -91,8 +91,10 @@ class _RootView extends StatefulWidget {
 }
 
 class _RootViewState extends State<_RootView> {
-  late PortalEntry? _entry = widget.showLanding ? null : PortalEntry.beranda;
+  /// Tab portal yang dipilih dari halaman informasi sebelum login.
+  PortalEntry _entry = PortalEntry.beranda;
   late String? _moderatorId = _currentModeratorId();
+  late bool _signedIn = widget.store.currentUser != null;
 
   String? _currentModeratorId() {
     final user = widget.store.currentUser;
@@ -112,18 +114,19 @@ class _RootViewState extends State<_RootView> {
       oldWidget.store.removeListener(_handleStoreChange);
       widget.store.addListener(_handleStoreChange);
       _moderatorId = _currentModeratorId();
+      _signedIn = widget.store.currentUser != null;
     }
   }
 
   void _handleStoreChange() {
     if (!mounted) return;
     final nextId = _currentModeratorId();
-    final hasUser = widget.store.currentUser != null;
-    final shouldEnterPortal = _entry == null && hasUser;
-    if (nextId != _moderatorId || shouldEnterPortal) {
+    final signedIn = widget.store.currentUser != null;
+    if (nextId != _moderatorId || signedIn != _signedIn) {
       setState(() {
         _moderatorId = nextId;
-        if (shouldEnterPortal) _entry = PortalEntry.beranda;
+        _signedIn = signedIn;
+        if (!signedIn) _entry = PortalEntry.beranda;
       });
     }
   }
@@ -140,7 +143,13 @@ class _RootViewState extends State<_RootView> {
     if (modId != null) {
       return AdminShell(key: ValueKey(modId), onLogout: widget.store.signOut);
     }
-    if (_entry == null) {
+    // Semua fitur (Beranda, kabar, lowongan, pelatihan, UMKM) khusus
+    // anggota: tanpa sesi, web menampilkan halaman informasi dan HP
+    // langsung ke layar login.
+    if (!_signedIn) {
+      if (!widget.showLanding) {
+        return const LoginScreen(key: ValueKey('login-gate'));
+      }
       return LandingPage(
         key: const ValueKey('landing'),
         onEnter: (entry) => setState(() => _entry = entry),

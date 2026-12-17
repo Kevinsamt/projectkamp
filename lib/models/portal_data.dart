@@ -304,6 +304,8 @@ class PortalUser {
     this.notifyComments = true,
     this.showInSearch = true,
     this.documents = const [],
+    this.degrees = const [],
+    this.pendingDegrees = const [],
   });
 
   final String id;
@@ -373,6 +375,18 @@ class PortalUser {
   /// Dokumen karier: CV, portofolio, dan sertifikat anggota.
   final List<UserDocument> documents;
 
+  /// Gelar akademik yang sudah sah, mis. `['S.Kom.', 'S.E.']`. Gelar awal
+  /// diisi saat daftar dan dicek staff bersama verifikasi akun; gelar
+  /// tambahan masuk lewat [pendingDegrees] dan disetujui admin/staff.
+  final List<String> degrees;
+
+  /// Gelar yang diajukan anggota dan masih menunggu verifikasi admin/staff.
+  final List<String> pendingDegrees;
+
+  /// Nama beserta gelar, mis. "Andi Saputra, S.Kom., S.E.".
+  String get nameWithDegrees =>
+      degrees.isEmpty ? name : '$name, ${degrees.join(', ')}';
+
   bool get isAdmin => role == UserRole.admin;
   bool get isStaff => role == UserRole.staff;
 
@@ -385,10 +399,11 @@ class PortalUser {
   /// Boleh posting, komentar, dan melamar.
   bool get canParticipate => status == AccountStatus.active;
 
-  /// Identitas (data diri) dan pendidikan terkunci rapat setelah akun
-  /// terverifikasi oleh staff.
-  bool get isIdentityLocked =>
-      !canModerate && status != AccountStatus.pending;
+  /// Data profil anggota terkunci: nama, data diri, email, pendidikan, dan
+  /// gelar hanya bisa diubah staff/admin. Anggota sendiri hanya mengganti
+  /// kata sandi & nomor WhatsApp (plus foto dan data karier untuk CV), dan
+  /// mengajukan gelar baru untuk diverifikasi.
+  bool get isIdentityLocked => !canModerate;
 
   String get initials => initialsOf(name);
 
@@ -418,6 +433,8 @@ class PortalUser {
     bool? notifyComments,
     bool? showInSearch,
     List<UserDocument>? documents,
+    List<String>? degrees,
+    List<String>? pendingDegrees,
   }) {
     return PortalUser(
       id: id,
@@ -446,6 +463,8 @@ class PortalUser {
       notifyComments: notifyComments ?? this.notifyComments,
       showInSearch: showInSearch ?? this.showInSearch,
       documents: documents ?? this.documents,
+      degrees: degrees ?? this.degrees,
+      pendingDegrees: pendingDegrees ?? this.pendingDegrees,
     );
   }
 
@@ -478,6 +497,8 @@ class PortalUser {
     'showInSearch': showInSearch,
     if (documents.isNotEmpty)
       'documents': [for (final d in documents) d.toJson()],
+    'degrees': degrees,
+    'pendingDegrees': pendingDegrees,
   };
 
   factory PortalUser.fromJson(Map<String, dynamic> json) {
@@ -533,9 +554,32 @@ class PortalUser {
         for (final d in (json['documents'] as List<dynamic>?) ?? const [])
           if (d is Map<String, dynamic>) UserDocument.fromJson(d),
       ],
+      degrees: parseDegrees(json['degrees']),
+      pendingDegrees: parseDegrees(json['pendingDegrees']),
     );
   }
 }
+
+/// Rapikan satu gelar: buang spasi berlebih, mis. " s.kom " → "s.kom".
+String normalizeDegree(String raw) =>
+    raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+/// Pecah teks gelar ("S.Kom., M.M." / "S.Kom; M.M") menjadi daftar unik.
+List<String> splitDegrees(String raw) {
+  final out = <String>[];
+  for (final part in raw.split(RegExp(r'[;\n]|,(?=\s*[A-Za-z])'))) {
+    final d = normalizeDegree(part);
+    if (d.isEmpty) continue;
+    if (out.any((e) => e.toLowerCase() == d.toLowerCase())) continue;
+    out.add(d);
+  }
+  return out;
+}
+
+List<String> parseDegrees(Object? raw) => [
+  for (final d in (raw is List ? raw : const []))
+    if ('$d'.trim().isNotEmpty) normalizeDegree('$d'),
+];
 
 /// Format tanggal Indonesia sederhana, mis. "17 Agustus 2001".
 String formatDate(DateTime d) {

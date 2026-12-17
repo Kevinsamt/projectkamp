@@ -136,6 +136,8 @@ void main() {
 
     final store = PortalStore();
     addTearDown(store.dispose);
+    // Beranda khusus anggota: masuk dulu.
+    store.signIn(store.userById('u-andi')!);
     await tester.pumpWidget(SambungApp(store: store, showLanding: false));
     await tester.pumpAndSettle();
 

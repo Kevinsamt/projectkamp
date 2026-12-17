@@ -91,7 +91,10 @@ class AccountSettingsPage extends StatelessWidget {
                 icon: Icons.mail_outline_rounded,
                 label: 'Email (Gmail)',
                 value: user.email,
-                onChange: () => _changeContact(context, OtpChannel.email),
+                // Email anggota terkunci; hanya staff/admin yang mengubahnya.
+                onChange: user.isIdentityLocked
+                    ? null
+                    : () => _changeContact(context, OtpChannel.email),
               ),
               const Divider(height: 1, color: AppColors.divider),
               _ContactTile(
@@ -103,13 +106,41 @@ class AccountSettingsPage extends StatelessWidget {
               ),
             ],
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
             child: Text(
-              'Kode OTP masuk dikirim ke kontak ini. Kontak baru diverifikasi '
-              'dengan OTP sebelum disimpan.',
-              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+              user.isIdentityLocked
+                  ? 'Kode OTP masuk dikirim ke nomor WhatsApp ini. Nomor baru '
+                        'diverifikasi dengan OTP sebelum disimpan. Email akun '
+                        'terkunci, hubungi admin PAMAS bila perlu diubah.'
+                  : 'Kode OTP masuk dikirim ke kontak ini. Kontak baru '
+                        'diverifikasi dengan OTP sebelum disimpan.',
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
+          ),
+          const _SectionTitle('Keamanan'),
+          _Card(
+            children: [
+              ListTile(
+                key: const Key('settings-password'),
+                leading: const Icon(
+                  Icons.key_outlined,
+                  color: AppColors.textSecondary,
+                ),
+                title: Text('Kata sandi', style: bodyMutedStyle(size: 12)),
+                subtitle: const Text(
+                  '••••••••',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                trailing: TextButton(
+                  onPressed: () => _changePassword(context),
+                  child: const Text('Ubah'),
+                ),
+              ),
+            ],
           ),
           // Admin & staff tidak tampil di pencarian dan tidak memakai lonceng
           // notifikasi portal, jadi bagian ini khusus anggota.
@@ -187,6 +218,19 @@ class AccountSettingsPage extends StatelessWidget {
     if (name == null || name.isEmpty || !context.mounted) return;
     store.updateMyProfile(me.copyWith(name: name));
     showPortalSnackBar(context, 'Nama tampilan diperbarui.');
+  }
+
+  Future<void> _changePassword(BuildContext context) async {
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _PasswordDialog(),
+    );
+    if (changed == true && context.mounted) {
+      showPortalSnackBar(
+        context,
+        'Kata sandi diperbarui. Sesi di perangkat lain sudah dikeluarkan.',
+      );
+    }
   }
 
   Future<void> _changeContact(BuildContext context, OtpChannel channel) async {
@@ -384,10 +428,13 @@ class _ContactTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-  final VoidCallback onChange;
+
+  /// `null` = kontak terkunci (tampil ikon gembok, tidak bisa diubah).
+  final VoidCallback? onChange;
 
   @override
   Widget build(BuildContext context) {
+    final change = onChange;
     return ListTile(
       leading: Icon(icon, color: AppColors.textSecondary),
       title: Text(label, style: bodyMutedStyle(size: 12)),
@@ -395,7 +442,147 @@ class _ContactTile extends StatelessWidget {
         value,
         style: const TextStyle(fontSize: 14.5, color: AppColors.textPrimary),
       ),
-      trailing: TextButton(onPressed: onChange, child: const Text('Ubah')),
+      trailing: change == null
+          ? const Tooltip(
+              message: 'Terkunci',
+              child: Icon(
+                Icons.lock_outline_rounded,
+                size: 18,
+                color: AppColors.textMuted,
+              ),
+            )
+          : TextButton(onPressed: change, child: const Text('Ubah')),
+    );
+  }
+}
+
+/// Ganti kata sandi: wajib kata sandi lama, sandi baru minimal 8 karakter.
+class _PasswordDialog extends StatefulWidget {
+  const _PasswordDialog();
+
+  @override
+  State<_PasswordDialog> createState() => _PasswordDialogState();
+}
+
+class _PasswordDialogState extends State<_PasswordDialog> {
+  final _current = TextEditingController();
+  final _next = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _obscure = true;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_current.text.isEmpty) {
+      setState(() => _error = 'Isi kata sandi lama.');
+      return;
+    }
+    if (_next.text.length < 8) {
+      setState(() => _error = 'Kata sandi baru minimal 8 karakter.');
+      return;
+    }
+    if (_next.text != _confirm.text) {
+      setState(() => _error = 'Konfirmasi kata sandi tidak sama.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final error = await PortalScope.read(
+      context,
+    ).changeMyPassword(currentPassword: _current.text, newPassword: _next.text);
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _saving = false;
+        _error = error;
+      });
+      return;
+    }
+    Navigator.pop(context, true);
+  }
+
+  InputDecoration _decoration(String label) =>
+      InputDecoration(labelText: label, border: const OutlineInputBorder());
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Ubah kata sandi'),
+      content: SizedBox(
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const Key('settings-password-current'),
+              controller: _current,
+              obscureText: _obscure,
+              autofocus: true,
+              decoration: _decoration('Kata sandi lama'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('settings-password-new'),
+              controller: _next,
+              obscureText: _obscure,
+              decoration: _decoration('Kata sandi baru (min. 8 karakter)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('settings-password-confirm'),
+              controller: _confirm,
+              obscureText: _obscure,
+              decoration: _decoration('Ulangi kata sandi baru'),
+              onSubmitted: (_) => _saving ? null : _save(),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _obscure = !_obscure),
+                icon: Icon(
+                  _obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 18,
+                ),
+                label: Text(_obscure ? 'Tampilkan' : 'Sembunyikan'),
+              ),
+            ),
+            if (_error != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _error!,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.danger,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          key: const Key('settings-password-save'),
+          onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'Menyimpan...' : 'Simpan'),
+        ),
+      ],
     );
   }
 }

@@ -57,6 +57,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _university = TextEditingController();
   final _major = TextEditingController();
   final _gradYear = TextEditingController();
+  final _degrees = TextEditingController();
 
   // Karier
   final _experience = TextEditingController();
@@ -87,6 +88,7 @@ class _RegisterPageState extends State<RegisterPage> {
       _university,
       _major,
       _gradYear,
+      _degrees,
       _experience,
       _skills,
       _preference,
@@ -167,6 +169,7 @@ class _RegisterPageState extends State<RegisterPage> {
     educationLevel: _level ?? '',
     major: _major.text,
     graduationYear: _gradYear.text,
+    degrees: splitDegrees(_degrees.text),
     experience: _experience.text,
     skills: _skills.text,
     workPreference: _preference.text,
@@ -536,6 +539,21 @@ class _RegisterPageState extends State<RegisterPage> {
               return null;
             },
           ),
+          _gap(),
+          TextFormField(
+            key: const Key('register-degrees'),
+            controller: _degrees,
+            decoration: _decoration(
+              'Gelar akademik',
+              hint: 'S.Kom.',
+              helper:
+                  'Kosongkan bila belum bergelar. Pisahkan dengan koma bila '
+                  'lebih dari satu. Gelar baru nanti diajukan dari profil.',
+            ),
+            validator: (v) => splitDegrees(v ?? '').any((d) => d.length > 30)
+                ? 'Gelar terlalu panjang'
+                : null,
+          ),
         ],
       ),
     ),
@@ -642,6 +660,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     '${_level ?? ''} ${_major.text} · ${_university.text}',
                   ),
                   row('Tahun lulus', _gradYear.text),
+                  row('Gelar', splitDegrees(_degrees.text).join(', ')),
                   row('Keahlian', _skills.text),
                 ],
               ),

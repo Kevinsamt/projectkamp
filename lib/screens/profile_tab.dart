@@ -61,7 +61,7 @@ class ProfileTab extends StatelessWidget {
                             children: [
                               Flexible(
                                 child: Text(
-                                  user.name,
+                                  user.nameWithDegrees,
                                   style: headingStyle(18),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -159,7 +159,8 @@ class ProfileTab extends StatelessWidget {
                 icon: Icons.manage_accounts_outlined,
                 title: 'Edit profil',
                 subtitle: user.isIdentityLocked
-                    ? 'Foto, keahlian, pengalaman, ringkasan (identitas & pendidikan terkunci)'
+                    ? 'Foto, keahlian, pengalaman, ringkasan, ajukan gelar '
+                          '(data diri & pendidikan terkunci)'
                     : 'Universitas, pendidikan, keahlian, preferensi kerja',
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -171,7 +172,8 @@ class ProfileTab extends StatelessWidget {
               _ProfileMenuTile(
                 icon: Icons.settings_outlined,
                 title: 'Pengaturan akun',
-                subtitle: 'Email & WhatsApp, notifikasi, privasi, hapus akun',
+                subtitle:
+                    'Nomor WhatsApp, kata sandi, notifikasi, privasi, hapus akun',
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const AccountSettingsPage(),

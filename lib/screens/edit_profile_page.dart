@@ -11,8 +11,10 @@ import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/feed_widgets.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 
-/// Anggota mengubah data profilnya sendiri (data diri, pendidikan, karier).
-/// Email/WA login diubah di Pengaturan akun; peran & status oleh admin.
+/// Profil anggota. Nama, data diri, email, pendidikan & gelar terkunci
+/// (hanya staff/admin yang mengubahnya); anggota cukup mengganti foto dan
+/// data karier untuk CV, serta mengajukan gelar baru untuk diverifikasi.
+/// Nomor WA & kata sandi diganti di Pengaturan akun.
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
 
@@ -519,9 +521,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Akunmu sudah terverifikasi staff. Bagian identitas dan '
-                        'pendidikan terkunci rapat, sedangkan foto profil dan '
-                        'data karier tetap bisa diubah.',
+                        'Nama, data diri, email, pendidikan, dan gelar terkunci '
+                        'dan hanya bisa diubah admin PAMAS. Foto profil dan data '
+                        'karier tetap bisa kamu ubah. Gelar baru bisa diajukan '
+                        'untuk diverifikasi admin.',
                         style: TextStyle(
                           fontSize: 12.5,
                           height: 1.4,
@@ -641,6 +644,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     : null;
               },
             ),
+            _section('Gelar akademik', locked: locked),
+            _DegreesSection(user: PortalScope.of(context).currentUser ?? _user),
+            const SizedBox(height: 8),
             _section('Karier'),
             _field(
               _skills,
@@ -827,14 +833,191 @@ class _EditProfilePageState extends State<EditProfilePage> {
               'Preferensi lokasi kerja (opsional)',
               hint: 'Contoh: Medan, Jakarta',
             ),
-            _field(_summary, 'Ringkasan diri (tampil di bagian Profil CV ATS)', maxLines: 3),
+            _field(
+              _summary,
+              'Ringkasan diri (tampil di bagian Profil CV ATS)',
+              maxLines: 3,
+            ),
             Text(
-              'Email & nomor WhatsApp login bisa diubah di Pengaturan akun.',
+              locked
+                  ? 'Nomor WhatsApp & kata sandi bisa diubah di Pengaturan akun.'
+                  : 'Email, nomor WhatsApp & kata sandi bisa diubah di '
+                        'Pengaturan akun.',
               style: bodyMutedStyle(size: 12),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Gelar yang sudah sah (terkunci) + pengajuan gelar baru yang menunggu
+/// verifikasi admin/staff, mis. sudah S.Kom. lalu mengajukan S.E.
+class _DegreesSection extends StatelessWidget {
+  const _DegreesSection({required this.user});
+
+  final PortalUser user;
+
+  Future<void> _request(BuildContext context) async {
+    final degree = await showDialog<String>(
+      context: context,
+      builder: (_) => const _DegreeRequestDialog(),
+    );
+    if (degree == null || !context.mounted) return;
+    final error = PortalScope.read(context).requestDegree(degree);
+    showPortalSnackBar(
+      context,
+      error ?? 'Gelar $degree diajukan. Menunggu verifikasi admin PAMAS.',
+    );
+  }
+
+  Widget _chip(String label, {required bool pending, VoidCallback? onCancel}) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(10, 5, onCancel == null ? 10 : 4, 5),
+      decoration: BoxDecoration(
+        color: pending ? AppColors.surfaceMuted : AppColors.brandSoft,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: pending ? AppColors.border : Colors.transparent,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            pending ? Icons.hourglass_top_rounded : Icons.verified_rounded,
+            size: 14,
+            color: pending ? AppColors.textMuted : AppColors.brand,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            pending ? '$label · menunggu verifikasi' : label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: pending ? AppColors.textSecondary : AppColors.brand,
+            ),
+          ),
+          if (onCancel != null)
+            InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onCancel,
+              child: const Padding(
+                padding: EdgeInsets.all(3),
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 15,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = PortalScope.read(context);
+    return Column(
+      key: const Key('profile-degrees'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (user.degrees.isEmpty && user.pendingDegrees.isEmpty)
+          Text('Belum ada gelar tercatat.', style: bodyMutedStyle(size: 12.5))
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final d in user.degrees) _chip(d, pending: false),
+              for (final d in user.pendingDegrees)
+                _chip(
+                  d,
+                  pending: true,
+                  onCancel: () => store.cancelDegreeRequest(d),
+                ),
+            ],
+          ),
+        const SizedBox(height: 6),
+        TextButton.icon(
+          key: const Key('profile-request-degree'),
+          onPressed: () => _request(context),
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Ajukan gelar baru'),
+        ),
+      ],
+    );
+  }
+}
+
+class _DegreeRequestDialog extends StatefulWidget {
+  const _DegreeRequestDialog();
+
+  @override
+  State<_DegreeRequestDialog> createState() => _DegreeRequestDialogState();
+}
+
+class _DegreeRequestDialogState extends State<_DegreeRequestDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = normalizeDegree(_controller.text);
+    if (value.isEmpty) return;
+    Navigator.pop(context, value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: Text('Ajukan gelar baru', style: headingStyle(17)),
+      content: SizedBox(
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              key: const Key('degree-request-input'),
+              controller: _controller,
+              autofocus: true,
+              maxLength: 30,
+              decoration: InputDecoration(
+                labelText: 'Gelar',
+                hintText: 'Contoh: S.E., M.M., S.Pd.',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                ),
+              ),
+              onSubmitted: (_) => _submit(),
+            ),
+            Text(
+              'Gelar baru tampil di profil setelah diverifikasi admin PAMAS. '
+              'Siapkan ijazah bila admin meminta bukti.',
+              style: bodyMutedStyle(size: 12),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          key: const Key('degree-request-submit'),
+          onPressed: _submit,
+          child: const Text('Ajukan'),
+        ),
+      ],
     );
   }
 }

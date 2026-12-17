@@ -21,6 +21,8 @@ class PortalSnapshot {
     this.chats = const [],
     this.cancellations = const [],
     this.activityLog = const [],
+    this.publicJobCount,
+    this.publicPostCount,
   });
 
   final List<JobItem> jobs;
@@ -38,7 +40,13 @@ class PortalSnapshot {
   final List<JobCancellation> cancellations;
   final List<ActivityLogEntry> activityLog;
 
+  /// Hanya untuk pengunjung yang belum login: server mengirim jumlah
+  /// lowongan & kabar tanpa isinya (halaman informasi).
+  final int? publicJobCount;
+  final int? publicPostCount;
+
   factory PortalSnapshot.fromJson(Map<String, dynamic> json) {
+    final stats = json['stats'];
     final rawProgress = json['trainingProgress'];
     final parsedProgress = <String, List<String>>{};
     if (rawProgress is Map<String, dynamic>) {
@@ -105,6 +113,8 @@ class PortalSnapshot {
         for (final e in (json['activityLog'] as List<dynamic>?) ?? const [])
           if (e is Map<String, dynamic>) ActivityLogEntry.fromJson(e),
       ],
+      publicJobCount: stats is Map ? (stats['jobs'] as num?)?.toInt() : null,
+      publicPostCount: stats is Map ? (stats['posts'] as num?)?.toInt() : null,
     );
   }
 }
@@ -329,6 +339,32 @@ class UserApiService {
     return rawUser is Map<String, dynamic>
         ? PortalUser.fromJson(rawUser)
         : null;
+  }
+
+  /// Ganti kata sandi akun sendiri (wajib kata sandi lama). Mengembalikan
+  /// pesan error, atau `null` bila berhasil. Sesi lain ikut ditutup server.
+  Future<String?> changePassword(
+    String token, {
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final res = await _client
+        .patch(
+          Uri.parse('$_baseUrl/me'),
+          headers: _headers(token),
+          body: jsonEncode({
+            'password': newPassword,
+            'currentPassword': currentPassword,
+          }),
+        )
+        .timeout(_timeout);
+    return switch (res.statusCode) {
+      200 => null,
+      403 => 'Kata sandi lama salah.',
+      429 => 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.',
+      400 => 'Kata sandi baru minimal 8 karakter.',
+      _ => 'Gagal mengganti kata sandi (HTTP ${res.statusCode}).',
+    };
   }
 
   Future<({PortalUser? user, String? error})> saveMyDocuments(

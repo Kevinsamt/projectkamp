@@ -3,7 +3,6 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/about_pamas_page.dart';
 import 'package:sambung_app/screens/login_screen.dart';
 import 'package:sambung_app/state/portal_store.dart';
@@ -109,15 +108,11 @@ class _LandingPageState extends State<LandingPage> {
     }
   }
 
-  Future<void> _signIn() async {
-    final store = PortalScope.read(context);
-    await openLoginScreen(context);
-    if (mounted && store.currentUser != null) {
-      widget.onEnter(PortalEntry.beranda);
-    }
-  }
+  /// Semua isi portal khusus anggota: setiap ajakan masuk membuka layar
+  /// login, lalu aplikasi otomatis pindah ke portal setelah sesi terisi.
+  Future<void> _signIn() => openLoginScreen(context);
 
-  void _enter() => widget.onEnter(PortalEntry.beranda);
+  void _enter() => _signIn();
 
   void _openAbout() {
     Navigator.of(
@@ -128,8 +123,9 @@ class _LandingPageState extends State<LandingPage> {
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
-    final jobsCount = store.jobs.length;
-    final posts = store.posts;
+    // Pengunjung hanya menerima jumlah dari server, bukan isi portal.
+    final jobsCount = store.publicJobCount;
+    final postsCount = store.publicPostCount;
 
     return Scaffold(
       backgroundColor: _page,
@@ -158,7 +154,7 @@ class _LandingPageState extends State<LandingPage> {
                 child: _Hero(
                   content: content,
                   jobsCount: jobsCount,
-                  postsCount: posts.length,
+                  postsCount: postsCount,
                   onSignIn: _signIn,
                   onEnter: _enter,
                 ),
@@ -176,8 +172,8 @@ class _LandingPageState extends State<LandingPage> {
                 child: _LatestPosts(
                   key: _kabarKey,
                   content: content,
-                  posts: posts.take(3).toList(),
-                  onOpenFeed: _enter,
+                  postsCount: postsCount,
+                  onSignIn: _signIn,
                 ),
               ),
               SliverToBoxAdapter(
@@ -1793,62 +1789,6 @@ class _LatestJobs extends StatelessWidget {
   final int jobsCount;
   final VoidCallback onSignIn;
 
-  /// Isi kartu ajakan masuk: sebaris di layar lebar, bertumpuk di layar sempit.
-  Widget _overlayBody() {
-    const lock = _IconBox(
-      icon: _Glyph.lock,
-      bg: _pink,
-      fg: _brand,
-      size: 52,
-      iconSize: 26,
-      circle: true,
-    );
-    final message = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          jobsCount > 0
-              ? '$jobsCount lowongan aktif menunggu kamu'
-              : 'Lowongan resmi menunggu kamu',
-          style: _t(18, w: FontWeight.w700),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Daftar lowongan hanya bisa dilihat oleh anggota.',
-          style: _t(14.5, c: _slate, h: 1.5),
-        ),
-      ],
-    );
-    final button = FilledButton(
-      onPressed: onSignIn,
-      style: _filledStyle(height: 46, fontSize: 15, hPad: 20),
-      child: const Text('Masuk sebagai anggota'),
-    );
-    if (content >= 680) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          lock,
-          const SizedBox(width: 20),
-          Flexible(child: message),
-          const SizedBox(width: 20),
-          button,
-        ],
-      );
-    }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        lock,
-        const SizedBox(height: 16),
-        message,
-        const SizedBox(height: 16),
-        button,
-      ],
-    );
-  }
-
   static const _tints = [
     (Color(0xFFE1F0F5), Color(0xFFE1F0F5), 0.70, 0.45, 96.0, 80.0, 120.0),
     (Color(0xFFFFF1F2), Color(0xFFFDF3E4), 0.60, 0.40, 80.0, 104.0, 110.0),
@@ -1891,45 +1831,125 @@ class _LatestJobs extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 28),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            // Kedua anak tidak diposisikan: kartu ajakan di tengah area blur,
-            // dan area ikut memanjang bila kartunya lebih tinggi.
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                ExcludeSemantics(
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                    child: Opacity(opacity: 0.75, child: skeletons),
-                  ),
+          _LockedPreview(
+            content: content,
+            skeletons: skeletons,
+            title: jobsCount > 0
+                ? '$jobsCount lowongan aktif menunggu kamu'
+                : 'Lowongan resmi menunggu kamu',
+            subtitle: 'Daftar lowongan hanya bisa dilihat oleh anggota.',
+            onSignIn: onSignIn,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pratinjau terkunci: kartu tiruan yang diburamkan dengan kartu ajakan
+/// masuk di tengahnya. Isi asli (lowongan, kabar) tidak pernah dikirim ke
+/// pengunjung yang belum login.
+class _LockedPreview extends StatelessWidget {
+  const _LockedPreview({
+    required this.content,
+    required this.skeletons,
+    required this.title,
+    required this.subtitle,
+    required this.onSignIn,
+  });
+
+  final double content;
+  final Widget skeletons;
+  final String title;
+  final String subtitle;
+  final VoidCallback onSignIn;
+
+  /// Isi kartu ajakan masuk: sebaris di layar lebar, bertumpuk di layar sempit.
+  Widget _body() {
+    const lock = _IconBox(
+      icon: _Glyph.lock,
+      bg: _pink,
+      fg: _brand,
+      size: 52,
+      iconSize: 26,
+      circle: true,
+    );
+    final message = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: _t(18, w: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text(subtitle, style: _t(14.5, c: _slate, h: 1.5)),
+      ],
+    );
+    final button = FilledButton(
+      onPressed: onSignIn,
+      style: _filledStyle(height: 46, fontSize: 15, hPad: 20),
+      child: const Text('Masuk sebagai anggota'),
+    );
+    if (content >= 680) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          lock,
+          const SizedBox(width: 20),
+          Flexible(child: message),
+          const SizedBox(width: 20),
+          button,
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        lock,
+        const SizedBox(height: 16),
+        message,
+        const SizedBox(height: 16),
+        button,
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      // Kedua anak tidak diposisikan: kartu ajakan di tengah area blur,
+      // dan area ikut memanjang bila kartunya lebih tinggi.
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          ExcludeSemantics(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+              child: Opacity(opacity: 0.75, child: skeletons),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 26,
+                  vertical: 22,
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 26,
-                        vertical: 22,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: _line),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x1F0F172A),
-                            blurRadius: 40,
-                            offset: Offset(0, 16),
-                          ),
-                        ],
-                      ),
-                      child: _overlayBody(),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: _line),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x1F0F172A),
+                      blurRadius: 40,
+                      offset: Offset(0, 16),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+                child: _body(),
+              ),
             ),
           ),
         ],
@@ -2033,18 +2053,32 @@ class _SkeletonJobCard extends StatelessWidget {
 class _LatestPosts extends StatelessWidget {
   const _LatestPosts({
     required this.content,
-    required this.posts,
-    required this.onOpenFeed,
+    required this.postsCount,
+    required this.onSignIn,
     super.key,
   });
 
   final double content;
-  final List<FeedPost> posts;
-  final VoidCallback onOpenFeed;
+  final int postsCount;
+  final VoidCallback onSignIn;
+
+  static const _tints = [
+    (Color(0xFFFFF1F2), 0.55, [1.0, 0.92, 0.6]),
+    (Color(0xFFF3EEFF), 0.45, [1.0, 0.8]),
+    (Color(0xFFE1F0F5), 0.6, [0.95, 1.0, 0.7]),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final store = PortalScope.of(context);
+    final skeletons = _grid(
+      [
+        for (final t in _tints)
+          _SkeletonPostCard(avatarTint: t.$1, nameFactor: t.$2, lines: t.$3),
+      ],
+      _autoCols(content, 300, 18, _tints.length),
+      18,
+      equalHeight: false,
+    );
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -2065,35 +2099,20 @@ class _LatestPosts extends StatelessWidget {
               compact: content < 640,
               action: _TextLink(
                 key: const Key('landing-feed'),
-                label: 'Baca di Beranda',
-                onTap: onOpenFeed,
+                label: 'Masuk untuk membaca',
+                onTap: onSignIn,
               ),
             ),
             const SizedBox(height: 28),
-            if (posts.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: _line),
-                ),
-                child: Text(
-                  'Belum ada kabar dari anggota.',
-                  style: _t(15, c: _slate),
-                ),
-              )
-            else
-              _grid(
-                [
-                  for (final post in posts)
-                    _PostCard(
-                      post: post,
-                      author: store.userById(post.authorId),
-                    ),
-                ],
-                _autoCols(content, 300, 18, posts.length),
-                18,
-              ),
+            _LockedPreview(
+              content: content,
+              skeletons: skeletons,
+              title: postsCount > 0
+                  ? '$postsCount kabar dari sesama anggota'
+                  : 'Kabar Pasukan khusus anggota',
+              subtitle: 'Kabar dan diskusi hanya bisa dibaca setelah masuk.',
+              onSignIn: onSignIn,
+            ),
           ],
         ),
       ),
@@ -2101,41 +2120,27 @@ class _LatestPosts extends StatelessWidget {
   }
 }
 
-class _PostCard extends StatelessWidget {
-  const _PostCard({required this.post, required this.author});
+class _SkeletonPostCard extends StatelessWidget {
+  const _SkeletonPostCard({
+    required this.avatarTint,
+    required this.nameFactor,
+    required this.lines,
+  });
 
-  final FeedPost post;
-  final PortalUser? author;
+  final Color avatarTint;
+  final double nameFactor;
+  final List<double> lines;
 
-  static const _avatarTones = [
-    (Color(0xFFFFF1F2), Color(0xFF78000F)),
-    (Color(0xFFF3EEFF), Color(0xFF5B21B6)),
-    (Color(0xFFE1F0F5), Color(0xFF005473)),
-  ];
-
-  String get _initials {
-    final words = post.authorName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty)
-        .toList();
-    if (words.isEmpty) return '?';
-    final first = words.first[0];
-    final second = words.length > 1 ? words[1][0] : '';
-    return (first + second).toUpperCase();
-  }
+  Widget _bar(double height, Color color, {double r = 6}) => Container(
+    height: height,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(r),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final role = author?.role ?? UserRole.anggota;
-    final official = role != UserRole.anggota;
-    final tone = _avatarTones[post.authorId.hashCode.abs() % 3];
-    final university = author?.university.trim() ?? '';
-    final meta = [
-      if (university.isNotEmpty) university,
-      post.createdAgo,
-    ].join(' · ');
-
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
@@ -2144,74 +2149,49 @@ class _PostCard extends StatelessWidget {
         border: Border.all(color: _line),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Container(
                 width: 44,
                 height: 44,
-                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: official ? _brand : tone.$1,
+                  color: avatarTint,
                   shape: BoxShape.circle,
                 ),
-                child: official
-                    ? const _PamasMark(size: 24, white: true)
-                    : Text(
-                        _initials,
-                        style: _t(15, w: FontWeight.w900, c: tone.$2),
-                      ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 2,
-                      children: [
-                        Text(
-                          post.authorName,
-                          style: _t(15, w: FontWeight.w700),
-                        ),
-                        if (official)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE1F0F5),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              role == UserRole.admin ? 'Admin' : 'Staf',
-                              style: _t(
-                                11.5,
-                                w: FontWeight.w800,
-                                c: const Color(0xFF005473),
-                              ),
-                            ),
-                          ),
-                      ],
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: nameFactor,
+                      child: _bar(14, const Color(0xFFCBD5E1)),
                     ),
-                    const SizedBox(height: 2),
-                    Text(meta, style: _t(13, c: _slate)),
+                    const SizedBox(height: 8),
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: nameFactor * 0.8,
+                      child: _bar(11, _line),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Text(
-            post.content,
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
-            style: _t(15, h: 1.6),
-          ),
+          const SizedBox(height: 16),
+          for (final w in lines) ...[
+            FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: w,
+              child: _bar(12, const Color(0xFFF1F5F9)),
+            ),
+            const SizedBox(height: 9),
+          ],
         ],
       ),
     );

@@ -164,9 +164,7 @@ void main() {
     addTearDown(store.dispose);
     await tester.pumpWidget(SambungApp(store: store));
 
-    await tester.tap(find.text('Profil'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Masuk / Daftar'));
+    // HP: layar pertama langsung login (semua fitur khusus anggota).
     await tester.pumpAndSettle();
     // Satu pintu: sandi dulu, lalu OTP ke nomor WhatsApp akun.
     await tester.enterText(
@@ -206,9 +204,7 @@ void main() {
     );
     addTearDown(store.dispose);
     await tester.pumpWidget(SambungApp(store: store));
-    await tester.tap(find.text('Profil'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Masuk / Daftar'));
+    // HP: layar pertama langsung login (semua fitur khusus anggota).
     await tester.pumpAndSettle();
     // Satu pintu: sandi dulu, lalu OTP ke nomor WhatsApp akun.
     await tester.enterText(

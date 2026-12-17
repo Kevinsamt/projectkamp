@@ -401,12 +401,14 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
           'content-type': 'application/json',
           authorization: `Bearer ${sariToken}`,
         },
-        body: JSON.stringify({ role: 'admin', city: 'Binjai' }),
+        body: JSON.stringify({ role: 'admin', city: 'Binjai', skills: 'Excel, Canva' }),
       });
       assert.equal(res.status, 200);
       const updatedSari = (await res.json()).user;
       assert.equal(updatedSari.role, 'anggota');
-      assert.equal(updatedSari.city, 'Binjai');
+      // Data diri anggota terkunci; data karier (CV) tetap bisa diubah.
+      assert.equal(updatedSari.city, 'Medan');
+      assert.equal(updatedSari.skills, 'Excel, Canva');
 
       // Admin posting lowongan baru → muncul di /api/portal.
       res = await fetch(`${url}/api/jobs`, {
@@ -433,8 +435,16 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
         }),
       });
       assert.equal(res.status, 201);
-      res = await fetch(`${url}/api/portal`);
+      res = await fetch(`${url}/api/portal`, { headers: { authorization: `Bearer ${sariToken}` } });
       assert.equal((await res.json()).jobs.some((j) => j.title === 'Frontend Flutter Engineer'), true);
+      // Pengunjung tanpa login hanya mendapat jumlah, bukan isi portal.
+      res = await fetch(`${url}/api/portal`);
+      const anon = await res.json();
+      assert.deepEqual(anon.jobs, []);
+      assert.deepEqual(anon.posts, []);
+      assert.deepEqual(anon.companies, []);
+      assert.deepEqual(anon.trainings, []);
+      assert.ok(anon.stats.jobs >= 1);
     } finally {
       s.close();
     }
@@ -443,7 +453,8 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
   // 2. Simulasi server restart: muat ulang dari file JSON, role Andi tetap 'staff'.
   const reloaded = new UserStore({ dataFile, initialUsers: DEMO_USERS });
   assert.equal(reloaded.findById('u-andi').role, 'staff');
-  assert.equal(reloaded.findById('u-sari').city, 'Binjai');
+  assert.equal(reloaded.findById('u-sari').city, 'Medan');
+  assert.equal(reloaded.findById('u-sari').skills, 'Excel, Canva');
 
   // 3. Login pakai email / nomor WA + password & daftar anggota baru dengan password.
   await withServer(async () => {
@@ -858,8 +869,11 @@ test('keamanan akun: ganti kontak/sandi butuh OTP/sandi lama; reset menutup sesi
   const update = (patch, token = s1.token) =>
     users.updateSelf(users.findById('u-andi'), patch, { consumeProof, currentToken: token });
 
-  // Profil biasa (kontak tidak berubah) tidak butuh OTP.
-  assert.equal(update({ ...andi, city: 'Binjai' }).user.city, 'Binjai');
+  // Profil biasa (kontak tidak berubah) tidak butuh OTP. Data diri anggota
+  // terkunci (kota tetap), data karier boleh diubah.
+  const profile = update({ ...andi, city: 'Binjai', skills: 'Flutter, Figma' }).user;
+  assert.equal(profile.city, andi.city);
+  assert.equal(profile.skills, 'Flutter, Figma');
 
   // Ganti nomor WA tanpa bukti OTP nomor baru → ditolak.
   assert.equal(update({ whatsapp: '081399990000' }).error, 'otp_required');
@@ -868,12 +882,21 @@ test('keamanan akun: ganti kontak/sandi butuh OTP/sandi lama; reset menutup sesi
   proofs.add('p2:6281399990000');
   assert.equal(update({ whatsapp: '081399990000', otpProof: 'p2' }).user.whatsapp, '6281399990000');
 
-  // Ganti email butuh OTP ke nomor WA akun saat ini.
-  assert.equal(update({ email: 'andi.baru@example.com' }).error, 'otp_required');
+  // Email anggota terkunci: permintaan ganti email diabaikan.
   proofs.add('p3:6281399990000');
   assert.equal(
     update({ email: 'andi.baru@example.com', otpProof: 'p3' }).user.email,
-    'andi.baru@example.com',
+    andi.email,
+  );
+  // Staff/admin tetap bisa ganti email, dengan OTP ke nomor WA akun saat ini.
+  const nadia = users.findById('u-staff');
+  const updateStaff = (patch) =>
+    users.updateSelf(users.findById('u-staff'), patch, { consumeProof });
+  assert.equal(updateStaff({ email: 'nadia.baru@example.com' }).error, 'otp_required');
+  proofs.add(`p4:${nadia.whatsapp}`);
+  assert.equal(
+    updateStaff({ email: 'nadia.baru@example.com', otpProof: 'p4' }).user.email,
+    'nadia.baru@example.com',
   );
 
   // Ganti sandi butuh sandi lama; sandi baru minimal 8; sesi lain ditutup.
@@ -1861,7 +1884,7 @@ test('CRUD kelas pelatihan oleh admin & staff dan sinkronisasi ke /api/portal', 
     assert.equal(created.title, 'Kelas Flutter Lanjutan');
     assert.equal(created.lessonsCount, 2);
 
-    res = await fetch(`${url}/api/portal`);
+    res = await fetch(`${url}/api/portal`, { headers: { authorization: `Bearer ${andiToken}` } });
     assert.equal(res.status, 200);
     const portalAfterCreate = await res.json();
     assert.equal(portalAfterCreate.trainings.some((t) => t.id === created.id), true);
@@ -1884,7 +1907,7 @@ test('CRUD kelas pelatihan oleh admin & staff dan sinkronisasi ke /api/portal', 
     });
     assert.equal(res.status, 200);
 
-    res = await fetch(`${url}/api/portal`);
+    res = await fetch(`${url}/api/portal`, { headers: { authorization: `Bearer ${andiToken}` } });
     const portalAfterDelete = await res.json();
     assert.equal(portalAfterDelete.trainings.some((t) => t.id === created.id), false);
   } finally {
@@ -2155,7 +2178,7 @@ test('CRUD perusahaan mitra (MoU) oleh admin/staff & sinkronisasi ke /api/portal
     assert.equal(updated.name, 'PT Sinar Digital Nusantara');
     assert.equal(updated.logoImage, 'data:image/jpeg;base64,AAAA');
 
-    res = await fetch(`${url}/api/portal`);
+    res = await fetch(`${url}/api/portal`, { headers: { authorization: `Bearer ${andiToken}` } });
     const snap = await res.json();
     assert.equal(snap.companies.some((c) => c.id === created.id && c.mouNumber === 'MoU-07-REV/PAMAS/2026'), true);
     assert.equal(
@@ -2175,7 +2198,7 @@ test('CRUD perusahaan mitra (MoU) oleh admin/staff & sinkronisasi ke /api/portal
     });
     assert.equal(res.status, 200);
 
-    res = await fetch(`${url}/api/portal`);
+    res = await fetch(`${url}/api/portal`, { headers: { authorization: `Bearer ${andiToken}` } });
     const snapAfter = await res.json();
     assert.equal(snapAfter.companies.some((c) => c.id === created.id), false);
   } finally {
@@ -2269,4 +2292,35 @@ test('backfillLegacyTimestamps mengisi createdAtMs dari id dan komentar pada dat
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('gelar akademik: diisi saat daftar, tambahan diajukan anggota & disetujui admin/staff', async () => {
+  const { DEMO_USERS, UserStore, publicUserView } = await import('./user_store.mjs');
+  const users = new UserStore({ initialUsers: DEMO_USERS });
+  const reg = users.registerMember({
+    name: 'Rina Siregar',
+    email: 'rina@contoh.id',
+    whatsapp: '081377770000',
+    password: 'SandiRina123',
+    degrees: ['S.Kom.', ' s.kom. ', ''],
+    pendingDegrees: ['M.M.'],
+  });
+  assert.deepEqual(reg.user.degrees, ['S.Kom.']);
+  assert.deepEqual(reg.user.pendingDegrees, []);
+
+  const rina = () => users.findById(reg.user.id);
+  // Anggota tidak bisa menambah gelar langsung, hanya mengajukan.
+  let res = users.updateSelf(rina(), { degrees: ['S.Kom.', 'S.E.'], pendingDegrees: ['S.E.', 'S.Kom.'] });
+  assert.deepEqual(res.user.degrees, ['S.Kom.']);
+  assert.deepEqual(res.user.pendingDegrees, ['S.E.']); // gelar yang sudah sah dibuang
+  assert.deepEqual(res.changes.newDegreeRequests, ['S.E.']);
+
+  // Anggota lain tidak bisa menyetujui; staff bisa.
+  const andi = users.findById('u-andi');
+  assert.equal(users.updateByAdminOrStaff(andi, rina().id, { degrees: ['S.Kom.', 'S.E.'] }).error, 'forbidden');
+  const staff = users.findById('u-staff');
+  res = users.updateByAdminOrStaff(staff, rina().id, { degrees: ['S.Kom.', 'S.E.'], pendingDegrees: [] });
+  assert.deepEqual(res.user.degrees, ['S.Kom.', 'S.E.']);
+  assert.deepEqual(res.user.pendingDegrees, []);
+  assert.deepEqual(publicUserView(rina()).degrees, ['S.Kom.', 'S.E.']);
 });

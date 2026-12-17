@@ -92,7 +92,9 @@ class _LoginScreenState extends State<LoginScreen> {
     if (user.canModerate) {
       // Staff/admin langsung ke panel, tutup semua halaman publik.
       navigator.popUntil((route) => route.isFirst);
-    } else {
+    } else if (navigator.canPop()) {
+      // Di HP, layar login adalah halaman akar: tidak di-pop, aplikasi
+      // otomatis berganti ke portal begitu sesi terisi.
       navigator.pop();
     }
   }

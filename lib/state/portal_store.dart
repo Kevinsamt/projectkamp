@@ -128,6 +128,14 @@ class PortalStore extends ChangeNotifier {
 
   bool get isGuest => _currentUser == null;
 
+  int? _publicJobCount;
+  int? _publicPostCount;
+
+  /// Jumlah lowongan/kabar untuk halaman informasi. Pengunjung yang belum
+  /// login tidak menerima isi portal dari server, hanya jumlahnya.
+  int get publicJobCount => _publicJobCount ?? _jobs.length;
+  int get publicPostCount => _publicPostCount ?? _posts.length;
+
   void signIn(PortalUser user) {
     _currentUser = user;
     _resetPersonalData(user);
@@ -562,6 +570,8 @@ class PortalStore extends ChangeNotifier {
     try {
       final snap = await api.fetchPortal(token: _authToken);
       if (_disposed) return;
+      _publicJobCount = snap.publicJobCount;
+      _publicPostCount = snap.publicPostCount;
       final localMediaById = {
         for (final p in _posts)
           if (p.media.any((m) => m.bytes != null || m.path != null))
@@ -2222,6 +2232,7 @@ class PortalStore extends ChangeNotifier {
       skills: draft.skills.trim(),
       workPreference: draft.workPreference.trim(),
       summary: draft.summary.trim(),
+      degrees: draft.degrees,
     );
     _users.add(user);
     if (password != null && password.isNotEmpty) {
@@ -2237,25 +2248,12 @@ class PortalStore extends ChangeNotifier {
     if (me == null || me.id != updated.id) return;
     // Peran & status tidak bisa diubah sendiri.
     var next = updated.copyWith(role: me.role, status: me.status);
-    // Akun terverifikasi staff tidak dapat mengubah identitas & pendidikan.
+    // Anggota tidak dapat mengubah nama, data diri, email, pendidikan, dan
+    // gelar sendiri; yang boleh hanya foto & data karier (CV). Nomor WA dan
+    // kata sandi diganti lewat Pengaturan akun (dengan OTP / sandi lama).
     if (me.isIdentityLocked) {
-      next = PortalUser(
-        id: me.id,
-        name: me.name,
-        email: next.email,
-        whatsapp: next.whatsapp,
-        role: me.role,
-        university: me.university,
-        status: me.status,
-        gender: me.gender,
-        birthPlace: me.birthPlace,
-        birthDate: me.birthDate,
-        city: me.city,
-        nik: me.nik,
+      next = me.copyWith(
         avatarData: next.avatarData,
-        educationLevel: me.educationLevel,
-        major: me.major,
-        graduationYear: me.graduationYear,
         experience: next.experience,
         experiences: next.experiences,
         skills: next.skills,
@@ -2274,6 +2272,93 @@ class PortalStore extends ChangeNotifier {
     if (api != null && token != null) {
       unawaited(api.updateSelf(token, next));
     }
+  }
+
+  // ----------------------------------------- Gelar akademik
+
+  /// Anggota mengajukan gelar baru (mis. sudah S.Kom., kini ingin menambah
+  /// S.E.). Gelar baru tampil setelah disetujui admin/staff. Mengembalikan
+  /// pesan error, atau `null` bila pengajuan terkirim.
+  String? requestDegree(String raw) {
+    final me = _currentUser;
+    if (me == null) return 'Belum masuk.';
+    final degree = normalizeDegree(raw);
+    if (degree.isEmpty) return 'Isi gelar yang ingin diajukan.';
+    if (degree.length > 30) return 'Gelar terlalu panjang.';
+    bool same(String d) => d.toLowerCase() == degree.toLowerCase();
+    if (me.degrees.any(same)) return 'Gelar $degree sudah tercatat.';
+    if (me.pendingDegrees.any(same)) {
+      return 'Gelar $degree sudah diajukan dan menunggu verifikasi.';
+    }
+    if (me.pendingDegrees.length >= 5) {
+      return 'Masih ada 5 pengajuan gelar yang menunggu verifikasi.';
+    }
+    _savePendingDegrees(me, [...me.pendingDegrees, degree]);
+    for (final mod in _users.where((u) => u.canModerate)) {
+      _notify(
+        mod.id,
+        NotificationType.moderation,
+        '${me.name} mengajukan gelar baru: $degree.',
+      );
+    }
+    return null;
+  }
+
+  /// Anggota membatalkan pengajuan gelar yang belum diverifikasi.
+  void cancelDegreeRequest(String degree) {
+    final me = _currentUser;
+    if (me == null) return;
+    _savePendingDegrees(me, [
+      for (final d in me.pendingDegrees)
+        if (d != degree) d,
+    ]);
+  }
+
+  void _savePendingDegrees(PortalUser me, List<String> pending) {
+    final next = me.copyWith(pendingDegrees: List.unmodifiable(pending));
+    _replaceUser(next);
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.updateSelf(token, next));
+    }
+  }
+
+  /// Semua anggota yang punya pengajuan gelar (untuk panel admin/staff).
+  List<PortalUser> get degreeRequests => [
+    for (final u in _users)
+      if (u.pendingDegrees.isNotEmpty) u,
+  ];
+
+  /// Admin/staff menyetujui atau menolak satu pengajuan gelar.
+  void reviewDegree(String userId, String degree, {required bool approve}) {
+    final me = _currentUser;
+    final target = userById(userId);
+    if (me == null || !me.canModerate || target == null) return;
+    if (!target.pendingDegrees.contains(degree)) return;
+    final pending = [
+      for (final d in target.pendingDegrees)
+        if (d != degree) d,
+    ];
+    final degrees =
+        approve &&
+            !target.degrees.any((d) => d.toLowerCase() == degree.toLowerCase())
+        ? [...target.degrees, degree]
+        : target.degrees;
+    updateUser(
+      target.copyWith(
+        degrees: List.unmodifiable(degrees),
+        pendingDegrees: List.unmodifiable(pending),
+      ),
+    );
+    _notify(
+      userId,
+      NotificationType.moderation,
+      approve
+          ? 'Gelar $degree sudah diverifikasi dan tampil di profilmu.'
+          : 'Pengajuan gelar $degree ditolak. Hubungi admin PAMAS bila '
+                'perlu bukti tambahan.',
+    );
   }
 
   // ----------------------------------------- Pelamar (admin/staff)
@@ -2395,6 +2480,35 @@ class PortalStore extends ChangeNotifier {
     }
   }
 
+  /// Ganti kata sandi sendiri dengan kata sandi lama. Mengembalikan pesan
+  /// error, atau `null` bila berhasil.
+  Future<String?> changeMyPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final me = _currentUser;
+    if (me == null) return 'Belum masuk.';
+    if (newPassword.length < 8) return 'Kata sandi baru minimal 8 karakter.';
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      try {
+        return await api.changePassword(
+          token,
+          currentPassword: currentPassword,
+          newPassword: newPassword,
+        );
+      } on Object {
+        return 'Server tidak dapat dihubungi. Coba beberapa saat lagi.';
+      }
+    }
+    if ((_passwords[me.id] ?? 'pamas123') != currentPassword) {
+      return 'Kata sandi lama salah.';
+    }
+    _passwords[me.id] = newPassword;
+    return null;
+  }
+
   /// Apakah email / nomor WA sudah dipakai akun lain.
   bool isContactTaken(OtpChannel channel, String value, {String? exceptId}) {
     final other = findUserByContact(channel, value);
@@ -2411,6 +2525,9 @@ class PortalStore extends ChangeNotifier {
       return channel == OtpChannel.email
           ? 'Email sudah dipakai akun lain.'
           : 'Nomor sudah dipakai akun lain.';
+    }
+    if (channel == OtpChannel.email && me.isIdentityLocked) {
+      return 'Email akun terkunci. Hubungi admin PAMAS untuk mengubahnya.';
     }
     final next = channel == OtpChannel.email
         ? me.copyWith(email: value.trim())

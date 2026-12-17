@@ -267,6 +267,40 @@ function sanitizeString(value, maxLen = 400) {
   return String(value ?? '').trim().slice(0, maxLen);
 }
 
+/** Daftar gelar akademik: teks pendek, unik (abaikan huruf besar/kecil). */
+export function sanitizeDegrees(raw, limit = 8) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw) {
+    const degree = sanitizeString(item, 30).replace(/\s+/g, ' ');
+    if (!degree) continue;
+    if (out.some((d) => d.toLowerCase() === degree.toLowerCase())) continue;
+    out.push(degree);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * Data profil yang terkunci bagi anggota: hanya staff/admin yang boleh
+ * mengubahnya. Anggota sendiri cuma bisa ganti kata sandi & nomor WhatsApp
+ * (plus foto dan data karier untuk CV), dan mengajukan gelar baru.
+ */
+const MEMBER_LOCKED_FIELDS = [
+  'name',
+  'email',
+  'gender',
+  'birthPlace',
+  'birthDate',
+  'city',
+  'nik',
+  'university',
+  'educationLevel',
+  'major',
+  'graduationYear',
+  'degrees',
+];
+
 export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus = 'pending') {
   const role = VALID_ROLES.has(raw.role) ? raw.role : fallbackRole;
   const status = VALID_STATUSES.has(raw.status) ? raw.status : fallbackStatus;
@@ -297,7 +331,13 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
     notifyLikes: raw.notifyLikes !== false,
     notifyComments: raw.notifyComments !== false,
     showInSearch: raw.showInSearch !== false,
+    degrees: sanitizeDegrees(raw.degrees),
+    pendingDegrees: [],
   };
+  // Pengajuan gelar: maksimal 5 dan tidak boleh sama dengan gelar yang sah.
+  record.pendingDegrees = sanitizeDegrees(raw.pendingDegrees, 5).filter(
+    (d) => !record.degrees.some((x) => x.toLowerCase() === d.toLowerCase()),
+  );
   if (raw.gender === 'lakiLaki' || raw.gender === 'perempuan') {
     record.gender = raw.gender;
   }
@@ -371,6 +411,7 @@ export function publicUserView(user) {
     summary: user.summary || '',
     portfolio: Array.isArray(user.portfolio) ? user.portfolio : [],
     showInSearch: user.showInSearch !== false,
+    degrees: Array.isArray(user.degrees) ? user.degrees : [],
   };
   const docs = documentMetaList(user.documents);
   if (docs) view.documents = docs;
@@ -699,6 +740,9 @@ export class UserStore {
         id: `u-${Date.now()}-${randomBytes(3).toString('hex')}`,
         role: 'anggota',
         status: 'pending',
+        // Gelar awal ikut dicek staff saat verifikasi akun; pengajuan gelar
+        // tambahan baru bisa dibuat setelah akun ada.
+        pendingDegrees: [],
       },
       'anggota',
       'pending',
@@ -717,10 +761,16 @@ export class UserStore {
    *   sesi lain ditutup.
    * [consumeProof] (proof, phone) → boolean memeriksa bukti OTP.
    */
-  updateSelf(actor, patch, { consumeProof = () => false, currentToken = null } = {}) {
+  updateSelf(actor, rawPatch, { consumeProof = () => false, currentToken = null } = {}) {
     if (!actor) return { error: 'unauthorized' };
     const idx = this.users.findIndex((u) => u.id === actor.id);
     if (idx < 0) return { error: 'not_found' };
+    // Anggota: nama, data diri, email, pendidikan & gelar tidak bisa diubah
+    // sendiri (nilai lama dipertahankan meski klien mengirim nilai lain).
+    const patch = { ...rawPatch };
+    if (actor.role === 'anggota') {
+      for (const field of MEMBER_LOCKED_FIELDS) delete patch[field];
+    }
     const nextEmail = patch.email !== undefined ? sanitizeString(patch.email, 160).toLowerCase() : actor.email;
     const nextWa = patch.whatsapp !== undefined ? (normalizePhone(patch.whatsapp) ?? actor.whatsapp) : actor.whatsapp;
     const emailChanged = nextEmail !== String(actor.email || '').toLowerCase();
@@ -777,6 +827,9 @@ export class UserStore {
         email: emailChanged,
         whatsapp: waChanged,
         password: wantsNewPassword,
+        newDegreeRequests: (merged.pendingDegrees ?? []).filter(
+          (d) => !(actor.pendingDegrees ?? []).includes(d),
+        ),
       },
     };
   }

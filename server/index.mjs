@@ -560,6 +560,18 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (changes.password) portal.logActivity('password', actor, 'Mengubah kata sandi');
       if (changes.whatsapp) portal.logActivity('whatsapp', actor, 'Mengubah nomor WhatsApp');
       if (changes.email) portal.logActivity('email', actor, 'Mengubah email');
+      const newDegrees = changes.newDegreeRequests ?? [];
+      if (newDegrees.length > 0) {
+        const moderatorIds = users.users
+          .filter((u) => u.role === 'admin' || u.role === 'staff')
+          .map((u) => u.id);
+        portal.notifyMembers(
+          moderatorIds,
+          'moderation',
+          `${actor.name} mengajukan gelar baru: ${newDegrees.join(', ')}.`,
+        );
+        broadcastEvent('portal');
+      }
       broadcastEvent('users');
       return send(res, 200, { user: result.user });
     }
@@ -636,9 +648,27 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         return send(res, 200, { ok: true });
       }
       const body = await readJson(req);
+      const before = users.findById(targetId);
       const result = users.updateByAdminOrStaff(actor, targetId, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+      // Pengajuan gelar yang selesai ditinjau: beri tahu anggotanya.
+      const reviewed = (before?.pendingDegrees ?? []).filter(
+        (d) => !(result.user.pendingDegrees ?? []).includes(d),
+      );
+      if (reviewed.length > 0) {
+        for (const degree of reviewed) {
+          const approved = (result.user.degrees ?? []).includes(degree);
+          portal.notifyMembers(
+            [targetId],
+            'moderation',
+            approved
+              ? `Gelar ${degree} sudah diverifikasi dan tampil di profilmu.`
+              : `Pengajuan gelar ${degree} ditolak. Hubungi admin PAMAS bila perlu bukti tambahan.`,
+          );
+        }
+        broadcastEvent('portal');
+      }
       broadcastEvent('users');
       return send(res, 200, { user: result.user });
     }

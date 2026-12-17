@@ -9,11 +9,12 @@ import 'package:sambung_app/widgets/feed_widgets.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:sambung_app/widgets/profile_details.dart';
 
-enum _MemberFilter { pending, all, restricted, banned, team }
+enum _MemberFilter { pending, degrees, all, restricted, banned, team }
 
 extension on _MemberFilter {
   String get label => switch (this) {
     _MemberFilter.pending => 'Perlu verifikasi',
+    _MemberFilter.degrees => 'Pengajuan gelar',
     _MemberFilter.all => 'Semua',
     _MemberFilter.restricted => 'Dibatasi',
     _MemberFilter.banned => 'Diblokir',
@@ -22,6 +23,7 @@ extension on _MemberFilter {
 
   bool matches(PortalUser u) => switch (this) {
     _MemberFilter.pending => !u.isAdmin && u.status == AccountStatus.pending,
+    _MemberFilter.degrees => !u.isAdmin && u.pendingDegrees.isNotEmpty,
     _MemberFilter.all => !u.isAdmin,
     _MemberFilter.restricted =>
       !u.isAdmin && u.status == AccountStatus.restricted,
@@ -190,7 +192,8 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                                     DropdownMenuItem<_MemberFilter>(
                                       value: f,
                                       child: Text(
-                                        f == _MemberFilter.pending
+                                        f == _MemberFilter.pending ||
+                                                f == _MemberFilter.degrees
                                             ? '${f.label} (${store.users.where(f.matches).length})'
                                             : f.label,
                                         maxLines: 1,
@@ -298,6 +301,8 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                         ),
                         subtitle: Text(
                           [
+                            if (users[i].pendingDegrees.isNotEmpty)
+                              'Ajukan gelar ${users[i].pendingDegrees.join(', ')}',
                             if (users[i].canModerate) users[i].role.label,
                             if (users[i].university.isNotEmpty)
                               users[i].university,
@@ -580,7 +585,7 @@ class MemberReviewPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(user.name, style: headingStyle(19)),
+                    Text(user.nameWithDegrees, style: headingStyle(19)),
                     const SizedBox(height: 4),
                     Row(
                       children: [
@@ -642,6 +647,10 @@ class MemberReviewPage extends StatelessWidget {
               ],
             ),
           ),
+          if (user.pendingDegrees.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _DegreeRequestsCard(user: user, store: store),
+          ],
           const SizedBox(height: 12),
           ProfileDetailsCard(user: user, showPrivate: true),
           if (user.documents.isNotEmpty) ...[
@@ -655,6 +664,112 @@ class MemberReviewPage extends StatelessWidget {
             const SizedBox(height: 16),
             Wrap(spacing: 8, runSpacing: 8, children: actions),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Pengajuan gelar baru dari anggota: admin/staff menyetujui (gelar tampil
+/// di profil & CV) atau menolak.
+class _DegreeRequestsCard extends StatelessWidget {
+  const _DegreeRequestsCard({required this.user, required this.store});
+
+  final PortalUser user;
+  final PortalStore store;
+
+  Future<void> _review(
+    BuildContext context,
+    String degree, {
+    required bool approve,
+  }) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          approve ? 'Setujui gelar $degree?' : 'Tolak gelar $degree?',
+        ),
+        content: Text(
+          approve
+              ? 'Pastikan ijazah ${user.name} sudah dicek. Gelar akan tampil '
+                    'di profil dan CV-nya.'
+              : '${user.name} akan diberi tahu bahwa pengajuannya ditolak.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(approve ? 'Setujui' : 'Tolak'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    store.reviewDegree(user.id, degree, approve: approve);
+    showPortalSnackBar(
+      context,
+      approve ? 'Gelar $degree disetujui.' : 'Pengajuan gelar $degree ditolak.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('member-degree-requests'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.amberSoft,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.amber.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Pengajuan gelar baru', style: headingStyle(15)),
+          const SizedBox(height: 2),
+          Text(
+            user.degrees.isEmpty
+                ? 'Belum ada gelar tercatat.'
+                : 'Gelar saat ini: ${user.degrees.join(', ')}',
+            style: bodyMutedStyle(size: 12.5),
+          ),
+          const SizedBox(height: 10),
+          for (final degree in user.pendingDegrees)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    degree,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  FilledButton.icon(
+                    key: Key('degree-approve-$degree'),
+                    onPressed: () => _review(context, degree, approve: true),
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: const Text('Setujui'),
+                  ),
+                  OutlinedButton(
+                    key: Key('degree-reject-$degree'),
+                    onPressed: () => _review(context, degree, approve: false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.danger,
+                      side: const BorderSide(color: AppColors.danger),
+                    ),
+                    child: const Text('Tolak'),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -682,12 +797,34 @@ class _EditUserSheetState extends State<_EditUserSheet> {
   late final _email = TextEditingController(text: widget.user.email);
   late final _phone = TextEditingController(text: widget.user.whatsapp);
   late final _university = TextEditingController(text: widget.user.university);
+  late final _birthPlace = TextEditingController(text: widget.user.birthPlace);
+  late final _city = TextEditingController(text: widget.user.city);
+  late final _major = TextEditingController(text: widget.user.major);
+  late final _gradYear = TextEditingController(
+    text: widget.user.graduationYear,
+  );
+  late final _degrees = TextEditingController(
+    text: widget.user.degrees.join(', '),
+  );
+  late String? _level = educationLevels.contains(widget.user.educationLevel)
+      ? widget.user.educationLevel
+      : null;
   late UserRole _role = widget.user.role;
   String? _contactError;
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _phone, _university]) {
+    for (final c in [
+      _name,
+      _email,
+      _phone,
+      _university,
+      _birthPlace,
+      _city,
+      _major,
+      _gradYear,
+      _degrees,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -710,6 +847,20 @@ class _EditUserSheetState extends State<_EditUserSheet> {
         whatsapp: normalizePhone(_phone.text),
         role: _role,
         university: _university.text.trim(),
+        birthPlace: _birthPlace.text.trim(),
+        city: _city.text.trim(),
+        educationLevel: _level ?? widget.user.educationLevel,
+        major: _major.text.trim(),
+        graduationYear: _gradYear.text.trim(),
+        degrees: splitDegrees(_degrees.text),
+        // Gelar yang kini tercatat tidak perlu lagi menunggu verifikasi.
+        pendingDegrees: [
+          for (final d in widget.user.pendingDegrees)
+            if (!splitDegrees(
+              _degrees.text,
+            ).any((x) => x.toLowerCase() == d.toLowerCase()))
+              d,
+        ],
       ),
     );
   }
@@ -759,6 +910,48 @@ class _EditUserSheetState extends State<_EditUserSheet> {
                 controller: _university,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(labelText: 'Universitas'),
+              ),
+              TextFormField(
+                controller: _birthPlace,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Tempat lahir'),
+              ),
+              TextFormField(
+                controller: _city,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Domisili (kota/kabupaten)',
+                ),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: _level,
+                decoration: const InputDecoration(
+                  labelText: 'Pendidikan terakhir',
+                ),
+                items: [
+                  for (final l in educationLevels)
+                    DropdownMenuItem(value: l, child: Text(l)),
+                ],
+                onChanged: (v) => setState(() => _level = v),
+              ),
+              TextFormField(
+                controller: _major,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Jurusan'),
+              ),
+              TextFormField(
+                controller: _gradYear,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Tahun lulus'),
+              ),
+              TextFormField(
+                key: const Key('edit-user-degrees'),
+                controller: _degrees,
+                decoration: const InputDecoration(
+                  labelText: 'Gelar akademik',
+                  helperText: 'Pisahkan dengan koma, mis. S.Kom., S.E.',
+                ),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<UserRole>(
