@@ -71,8 +71,13 @@ extension UserRoleLabel on UserRole {
 
 /// Status akun anggota.
 enum AccountStatus {
-  /// Mendaftar sendiri, menunggu verifikasi staff.
+  /// Mendaftar sendiri, menunggu verifikasi staff. Belum bisa membuka
+  /// portal; hanya melihat layar status pendaftaran.
   pending,
+
+  /// Pendaftaran ditolak staff karena ada data yang kurang / salah
+  /// ([PortalUser.reviewIssues]); pendaftar memperbaiki lalu mengajukan ulang.
+  rejected,
   active,
 
   /// Bisa masuk & melihat, tapi tidak bisa posting/komentar/melamar.
@@ -85,11 +90,27 @@ enum AccountStatus {
 extension AccountStatusLabel on AccountStatus {
   String get label => switch (this) {
     AccountStatus.pending => 'Perlu verifikasi',
+    AccountStatus.rejected => 'Ditolak',
     AccountStatus.active => 'Aktif',
     AccountStatus.restricted => 'Dibatasi',
     AccountStatus.banned => 'Diblokir',
   };
 }
+
+/// Bagian data pendaftaran yang bisa ditandai staff "kurang / salah" saat
+/// menolak pendaftaran (sama dengan `REVIEW_ISSUE_KEYS` di server).
+const registrationIssueLabels = {
+  'name': 'Nama lengkap',
+  'gender': 'Jenis kelamin',
+  'birth': 'Tempat & tanggal lahir',
+  'nik': 'NIK (KTP)',
+  'city': 'Kota domisili',
+  'university': 'Kampus',
+  'educationLevel': 'Jenjang pendidikan',
+  'major': 'Jurusan',
+  'graduationYear': 'Tahun lulus',
+  'degrees': 'Gelar akademik',
+};
 
 enum Gender { lakiLaki, perempuan }
 
@@ -272,9 +293,10 @@ class ExperienceItem {
   final String description;
 
   String get summaryLabel {
-    final head = [role.trim(), organization.trim()]
-        .where((s) => s.isNotEmpty)
-        .join(' - ');
+    final head = [
+      role.trim(),
+      organization.trim(),
+    ].where((s) => s.isNotEmpty).join(' - ');
     final p = period.trim();
     return p.isEmpty ? head : '$head ($p)';
   }
@@ -327,6 +349,8 @@ class PortalUser {
     this.documents = const [],
     this.degrees = const [],
     this.pendingDegrees = const [],
+    this.reviewIssues = const [],
+    this.reviewNote = '',
   });
 
   final String id;
@@ -426,6 +450,19 @@ class PortalUser {
   /// Gelar yang diajukan anggota dan masih menunggu verifikasi admin/staff.
   final List<String> pendingDegrees;
 
+  /// Bagian data yang ditandai staff kurang / salah saat menolak
+  /// pendaftaran (kunci dari [registrationIssueLabels]).
+  final List<String> reviewIssues;
+
+  /// Catatan staff untuk pendaftar yang ditolak.
+  final String reviewNote;
+
+  /// Anggota yang belum di-ACC staff (menunggu / ditolak) belum boleh
+  /// membuka aplikasi; hanya layar status pendaftaran.
+  bool get isAwaitingVerification =>
+      role == UserRole.anggota &&
+      (status == AccountStatus.pending || status == AccountStatus.rejected);
+
   /// Nama beserta gelar, mis. "Andi Saputra, S.Kom., S.E.".
   String get nameWithDegrees =>
       degrees.isEmpty ? name : '$name, ${degrees.join(', ')}';
@@ -499,6 +536,8 @@ class PortalUser {
     List<UserDocument>? documents,
     List<String>? degrees,
     List<String>? pendingDegrees,
+    List<String>? reviewIssues,
+    String? reviewNote,
   }) {
     return PortalUser(
       id: id,
@@ -530,6 +569,8 @@ class PortalUser {
       documents: documents ?? this.documents,
       degrees: degrees ?? this.degrees,
       pendingDegrees: pendingDegrees ?? this.pendingDegrees,
+      reviewIssues: reviewIssues ?? this.reviewIssues,
+      reviewNote: reviewNote ?? this.reviewNote,
     );
   }
 
@@ -565,6 +606,8 @@ class PortalUser {
       'documents': [for (final d in documents) d.toJson()],
     'degrees': degrees,
     'pendingDegrees': pendingDegrees,
+    if (reviewIssues.isNotEmpty) 'reviewIssues': reviewIssues,
+    if (reviewNote.isNotEmpty) 'reviewNote': reviewNote,
   };
 
   factory PortalUser.fromJson(Map<String, dynamic> json) {
@@ -623,6 +666,11 @@ class PortalUser {
       ],
       degrees: parseDegrees(json['degrees']),
       pendingDegrees: parseDegrees(json['pendingDegrees']),
+      reviewIssues: [
+        for (final k in (json['reviewIssues'] as List<dynamic>?) ?? const [])
+          if (registrationIssueLabels.containsKey('$k')) '$k',
+      ],
+      reviewNote: '${json['reviewNote'] ?? ''}',
     );
   }
 }
@@ -794,8 +842,9 @@ class JobItem {
   final String _postedAgo;
   final int postedAtMs;
 
-  String get postedAgo =>
-      postedAtMs > 0 ? relativeLabelFromMs(postedAtMs, raw: _postedAgo) : _postedAgo;
+  String get postedAgo => postedAtMs > 0
+      ? relativeLabelFromMs(postedAtMs, raw: _postedAgo)
+      : _postedAgo;
 
   final JobBadgeType badgeType;
   final String badgeLabel;
@@ -931,8 +980,18 @@ class JobItem {
 }
 
 const _namaBulanId = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
 ];
 
 /// Format tanggal singkat Indonesia, mis. "9 Des 2026". Kosong bila ms <= 0.
@@ -1406,15 +1465,16 @@ class ActivityLogEntry {
   String get createdAgo =>
       atMs > 0 ? relativeLabelFromMs(atMs, raw: _createdAgo) : _createdAgo;
 
-  factory ActivityLogEntry.fromJson(Map<String, dynamic> json) => ActivityLogEntry(
-    id: '${json['id'] ?? ''}',
-    type: '${json['type'] ?? 'lain'}',
-    actorName: '${json['actorName'] ?? ''}',
-    actorRole: '${json['actorRole'] ?? ''}',
-    detail: '${json['detail'] ?? ''}',
-    atMs: _msOf(json['atMs']),
-    createdAgo: relativeLabelFromMs(_msOf(json['atMs'])),
-  );
+  factory ActivityLogEntry.fromJson(Map<String, dynamic> json) =>
+      ActivityLogEntry(
+        id: '${json['id'] ?? ''}',
+        type: '${json['type'] ?? 'lain'}',
+        actorName: '${json['actorName'] ?? ''}',
+        actorRole: '${json['actorRole'] ?? ''}',
+        detail: '${json['detail'] ?? ''}',
+        atMs: _msOf(json['atMs']),
+        createdAgo: relativeLabelFromMs(_msOf(json['atMs'])),
+      );
 }
 
 /// Catatan pembatalan lamaran oleh anggota (untuk panel admin).
@@ -1448,19 +1508,20 @@ class JobCancellation {
   /// true bila pembatalan pendaftaran pelatihan (bukan lamaran kerja).
   bool get isTraining => type == 'pelatihan';
 
-  factory JobCancellation.fromJson(Map<String, dynamic> json) => JobCancellation(
-    id: '${json['id'] ?? ''}',
-    type: '${json['type'] ?? 'lamaran'}',
-    userName: '${json['userName'] ?? ''}',
-    jobTitle: '${json['jobTitle'] ?? ''}',
-    company: '${json['company'] ?? ''}',
-    reason: '${json['reason'] ?? ''}',
-    createdAtMs: _msOf(json['createdAtMs']),
-    createdAgo: relativeLabelFromMs(
-      _msOf(json['createdAtMs']),
-      raw: '${json['createdAgo'] ?? ''}',
-    ),
-  );
+  factory JobCancellation.fromJson(Map<String, dynamic> json) =>
+      JobCancellation(
+        id: '${json['id'] ?? ''}',
+        type: '${json['type'] ?? 'lamaran'}',
+        userName: '${json['userName'] ?? ''}',
+        jobTitle: '${json['jobTitle'] ?? ''}',
+        company: '${json['company'] ?? ''}',
+        reason: '${json['reason'] ?? ''}',
+        createdAtMs: _msOf(json['createdAtMs']),
+        createdAgo: relativeLabelFromMs(
+          _msOf(json['createdAtMs']),
+          raw: '${json['createdAgo'] ?? ''}',
+        ),
+      );
 }
 
 /// Status percakapan Customer Service antara anggota dan staff.

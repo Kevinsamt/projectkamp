@@ -78,13 +78,21 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _completeLogin(PortalStore store, PortalUser user) {
+  void _completeLogin(
+    PortalStore store,
+    PortalUser user, {
+    bool registered = false,
+  }) {
     showPortalSnackBar(
       context,
       user.canModerate
           ? 'Masuk sebagai ${user.role.label}. Selamat bekerja, ${user.name}!'
+          : registered
+          ? 'Pendaftaran berhasil. Tunggu verifikasi dari staff PAMAS.'
           : user.status == AccountStatus.pending
-          ? 'Pendaftaran berhasil. Akunmu menunggu verifikasi staff.'
+          ? 'Akunmu masih menunggu verifikasi staff PAMAS.'
+          : user.status == AccountStatus.rejected
+          ? 'Pendaftaranmu perlu diperbaiki. Lihat catatan staff.'
           : 'Login berhasil. Selamat datang kembali, ${user.name.split(' ').first}!',
     );
     store.signIn(user);
@@ -105,7 +113,9 @@ class _LoginScreenState extends State<LoginScreen> {
     final registered = await Navigator.of(
       context,
     ).push<PortalUser>(MaterialPageRoute(builder: (_) => const RegisterPage()));
-    if (registered != null && mounted) _completeLogin(store, registered);
+    if (registered != null && mounted) {
+      _completeLogin(store, registered, registered: true);
+    }
   }
 
   Future<void> _openResetPassword() async {
@@ -690,7 +700,8 @@ class _LoginHeaderBatikPainter extends CustomPainter {
 
     final dark = Paint()..color = const Color(0xFF8E0B20);
     final midRibbon = Paint()..color = const Color(0xFFB54153);
-    final softWave = Paint()..color = const Color(0xFFE7B6BF).withValues(alpha: 0.55);
+    final softWave = Paint()
+      ..color = const Color(0xFFE7B6BF).withValues(alpha: 0.55);
     final batikLine = Paint()
       ..color = const Color(0xFFFBF0F2).withValues(alpha: 0.65)
       ..style = PaintingStyle.stroke
@@ -780,8 +791,10 @@ class _LoginFooterBatikPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    final pale = Paint()..color = const Color(0xFFF3CFD6).withValues(alpha: 0.7);
-    final rose = Paint()..color = const Color(0xFFE3A8B5).withValues(alpha: 0.65);
+    final pale = Paint()
+      ..color = const Color(0xFFF3CFD6).withValues(alpha: 0.7);
+    final rose = Paint()
+      ..color = const Color(0xFFE3A8B5).withValues(alpha: 0.65);
     final crimson = Paint()..color = const Color(0xFF960B22);
     final deepCrimson = Paint()..color = const Color(0xFF7B071A);
     final batikLine = Paint()

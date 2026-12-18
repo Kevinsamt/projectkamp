@@ -404,6 +404,7 @@ class PortalStore extends ChangeNotifier {
     final token = _authToken;
     if (_disposed || api == null || token == null || _refreshingUsers) return;
     _refreshingUsers = true;
+    final wasAwaiting = _currentUser?.isAwaitingVerification ?? false;
     try {
       if (_currentUser != null) {
         final me = await api.fetchMe(token);
@@ -465,6 +466,103 @@ class PortalStore extends ChangeNotifier {
     } finally {
       _refreshingUsers = false;
     }
+    // Baru saja di-ACC staff: isi portal (yang tadinya dikunci) langsung dimuat.
+    final me = _currentUser;
+    if (wasAwaiting && me != null && !me.isAwaitingVerification && !_disposed) {
+      unawaited(_loadSessionData());
+    }
+  }
+
+  /// Cek ulang status pendaftaran ke server (tombol "Cek status").
+  Future<void> checkVerificationStatus() => refreshUsersFromServer();
+
+  /// Staff/admin menolak pendaftaran dan menandai data yang kurang / salah
+  /// (kunci [registrationIssueLabels]) beserta catatan. Mengembalikan pesan
+  /// galat, atau `null` bila berhasil.
+  Future<String?> rejectRegistration(
+    String userId, {
+    required List<String> issues,
+    String note = '',
+  }) async {
+    final target = userById(userId);
+    final me = _currentUser;
+    if (target == null || me == null || !me.canModerate) {
+      return 'Tidak bisa menolak pendaftaran ini.';
+    }
+    if (target.role != UserRole.anggota ||
+        target.status != AccountStatus.pending) {
+      return 'Hanya pendaftar yang menunggu verifikasi yang bisa ditolak.';
+    }
+    final cleanIssues = [
+      for (final k in issues)
+        if (registrationIssueLabels.containsKey(k)) k,
+    ];
+    if (cleanIssues.isEmpty && note.trim().isEmpty) {
+      return 'Tandai data yang kurang/salah atau tulis catatan.';
+    }
+    final updated = target.copyWith(
+      status: AccountStatus.rejected,
+      reviewIssues: cleanIssues,
+      reviewNote: note.trim(),
+    );
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      final saved = await api.updateUserByAdmin(token, updated);
+      if (saved == null) return 'Gagal menolak pendaftaran. Coba lagi.';
+      _replaceUser(saved);
+    } else {
+      _replaceUser(updated);
+    }
+    return null;
+  }
+
+  /// Pendaftar yang ditolak memperbaiki data pendaftarannya lalu mengajukan
+  /// ulang; status kembali menunggu verifikasi staff.
+  Future<String?> resubmitRegistration(PortalUser fixed) async {
+    final me = _currentUser;
+    if (me == null || me.status != AccountStatus.rejected) {
+      return 'Pendaftaran ini tidak sedang ditolak.';
+    }
+    final next = me.copyWith(
+      name: fixed.name,
+      gender: fixed.gender,
+      birthPlace: fixed.birthPlace,
+      birthDate: fixed.birthDate,
+      city: fixed.city,
+      nik: fixed.nik,
+      university: fixed.university,
+      educationLevel: fixed.educationLevel,
+      major: fixed.major,
+      graduationYear: fixed.graduationYear,
+      degrees: fixed.degrees,
+    );
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      final saved = await api.resubmitRegistration(token, next);
+      if (saved == null) return 'Gagal mengirim perbaikan. Coba lagi.';
+      _replaceUser(saved);
+      _currentUser = saved;
+    } else {
+      final pending = next.copyWith(
+        status: AccountStatus.pending,
+        reviewIssues: const [],
+        reviewNote: '',
+      );
+      _replaceUser(pending);
+      _currentUser = pending;
+      for (final mod in _users.where((u) => u.canModerate)) {
+        _notify(
+          mod.id,
+          NotificationType.moderation,
+          '${pending.name} memperbaiki data pendaftaran dan mengajukan ulang '
+          'verifikasi.',
+        );
+      }
+    }
+    notifyListeners();
+    return null;
   }
 
   /// Satu pintu masuk: email atau nomor WhatsApp + kata sandi, lalu

@@ -341,6 +341,25 @@ class UserApiService {
         : null;
   }
 
+  /// Pendaftar yang ditolak mengirim perbaikan data & mengajukan ulang.
+  Future<PortalUser?> resubmitRegistration(
+    String token,
+    PortalUser user,
+  ) async {
+    final res = await _client
+        .patch(
+          Uri.parse('$_baseUrl/me'),
+          headers: _headers(token),
+          body: jsonEncode({...user.toJson(), 'resubmit': true}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode != 200) return null;
+    final rawUser = (jsonDecode(res.body) as Map<String, dynamic>)['user'];
+    return rawUser is Map<String, dynamic>
+        ? PortalUser.fromJson(rawUser)
+        : null;
+  }
+
   /// Ganti kata sandi akun sendiri (wajib kata sandi lama). Mengembalikan
   /// pesan error, atau `null` bila berhasil. Sesi lain ikut ditutup server.
   Future<String?> changePassword(

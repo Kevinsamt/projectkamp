@@ -14,6 +14,7 @@ import 'package:sambung_app/screens/notifications_page.dart';
 import 'package:sambung_app/screens/profile_tab.dart';
 import 'package:sambung_app/screens/training_tab.dart';
 import 'package:sambung_app/screens/umkm_tab.dart';
+import 'package:sambung_app/screens/verification_gate_page.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
 import 'package:sambung_app/widgets/mascot_sprite.dart';
@@ -96,6 +97,10 @@ class _RootViewState extends State<_RootView> {
   late String? _moderatorId = _currentModeratorId();
   late bool _signedIn = widget.store.currentUser != null;
   late bool _loadingData = widget.store.isLoadingSessionData;
+  late bool _awaiting = _currentAwaiting();
+
+  bool _currentAwaiting() =>
+      widget.store.currentUser?.isAwaitingVerification ?? false;
 
   String? _currentModeratorId() {
     final user = widget.store.currentUser;
@@ -117,6 +122,7 @@ class _RootViewState extends State<_RootView> {
       _moderatorId = _currentModeratorId();
       _signedIn = widget.store.currentUser != null;
       _loadingData = widget.store.isLoadingSessionData;
+      _awaiting = _currentAwaiting();
     }
   }
 
@@ -125,13 +131,16 @@ class _RootViewState extends State<_RootView> {
     final nextId = _currentModeratorId();
     final signedIn = widget.store.currentUser != null;
     final loadingData = widget.store.isLoadingSessionData;
+    final awaiting = _currentAwaiting();
     if (nextId != _moderatorId ||
         signedIn != _signedIn ||
-        loadingData != _loadingData) {
+        loadingData != _loadingData ||
+        awaiting != _awaiting) {
       setState(() {
         _moderatorId = nextId;
         _signedIn = signedIn;
         _loadingData = loadingData;
+        _awaiting = awaiting;
         if (!signedIn) _entry = PortalEntry.beranda;
       });
     }
@@ -147,6 +156,14 @@ class _RootViewState extends State<_RootView> {
   Widget build(BuildContext context) {
     // Isi portal baru diunduh setelah login: tahan di layar memuat supaya
     // Beranda/panel admin tidak sempat tampil kosong seolah data hilang.
+    // Pendaftar yang belum di-ACC staff hanya melihat status pendaftarannya
+    // (menunggu / ditolak + data yang perlu diperbaiki).
+    if (_signedIn && _awaiting) {
+      return VerificationGatePage(
+        key: const ValueKey('verification-gate-root'),
+        onLogout: widget.store.signOut,
+      );
+    }
     if (_signedIn && _loadingData) {
       return const _SessionLoadingView(key: ValueKey('session-loading'));
     }
@@ -496,10 +513,8 @@ class _PortalShellState extends State<PortalShell> {
         : TrainingTab(trainings: store.trainings),
   );
 
-  void _openUmkm() => _openSubpage(
-    title: 'UMKM PAMAS',
-    builder: (_, _, _) => const UmkmTab(),
-  );
+  void _openUmkm() =>
+      _openSubpage(title: 'UMKM PAMAS', builder: (_, _, _) => const UmkmTab());
 
   void _openTabOrSubpage(int index, {required bool isDesktop}) {
     if (!isDesktop) {
@@ -747,9 +762,24 @@ class _PortalBottomNavBar extends StatelessWidget {
   // Mobile bottom navbar hanya 3 menu utama agar lega dan tidak menabrak
   // sudut layar / home indicator; Lamaran, Pelatihan & UMKM ada di pintasan Beranda.
   static const _mobileItems = [
-    (index: 0, icon: Icons.home_outlined, active: Icons.home_rounded, label: 'Beranda'),
-    (index: 1, icon: Icons.work_outline_rounded, active: Icons.work_rounded, label: 'Lowongan'),
-    (index: 5, icon: Icons.person_outline_rounded, active: Icons.person_rounded, label: 'Profil'),
+    (
+      index: 0,
+      icon: Icons.home_outlined,
+      active: Icons.home_rounded,
+      label: 'Beranda',
+    ),
+    (
+      index: 1,
+      icon: Icons.work_outline_rounded,
+      active: Icons.work_rounded,
+      label: 'Lowongan',
+    ),
+    (
+      index: 5,
+      icon: Icons.person_outline_rounded,
+      active: Icons.person_rounded,
+      label: 'Profil',
+    ),
   ];
 
   @override

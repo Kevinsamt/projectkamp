@@ -737,8 +737,8 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
             ),
             Text(
-              'Setelah mendaftar, staff PAMAS akan memverifikasi akunmu '
-              'sebelum kamu bisa posting atau melamar.',
+              'Setelah mendaftar, staff PAMAS memeriksa datamu dulu. Aplikasi '
+              'baru bisa dipakai setelah akunmu di-ACC staff.',
               style: bodyMutedStyle(size: 12),
             ),
           ],

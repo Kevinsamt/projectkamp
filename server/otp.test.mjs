@@ -2383,3 +2383,96 @@ test('gelar akademik: diisi saat daftar, tambahan diajukan anggota & disetujui a
   assert.deepEqual(res.user.pendingDegrees, []);
   assert.deepEqual(publicUserView(rina()).degrees, ['S.Kom.', 'S.E.']);
 });
+
+test('pendaftar belum di-ACC: hanya layar status; staff tolak dengan alasan, pendaftar perbaiki & ajukan ulang', async () => {
+  const { UserStore, DEMO_USERS } = await import('./user_store.mjs');
+  const { PortalDataStore } = await import('./portal_data_store.mjs');
+  const users = new UserStore({ initialUsers: DEMO_USERS.map((u) => ({ ...u })) });
+  const portal = new PortalDataStore({});
+  portal.jobs = [{ id: 'job-1', title: 'Dev', company: 'X' }];
+  const rizkyToken = users.issueSession('u-rizky').token;
+  const staffToken = users.issueSession('u-staff').token;
+  const server = createApp(CONFIG, { userStore: users, portalStore: portal });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = (method, path, token, body) =>
+    fetch(`${base}${path}`, {
+      method,
+      headers: {
+        ...(body ? { 'content-type': 'application/json' } : {}),
+        authorization: `Bearer ${token}`,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  try {
+    // Menunggu verifikasi: portal kosong (seperti tamu), fitur lain ditolak.
+    let res = await call('GET', '/api/portal', rizkyToken);
+    assert.equal(res.status, 200);
+    const snap = await res.json();
+    assert.deepEqual(snap.jobs, []);
+    assert.equal(snap.stats.jobs, 1);
+    assert.deepEqual((await (await call('GET', '/api/users', rizkyToken)).json()).users, []);
+    res = await call('POST', '/api/posts', rizkyToken, { content: 'Halo' });
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).error, 'pending_verification');
+    assert.equal((await call('POST', '/api/jobs/job-1/apply', rizkyToken, {})).status, 403);
+    assert.equal((await call('GET', '/api/auth/me', rizkyToken)).status, 200);
+
+    // Tolak wajib menyebut data yang kurang/salah.
+    res = await call('PATCH', '/api/users/u-rizky', staffToken, { status: 'rejected' });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, 'review_reason_required');
+    res = await call('PATCH', '/api/users/u-rizky', staffToken, {
+      status: 'rejected',
+      reviewIssues: ['nik', 'university', 'bukan-kunci'],
+      reviewNote: 'NIK kurang 1 digit; nama kampus belum lengkap.',
+    });
+    assert.equal(res.status, 200);
+    let me = (await (await call('GET', '/api/auth/me', rizkyToken)).json()).user;
+    assert.equal(me.status, 'rejected');
+    assert.deepEqual(me.reviewIssues, ['nik', 'university']);
+    assert.match(me.reviewNote, /NIK kurang/);
+    // Catatan penolakan tidak ikut ke tampilan publik anggota lain.
+    const andiToken = users.issueSession('u-andi').token;
+    const seen = (await (await call('GET', '/api/users', andiToken)).json()).users;
+    assert.ok(seen.every((u) => u.reviewNote === undefined && u.reviewIssues === undefined));
+    // Masih terkunci saat ditolak.
+    assert.equal((await call('POST', '/api/posts', rizkyToken, { content: 'Halo' })).status, 403);
+
+    // Pendaftar memperbaiki data terkunci & mengajukan ulang -> kembali menunggu.
+    res = await call('PATCH', '/api/me', rizkyToken, {
+      nik: '1271000000000001',
+      university: 'Universitas Sumatera Utara',
+      email: 'ganti@contoh.com',
+      resubmit: true,
+    });
+    assert.equal(res.status, 200);
+    me = (await res.json()).user;
+    assert.equal(me.status, 'pending');
+    assert.equal(me.nik, '1271000000000001');
+    assert.equal(me.university, 'Universitas Sumatera Utara');
+    assert.equal(me.email, 'rizky.ramadhan@gmail.com'); // email tetap lewat OTP
+    assert.deepEqual(me.reviewIssues, []);
+    // Staff diberi tahu pengajuan ulang.
+    const staffSnap = await (await call('GET', '/api/portal', staffToken)).json();
+    assert.ok(staffSnap.notifications.some((n) => /mengajukan ulang/.test(n.message)));
+
+    // Saat menunggu, data terkunci lagi (tidak bisa diubah sendiri).
+    me = (await (await call('PATCH', '/api/me', rizkyToken, { nik: '9999999999999999' })).json()).user;
+    assert.equal(me.nik, '1271000000000001');
+
+    // Di-ACC staff -> akses penuh.
+    assert.equal((await call('PATCH', '/api/users/u-rizky', staffToken, { status: 'active' })).status, 200);
+    const full = await (await call('GET', '/api/portal', rizkyToken)).json();
+    assert.equal(full.jobs.length, 1);
+    // Akun aktif tidak bisa "ditolak" lewat jalur verifikasi.
+    res = await call('PATCH', '/api/users/u-rizky', staffToken, {
+      status: 'rejected',
+      reviewNote: 'x',
+    });
+    assert.equal(res.status, 400);
+  } finally {
+    server.close();
+  }
+});

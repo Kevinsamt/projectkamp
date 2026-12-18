@@ -519,7 +519,7 @@ class _Dashboard extends StatelessWidget {
                     icon: Icons.assignment_ind_rounded,
                     color: AppColors.purple,
                     title: 'Pelamar lowongan',
-                    subtitle: 'Lihat pelamar per lowongan & ubah statusnya',
+                    subtitle: 'Lihat pelamar per lowongan & tahap lamarannya',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const ApplicantsPage(),

@@ -40,7 +40,7 @@ import {
 } from './otp_core.mjs';
 import { startConfiguredTunnel } from './tunnel.mjs';
 import { PortalDataStore } from './portal_data_store.mjs';
-import { UserStore, safeUserView } from './user_store.mjs';
+import { UserStore, isAwaitingVerification, safeUserView } from './user_store.mjs';
 
 const MAX_BODY_BYTES = 16 * 1024;
 
@@ -431,9 +431,25 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
     const authHeader = String(req.headers.authorization || '');
     const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
     const actor = users.userForToken(bearerToken);
+    // Pendaftar yang belum di-ACC staff (menunggu / ditolak) hanya boleh
+    // melihat status pendaftarannya, memperbaiki data, dan keluar.
+    const awaitingVerification = isAwaitingVerification(actor);
+    if (awaitingVerification) {
+      const allowed =
+        (req.method === 'GET' && path === '/api/auth/me') ||
+        (req.method === 'POST' && path === '/api/auth/logout') ||
+        (req.method === 'PATCH' && path === '/api/me') ||
+        (req.method === 'DELETE' && path === '/api/me') ||
+        (req.method === 'GET' && path === '/api/portal') ||
+        (req.method === 'GET' && path === '/api/users');
+      if (!allowed && path.startsWith('/api/')) {
+        return send(res, 403, { error: 'pending_verification' });
+      }
+    }
 
     if (req.method === 'GET' && path === '/api/users') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
+      if (awaitingVerification) return send(res, 200, { users: [] });
       return send(res, 200, { users: users.visibleUsersFor(actor) });
     }
 
@@ -560,6 +576,14 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       if (changes.password) portal.logActivity('password', actor, 'Mengubah kata sandi');
       if (changes.whatsapp) portal.logActivity('whatsapp', actor, 'Mengubah nomor WhatsApp');
       if (changes.email) portal.logActivity('email', actor, 'Mengubah email');
+      if (changes.resubmitted) {
+        portal.notifyMembers(
+          users.staffIds(),
+          'moderation',
+          `${result.user.name || 'Pendaftar'} memperbaiki data pendaftaran dan mengajukan ulang verifikasi.`,
+        );
+        broadcastEvent('portal');
+      }
       const newDegrees = changes.newDegreeRequests ?? [];
       if (newDegrees.length > 0) {
         const moderatorIds = users.users
@@ -676,7 +700,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
     }
 
     if (req.method === 'GET' && path === '/api/portal') {
-      return send(res, 200, portal.snapshotFor(actor));
+      return send(res, 200, portal.snapshotFor(awaitingVerification ? null : actor));
     }
 
     if (req.method === 'POST' && path === '/api/jobs') {

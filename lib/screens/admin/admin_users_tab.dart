@@ -9,11 +9,12 @@ import 'package:sambung_app/widgets/feed_widgets.dart';
 import 'package:sambung_app/widgets/portal_widgets.dart';
 import 'package:sambung_app/widgets/profile_details.dart';
 
-enum _MemberFilter { pending, degrees, all, restricted, banned, team }
+enum _MemberFilter { pending, rejected, degrees, all, restricted, banned, team }
 
 extension on _MemberFilter {
   String get label => switch (this) {
     _MemberFilter.pending => 'Perlu verifikasi',
+    _MemberFilter.rejected => 'Ditolak',
     _MemberFilter.degrees => 'Pengajuan gelar',
     _MemberFilter.all => 'Semua',
     _MemberFilter.restricted => 'Dibatasi',
@@ -23,6 +24,7 @@ extension on _MemberFilter {
 
   bool matches(PortalUser u) => switch (this) {
     _MemberFilter.pending => !u.isAdmin && u.status == AccountStatus.pending,
+    _MemberFilter.rejected => !u.isAdmin && u.status == AccountStatus.rejected,
     _MemberFilter.degrees => !u.isAdmin && u.pendingDegrees.isNotEmpty,
     _MemberFilter.all => !u.isAdmin,
     _MemberFilter.restricted =>
@@ -86,170 +88,180 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-              Row(
-                children: [
-                  Expanded(child: Text('Anggota', style: headingStyle(24))),
-                  if (store.userApi != null)
-                    IconButton(
-                      tooltip: 'Segarkan dari server',
-                      onPressed: () async {
-                        await store.refreshUsersFromServer();
-                        if (context.mounted) {
-                          showPortalSnackBar(
-                            context,
-                            'Data anggota disegarkan.',
-                          );
-                        }
-                      },
-                      icon: const Icon(
-                        Icons.refresh_rounded,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  if (canModerate)
-                    FilledButton.icon(
-                      key: const Key('admin-open-add-member'),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AdminUploadPage(),
+                Row(
+                  children: [
+                    Expanded(child: Text('Anggota', style: headingStyle(24))),
+                    if (store.userApi != null)
+                      IconButton(
+                        tooltip: 'Segarkan dari server',
+                        onPressed: () async {
+                          await store.refreshUsersFromServer();
+                          if (context.mounted) {
+                            showPortalSnackBar(
+                              context,
+                              'Data anggota disegarkan.',
+                            );
+                          }
+                        },
+                        icon: const Icon(
+                          Icons.refresh_rounded,
+                          color: AppColors.textSecondary,
                         ),
                       ),
-                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                      label: const Text('Tambah anggota'),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Verifikasi pendaftar dan tinjau profil lengkap anggota.',
-                style: bodyMutedStyle(size: 13),
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: portalCardDecoration(),
-                child: Builder(
-                  builder: (context) {
-                    final searchField = TextField(
-                      controller: _search,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Cari nama, email, pendidikan, atau keahlian',
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        filled: true,
-                        fillColor: AppColors.background,
-                        isDense: true,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppRadius.control,
+                    if (canModerate)
+                      FilledButton.icon(
+                        key: const Key('admin-open-add-member'),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AdminUploadPage(),
                           ),
-                          borderSide: const BorderSide(color: AppColors.border),
                         ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppRadius.control,
-                          ),
-                          borderSide: const BorderSide(color: AppColors.border),
+                        icon: const Icon(
+                          Icons.person_add_alt_1_rounded,
+                          size: 18,
                         ),
+                        label: const Text('Tambah anggota'),
                       ),
-                    );
-                    final filterDropdown = Container(
-                      height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(AppRadius.control),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.filter_list_rounded,
-                            size: 18,
-                            color: AppColors.textMuted,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<_MemberFilter>(
-                                key: const Key('admin-member-filter'),
-                                value: _filter,
-                                isExpanded: true,
-                                isDense: true,
-                                icon: const Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  size: 18,
-                                  color: AppColors.textSecondary,
-                                ),
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
-                                ),
-                                dropdownColor: AppColors.surface,
-                                items: [
-                                  for (final f in _MemberFilter.values)
-                                    DropdownMenuItem<_MemberFilter>(
-                                      value: f,
-                                      child: Text(
-                                        f == _MemberFilter.pending ||
-                                                f == _MemberFilter.degrees
-                                            ? '${f.label} (${store.users.where(f.matches).length})'
-                                            : f.label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                ],
-                                onChanged: (selected) {
-                                  if (selected != null) {
-                                    setState(() => _filter = selected);
-                                  }
-                                },
-                              ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Verifikasi pendaftar dan tinjau profil lengkap anggota.',
+                  style: bodyMutedStyle(size: 13),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: portalCardDecoration(),
+                  child: Builder(
+                    builder: (context) {
+                      final searchField = TextField(
+                        controller: _search,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          hintText:
+                              'Cari nama, email, pendidikan, atau keahlian',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          filled: true,
+                          fillColor: AppColors.background,
+                          isDense: true,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.control,
+                            ),
+                            borderSide: const BorderSide(
+                              color: AppColors.border,
                             ),
                           ),
-                        ],
-                      ),
-                    );
-                    if (isDesktop) {
-                      return Row(
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.control,
+                            ),
+                            borderSide: const BorderSide(
+                              color: AppColors.border,
+                            ),
+                          ),
+                        ),
+                      );
+                      final filterDropdown = Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(
+                            AppRadius.control,
+                          ),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.filter_list_rounded,
+                              size: 18,
+                              color: AppColors.textMuted,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<_MemberFilter>(
+                                  key: const Key('admin-member-filter'),
+                                  value: _filter,
+                                  isExpanded: true,
+                                  isDense: true,
+                                  icon: const Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 18,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                  dropdownColor: AppColors.surface,
+                                  items: [
+                                    for (final f in _MemberFilter.values)
+                                      DropdownMenuItem<_MemberFilter>(
+                                        value: f,
+                                        child: Text(
+                                          f == _MemberFilter.pending ||
+                                                  f == _MemberFilter.degrees
+                                              ? '${f.label} (${store.users.where(f.matches).length})'
+                                              : f.label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: (selected) {
+                                    if (selected != null) {
+                                      setState(() => _filter = selected);
+                                    }
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (isDesktop) {
+                        return Row(
+                          children: [
+                            Expanded(child: searchField),
+                            const SizedBox(width: 10),
+                            SizedBox(width: 240, child: filterDropdown),
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(child: searchField),
-                          const SizedBox(width: 10),
-                          SizedBox(width: 240, child: filterDropdown),
+                          searchField,
+                          const SizedBox(height: 10),
+                          filterDropdown,
                         ],
                       );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        searchField,
-                        const SizedBox(height: 10),
-                        filterDropdown,
-                      ],
-                    );
-                  },
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              if (users.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 28),
-                  child: Container(
-                    padding: const EdgeInsets.all(28),
-                    decoration: portalCardDecoration(),
-                    child: Center(
-                      child: Text(
-                        'Tidak ada anggota di kategori ini.',
-                        style: bodyMutedStyle(size: 13),
+                const SizedBox(height: 14),
+                if (users.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 28),
+                    child: Container(
+                      padding: const EdgeInsets.all(28),
+                      decoration: portalCardDecoration(),
+                      child: Center(
+                        child: Text(
+                          'Tidak ada anggota di kategori ini.',
+                          style: bodyMutedStyle(size: 13),
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
         ),
         if (users.isNotEmpty)
           SliverList.builder(
@@ -258,8 +270,12 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
               final isFirst = i == 0;
               final isLast = i == users.length - 1;
               final radius = BorderRadius.vertical(
-                top: isFirst ? const Radius.circular(AppRadius.card) : Radius.zero,
-                bottom: isLast ? const Radius.circular(AppRadius.card) : Radius.zero,
+                top: isFirst
+                    ? const Radius.circular(AppRadius.card)
+                    : Radius.zero,
+                bottom: isLast
+                    ? const Radius.circular(AppRadius.card)
+                    : Radius.zero,
               );
               return PortalPageFrame(
                 maxWidth: 960,
@@ -288,10 +304,14 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                         ),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => MemberReviewPage(userId: users[i].id),
+                            builder: (_) =>
+                                MemberReviewPage(userId: users[i].id),
                           ),
                         ),
-                        leading: UserAvatar(name: users[i].name, avatarData: users[i].avatarData),
+                        leading: UserAvatar(
+                          name: users[i].name,
+                          avatarData: users[i].avatarData,
+                        ),
                         title: Text(
                           users[i].name,
                           style: const TextStyle(
@@ -347,6 +367,7 @@ class _StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bg, fg) = switch (status) {
       AccountStatus.pending => (AppColors.amberSoft, AppColors.amber),
+      AccountStatus.rejected => (AppColors.dangerSoft, AppColors.danger),
       AccountStatus.active => (AppColors.emeraldSoft, AppColors.emerald),
       AccountStatus.restricted => (AppColors.tagBg, AppColors.textSecondary),
       AccountStatus.banned => (AppColors.dangerSoft, AppColors.danger),
@@ -403,6 +424,31 @@ class MemberReviewPage extends StatelessWidget {
       saved
           ? 'Status ${user.name}: ${status.label}.'
           : 'Gagal mengubah status ke server.',
+    );
+  }
+
+  /// Tolak pendaftaran: staff menandai data yang kurang / salah agar
+  /// pendaftar tahu apa yang harus diperbaiki sebelum mengajukan ulang.
+  Future<void> _rejectRegistration(
+    BuildContext context,
+    PortalStore store,
+    PortalUser user,
+  ) async {
+    final result = await showDialog<(List<String>, String)>(
+      context: context,
+      builder: (_) => _RejectRegistrationDialog(name: user.name),
+    );
+    if (result == null || !context.mounted) return;
+    final error = await store.rejectRegistration(
+      user.id,
+      issues: result.$1,
+      note: result.$2,
+    );
+    if (!context.mounted) return;
+    showPortalSnackBar(
+      context,
+      error ??
+          'Pendaftaran ${user.name} ditolak. Pendaftar diminta memperbaiki data.',
     );
   }
 
@@ -494,7 +540,8 @@ class MemberReviewPage extends StatelessWidget {
 
     final actions = <Widget>[
       if (store.canSetStatus(user, AccountStatus.active) &&
-          user.status == AccountStatus.pending)
+          (user.status == AccountStatus.pending ||
+              user.status == AccountStatus.rejected))
         FilledButton.icon(
           key: const Key('member-verify'),
           onPressed: () => _setStatus(
@@ -506,6 +553,19 @@ class MemberReviewPage extends StatelessWidget {
           ),
           icon: const Icon(Icons.verified_rounded, size: 18),
           label: const Text('Verifikasi akun'),
+        ),
+      if (store.canSetStatus(user, AccountStatus.rejected) &&
+          user.role == UserRole.anggota &&
+          user.status == AccountStatus.pending)
+        OutlinedButton.icon(
+          key: const Key('member-reject'),
+          onPressed: () => _rejectRegistration(context, store, user),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.danger,
+            side: const BorderSide(color: AppColors.danger),
+          ),
+          icon: const Icon(Icons.assignment_late_outlined, size: 18),
+          label: const Text('Tolak pendaftaran'),
         ),
       if (me.canModerate && user.id != me.id && !user.isAdmin) ...[
         // Admin & staff punya akses penuh untuk mengelola anggota/staff.
@@ -569,7 +629,10 @@ class MemberReviewPage extends StatelessWidget {
           FilledButton.icon(
             key: const Key('member-delete'),
             onPressed: () async {
-              final deleted = await confirmAndDeleteMemberByAdmin(context, user);
+              final deleted = await confirmAndDeleteMemberByAdmin(
+                context,
+                user,
+              );
               if (deleted && context.mounted) {
                 Navigator.of(context).pop();
               }
@@ -601,7 +664,11 @@ class MemberReviewPage extends StatelessWidget {
         children: [
           Row(
             children: [
-              UserAvatar(name: user.name, avatarData: user.avatarData, size: 56),
+              UserAvatar(
+                name: user.name,
+                avatarData: user.avatarData,
+                size: 56,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -669,6 +736,10 @@ class MemberReviewPage extends StatelessWidget {
               ],
             ),
           ),
+          if (user.status == AccountStatus.rejected) ...[
+            const SizedBox(height: 12),
+            _ReviewNotesCard(user: user),
+          ],
           if (user.pendingDegrees.isNotEmpty) ...[
             const SizedBox(height: 12),
             _DegreeRequestsCard(user: user, store: store),
@@ -677,10 +748,7 @@ class MemberReviewPage extends StatelessWidget {
           ProfileDetailsCard(user: user, showPrivate: true),
           if (user.documents.isNotEmpty) ...[
             const SizedBox(height: 12),
-            UserDocumentsSection(
-              userId: user.id,
-              documents: user.documents,
-            ),
+            UserDocumentsSection(userId: user.id, documents: user.documents),
           ],
           if (actions.isNotEmpty) ...[
             const SizedBox(height: 16),
@@ -1030,6 +1098,170 @@ class _EditUserSheetState extends State<_EditUserSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Dialog tolak pendaftaran: pilih data yang kurang / salah + catatan.
+class _RejectRegistrationDialog extends StatefulWidget {
+  const _RejectRegistrationDialog({required this.name});
+
+  final String name;
+
+  @override
+  State<_RejectRegistrationDialog> createState() =>
+      _RejectRegistrationDialogState();
+}
+
+class _RejectRegistrationDialogState extends State<_RejectRegistrationDialog> {
+  final _selected = <String>{};
+  final _note = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_selected.isEmpty && _note.text.trim().isEmpty) {
+      setState(() => _error = 'Pilih minimal satu data atau tulis catatan.');
+      return;
+    }
+    Navigator.pop(context, (
+      [
+        for (final k in registrationIssueLabels.keys)
+          if (_selected.contains(k)) k,
+      ],
+      _note.text.trim(),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Tolak pendaftaran ${widget.name}?'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Tandai data yang kurang / salah. Pendaftar akan melihatnya, '
+                'memperbaiki, lalu mengajukan ulang.',
+                style: bodyMutedStyle(size: 13),
+              ),
+              const SizedBox(height: 8),
+              for (final entry in registrationIssueLabels.entries)
+                CheckboxListTile(
+                  key: Key('reject-issue-${entry.key}'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _selected.contains(entry.key),
+                  title: Text(entry.value),
+                  onChanged: (v) => setState(() {
+                    _error = null;
+                    if (v ?? false) {
+                      _selected.add(entry.key);
+                    } else {
+                      _selected.remove(entry.key);
+                    }
+                  }),
+                ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const Key('reject-note'),
+                controller: _note,
+                maxLines: 3,
+                maxLength: 600,
+                onChanged: (_) {
+                  if (_error != null) setState(() => _error = null);
+                },
+                decoration: InputDecoration(
+                  labelText: 'Catatan untuk pendaftar',
+                  hintText:
+                      'mis. NIK kurang 1 digit, nama kampus belum lengkap',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                  ),
+                ),
+              ),
+              if (_error != null)
+                Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.danger, fontSize: 12),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          key: const Key('reject-submit'),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          onPressed: _submit,
+          child: const Text('Tolak pendaftaran'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Ringkasan alasan penolakan untuk staff (pendaftar sedang memperbaiki).
+class _ReviewNotesCard extends StatelessWidget {
+  const _ReviewNotesCard({required this.user});
+
+  final PortalUser user;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.dangerSoft,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Pendaftaran ditolak — menunggu perbaikan dari pendaftar',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.danger,
+            ),
+          ),
+          if (user.reviewIssues.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final k in user.reviewIssues)
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(registrationIssueLabels[k] ?? k),
+                  ),
+              ],
+            ),
+          ],
+          if (user.reviewNote.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(user.reviewNote, style: const TextStyle(fontSize: 13.5)),
+          ],
+        ],
       ),
     );
   }

@@ -874,26 +874,16 @@ void main() {
       final budi = store.currentUser!;
       expect(budi.name, 'Budi Baru');
       expect(budi.status, AccountStatus.pending);
-      // Setelah daftar, aplikasi langsung masuk portal; status di tab Profil.
-      await tester.tap(find.text('Profil'));
-      await tester.pumpAndSettle();
-      expect(find.text('Menunggu verifikasi staff'), findsOneWidget);
-
-      // Belum diverifikasi → belum bisa posting.
-      await _goToBeranda(tester);
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Mulai posting, Budi...'));
-      await tester.pumpAndSettle();
-      expect(find.text('Buat Postingan'), findsNothing);
-      expect(
-        find.text('Akunmu masih menunggu verifikasi staff PAMAS.'),
-        findsOneWidget,
-      );
+      // Belum di-ACC staff: hanya layar status, portal belum terbuka.
+      expect(find.byKey(const Key('verification-gate')), findsOneWidget);
+      expect(find.text('Menunggu verifikasi'), findsOneWidget);
+      expect(find.text('Profil'), findsNothing);
+      expect(find.text('Beranda'), findsNothing);
 
       // Keluar, lalu masuk lagi lewat satu pintu: sandi pendaftaran + OTP.
       await tester.pump(const Duration(seconds: 5));
-      await _logoutAlumni(tester);
+      await tester.tap(find.byKey(const Key('verification-logout')));
+      await tester.pumpAndSettle();
       await _loginAs(tester, 'budi.baru@gmail.com');
       expect(store.currentUser, isNull); // sandi demo salah
       await _submitPasswordLogin(
@@ -902,8 +892,110 @@ void main() {
         password: 'sandibaru123',
       );
       expect(store.currentUser?.name, 'Budi Baru');
+      expect(find.byKey(const Key('verification-gate')), findsOneWidget);
+
+      // Staff menolak: NIK salah + catatan.
+      final staff = store.userById('u-staff')!;
+      store.signIn(staff);
+      expect(
+        await store.rejectRegistration(budi.id, issues: const []),
+        isNotNull, // wajib menyebut data yang kurang/salah
+      );
+      expect(
+        await store.rejectRegistration(
+          budi.id,
+          issues: const ['nik'],
+          note: 'NIK kurang 1 digit.',
+        ),
+        isNull,
+      );
+      store.signIn(store.userById(budi.id)!);
+      await tester.pumpAndSettle();
+      expect(find.text('Pendaftaran ditolak'), findsOneWidget);
+      expect(find.byKey(const Key('review-issue-nik')), findsOneWidget);
+      expect(find.text('NIK kurang 1 digit.'), findsOneWidget);
+      expect(find.text('Profil'), findsNothing);
+
+      // Pendaftar memperbaiki NIK lalu mengajukan ulang → menunggu lagi.
+      await tester.tap(find.byKey(const Key('verification-fix')));
+      await tester.pumpAndSettle();
+      expect(find.text('Ditandai staff: periksa & perbaiki'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('fix-nik')), '123');
+      await tester.ensureVisible(find.byKey(const Key('fix-submit')));
+      await tester.tap(find.byKey(const Key('fix-submit')));
+      await tester.pumpAndSettle();
+      expect(find.text('NIK harus 16 digit angka'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('fix-nik')),
+        '1271000000000001',
+      );
+      await tester.tap(find.byKey(const Key('fix-submit')));
+      await tester.pumpAndSettle();
+      expect(store.currentUser!.status, AccountStatus.pending);
+      expect(store.currentUser!.nik, '1271000000000001');
+      expect(store.currentUser!.reviewIssues, isEmpty);
+      expect(find.text('Menunggu verifikasi'), findsOneWidget);
+
+      // Di-ACC staff → portal terbuka. Staff diberi tahu pengajuan ulang.
+      store.signIn(staff);
+      expect(
+        store.myNotifications.any(
+          (n) => n.message.contains('mengajukan ulang'),
+        ),
+        isTrue,
+      );
+      store.setAccountStatus(budi.id, AccountStatus.active);
+      store.signIn(store.userById(budi.id)!);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('verification-gate')), findsNothing);
+      expect(find.text('Profil'), findsWidgets);
     },
   );
+
+  testWidgets('Staff rejects a registrant and marks the wrong data', (
+    tester,
+  ) async {
+    _usePhoneSize(tester);
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(SambungApp(store: store));
+
+    await _loginAs(tester, 'nadia.staff@gmail.com');
+    await tester.tap(find.text('Anggota').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rizky Ramadhan'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('member-reject')));
+    await tester.tap(find.byKey(const Key('member-reject')));
+    await tester.pumpAndSettle();
+    // Tanpa alasan tidak bisa menolak.
+    await tester.tap(find.byKey(const Key('reject-submit')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Pilih minimal satu data atau tulis catatan.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('reject-issue-university')));
+    await tester.enterText(
+      find.byKey(const Key('reject-note')),
+      'Nama kampus belum lengkap.',
+    );
+    await tester.tap(find.byKey(const Key('reject-submit')));
+    await tester.pumpAndSettle();
+
+    final rizky = store.userById('u-rizky')!;
+    expect(rizky.status, AccountStatus.rejected);
+    expect(rizky.reviewIssues, ['university']);
+    expect(rizky.reviewNote, 'Nama kampus belum lengkap.');
+    // Staff melihat alasan penolakan; tombol tolak hilang, verifikasi tetap ada.
+    expect(
+      find.text('Pendaftaran ditolak — menunggu perbaikan dari pendaftar'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('member-reject')), findsNothing);
+    expect(find.byKey(const Key('member-verify')), findsOneWidget);
+  });
 
   testWidgets('Staff verifies a registrant and has full moderation actions', (
     tester,
@@ -1546,7 +1638,7 @@ void main() {
   );
 
   testWidgets(
-    'Pending member is also locked; only staff/admin change identity data',
+    'Pending member only sees the verification screen; staff fixes data',
     (tester) async {
       _usePhoneSize(tester);
       final store = PortalStore();
@@ -1554,16 +1646,9 @@ void main() {
       await tester.pumpWidget(SambungApp(store: store));
       await _loginAs(tester, 'rizky.ramadhan@gmail.com');
 
-      await tester.tap(find.text('Profil'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit profil'));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('identity-locked-banner')), findsOneWidget);
-      final uniField = tester.widget<TextFormField>(
-        find.byKey(const Key('profile-university')),
-      );
-      expect(uniField.enabled, isFalse);
+      expect(find.byKey(const Key('verification-gate')), findsOneWidget);
+      expect(find.text('Profil'), findsNothing);
+      expect(store.currentUser!.isAwaitingVerification, isTrue);
       expect(store.currentUser!.isIdentityLocked, isTrue);
 
       // Staff tetap bisa membetulkan data anggota.

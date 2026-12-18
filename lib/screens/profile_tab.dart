@@ -92,10 +92,13 @@ class ProfileTab extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
+                              // Pendaftar yang belum di-ACC tidak sampai ke
+                              // portal (layar status pendaftaran), jadi tidak
+                              // ada lagi label "Menunggu verifikasi" di sini.
                               color: switch (user.status) {
-                                AccountStatus.active => AppColors.emeraldSoft,
-                                AccountStatus.pending => AppColors.amberSoft,
-                                _ => AppColors.tagBg,
+                                AccountStatus.restricted ||
+                                AccountStatus.banned => AppColors.tagBg,
+                                _ => AppColors.emeraldSoft,
                               },
                               borderRadius: BorderRadius.circular(
                                 AppRadius.control,
@@ -103,19 +106,18 @@ class ProfileTab extends StatelessWidget {
                             ),
                             child: Text(
                               switch (user.status) {
-                                AccountStatus.active => 'Terverifikasi',
-                                AccountStatus.pending =>
-                                  'Menunggu verifikasi staff',
                                 AccountStatus.restricted => 'Akun dibatasi',
                                 AccountStatus.banned => 'Diblokir',
+                                _ => 'Terverifikasi',
                               },
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: switch (user.status) {
-                                  AccountStatus.active => AppColors.emerald,
-                                  AccountStatus.pending => AppColors.amber,
-                                  _ => AppColors.textSecondary,
+                                  AccountStatus.restricted ||
+                                  AccountStatus.banned =>
+                                    AppColors.textSecondary,
+                                  _ => AppColors.emerald,
                                 },
                               ),
                             ),

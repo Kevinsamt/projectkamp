@@ -7,7 +7,37 @@ import { dirname } from 'node:path';
 import { normalizePhone } from './otp_core.mjs';
 
 export const VALID_ROLES = new Set(['anggota', 'staff', 'admin']);
-export const VALID_STATUSES = new Set(['pending', 'active', 'restricted', 'banned']);
+export const VALID_STATUSES = new Set(['pending', 'rejected', 'active', 'restricted', 'banned']);
+
+/**
+ * Bagian data pendaftaran yang bisa ditandai staff "kurang / salah" saat
+ * menolak pendaftaran. Pendaftar melihat daftarnya, memperbaiki, lalu
+ * mengajukan ulang.
+ */
+export const REVIEW_ISSUE_KEYS = [
+  'name',
+  'gender',
+  'birth',
+  'nik',
+  'city',
+  'university',
+  'educationLevel',
+  'major',
+  'graduationYear',
+  'degrees',
+];
+
+export function sanitizeReviewIssues(raw) {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.map((k) => String(k)).filter((k) => REVIEW_ISSUE_KEYS.includes(k)))];
+}
+
+/** Anggota yang belum di-ACC staff (menunggu / ditolak) belum boleh masuk portal. */
+export function isAwaitingVerification(user) {
+  return Boolean(
+    user && user.role === 'anggota' && (user.status === 'pending' || user.status === 'rejected'),
+  );
+}
 export const DEFAULT_DEMO_PASSWORD = 'pamas123';
 
 /**
@@ -375,6 +405,9 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
     showInSearch: raw.showInSearch !== false,
     degrees: sanitizeDegrees(raw.degrees),
     pendingDegrees: [],
+    // Catatan staff saat menolak pendaftaran (hanya terlihat pemilik & staff).
+    reviewIssues: status === 'rejected' ? sanitizeReviewIssues(raw.reviewIssues) : [],
+    reviewNote: status === 'rejected' ? sanitizeString(raw.reviewNote, 600) : '',
   };
   // Pengajuan gelar: maksimal 5 dan tidak boleh sama dengan gelar yang sah.
   record.pendingDegrees = sanitizeDegrees(raw.pendingDegrees, 5).filter(
@@ -814,7 +847,12 @@ export class UserStore {
     // dilengkapi sendiri oleh anggota; kolom yang sudah terisi, peran, status,
     // dan gelar sah tetap terkunci.
     const patch = { ...rawPatch };
-    if (actor.role === 'anggota' && isProfileComplete(actor)) {
+    // Pendaftar yang ditolak boleh memperbaiki data pendaftarannya (kecuali
+    // email, yang tetap lewat OTP), lalu mengajukan ulang.
+    const fixingRegistration = actor.role === 'anggota' && actor.status === 'rejected';
+    if (fixingRegistration) {
+      delete patch.email;
+    } else if (actor.role === 'anggota' && isProfileComplete(actor)) {
       for (const field of MEMBER_LOCKED_FIELDS) delete patch[field];
     } else if (actor.role === 'anggota') {
       const hasField = (field) => {
@@ -828,6 +866,10 @@ export class UserStore {
         if (hasField(field)) delete patch[field];
       }
     }
+    const resubmit = fixingRegistration && rawPatch.resubmit === true;
+    delete patch.resubmit;
+    delete patch.reviewIssues;
+    delete patch.reviewNote;
     const nextEmail = patch.email !== undefined ? sanitizeString(patch.email, 160).toLowerCase() : actor.email;
     const nextWa = patch.whatsapp !== undefined ? (normalizePhone(patch.whatsapp) ?? actor.whatsapp) : actor.whatsapp;
     const emailChanged = nextEmail !== String(actor.email || '').toLowerCase();
@@ -868,9 +910,12 @@ export class UserStore {
         email: nextEmail,
         whatsapp: nextWa,
         passwordHash: nextPasswordHash,
-        // Peran dan status tidak pernah bisa diubah oleh pemilik akun sendiri.
+        // Peran dan status tidak pernah bisa diubah oleh pemilik akun sendiri,
+        // kecuali pendaftar yang ditolak mengajukan ulang (kembali menunggu).
         role: actor.role,
-        status: actor.status,
+        status: resubmit ? 'pending' : actor.status,
+        reviewIssues: actor.reviewIssues,
+        reviewNote: actor.reviewNote,
       },
       actor.role,
       actor.status,
@@ -887,6 +932,7 @@ export class UserStore {
         newDegreeRequests: (merged.pendingDegrees ?? []).filter(
           (d) => !(actor.pendingDegrees ?? []).includes(d),
         ),
+        resubmitted: resubmit,
       },
     };
   }
@@ -969,6 +1015,19 @@ export class UserStore {
 
     const nextRole = patch.role !== undefined && VALID_ROLES.has(patch.role) ? patch.role : target.role;
     const nextStatus = patch.status !== undefined && VALID_STATUSES.has(patch.status) ? patch.status : target.status;
+    if (nextStatus === 'rejected' && target.status !== 'rejected') {
+      // Tolak hanya untuk pendaftar yang belum di-ACC, dan wajib menyebut
+      // data mana yang kurang / salah agar pendaftar bisa memperbaikinya.
+      if (target.role !== 'anggota' || target.status !== 'pending') {
+        return { error: 'invalid_status' };
+      }
+      if (
+        sanitizeReviewIssues(patch.reviewIssues).length === 0 &&
+        !sanitizeString(patch.reviewNote, 600)
+      ) {
+        return { error: 'review_reason_required' };
+      }
+    }
 
     const merged = sanitizeUserRecord(
       {
