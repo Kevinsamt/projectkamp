@@ -222,25 +222,25 @@ class _PamasConvergingLoaderState extends State<PamasConvergingLoader>
     (
       label: 'Ide',
       icon: Icons.lightbulb_outline_rounded,
-      offset: Offset(-56, -42),
+      offset: Offset(-50, -46),
       color: AppColors.brand,
     ),
     (
       label: 'Karya',
       icon: Icons.layers_outlined,
-      offset: Offset(56, -42),
+      offset: Offset(50, -46),
       color: AppColors.teal,
     ),
     (
       label: 'Karier',
       icon: Icons.work_outline_rounded,
-      offset: Offset(-56, 42),
+      offset: Offset(-50, 46),
       color: AppColors.brandDark,
     ),
     (
       label: 'Jejaring',
       icon: Icons.hub_outlined,
-      offset: Offset(56, 42),
+      offset: Offset(50, 46),
       color: AppColors.emerald,
     ),
   ];
@@ -315,7 +315,7 @@ class _PamasConvergingLoaderState extends State<PamasConvergingLoader>
           children: [
             SizedBox(
               width: 210,
-              height: 152,
+              height: 168,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -325,8 +325,8 @@ class _PamasConvergingLoaderState extends State<PamasConvergingLoader>
                       child: Transform.scale(
                         scale: ringScale,
                         child: Container(
-                          width: 96,
-                          height: 96,
+                          width: 108,
+                          height: 108,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: AppColors.brandSoft.withValues(alpha: 0.7),
@@ -350,39 +350,28 @@ class _PamasConvergingLoaderState extends State<PamasConvergingLoader>
                           scale: nodeScale,
                           child: Opacity(
                             opacity: nodeOpacity,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                  color: n.color.withValues(alpha: 0.26),
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x140F172A),
-                                    blurRadius: 10,
-                                    offset: Offset(0, 3),
+                            child: Semantics(
+                              label: n.label,
+                              child: Container(
+                                width: 48,
+                                height: 48,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: n.color.withValues(alpha: 0.28),
+                                    width: 1.5,
                                   ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(n.icon, size: 13, color: n.color),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    n.label,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: n.color,
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x1F0F172A),
+                                      blurRadius: 12,
+                                      offset: Offset(0, 4),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
+                                child: Icon(n.icon, size: 25, color: n.color),
                               ),
                             ),
                           ),
@@ -392,7 +381,7 @@ class _PamasConvergingLoaderState extends State<PamasConvergingLoader>
                     opacity: logoOpacity,
                     child: Transform.scale(
                       scale: logoScale,
-                      child: const PamasLogoEmblem(size: 68, animate: false),
+                      child: const PamasLogoEmblem(size: 78, animate: false),
                     ),
                   ),
                 ],
