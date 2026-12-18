@@ -247,7 +247,9 @@ class _ApplicantActionsState extends State<_ApplicantActions> {
       university: u != null && u.university.isNotEmpty
           ? u.university
           : a.applicantUniversity,
-      graduationYear: u?.graduationYear ?? '',
+      graduationYear: u != null && u.isSedangKuliah
+          ? u.educationStatusSummary
+          : (u?.graduationYear ?? ''),
       skills: u?.skills ?? '',
       experience: u?.experience ?? '',
       experiences: [

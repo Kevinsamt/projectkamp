@@ -53,6 +53,7 @@ class _RegisterPageState extends State<RegisterPage> {
   String? _contactError;
 
   // Pendidikan
+  StudyStatus _studyStatus = StudyStatus.sudahTamat;
   String? _level;
   final _university = TextEditingController();
   final _major = TextEditingController();
@@ -168,6 +169,7 @@ class _RegisterPageState extends State<RegisterPage> {
     university: _university.text,
     educationLevel: _level ?? '',
     major: _major.text,
+    studyStatus: _studyStatus,
     graduationYear: _gradYear.text,
     degrees: splitDegrees(_degrees.text),
     experience: _experience.text,
@@ -483,81 +485,113 @@ class _RegisterPageState extends State<RegisterPage> {
     ),
   );
 
-  Step _stepPendidikan() => Step(
-    title: const Text('Pendidikan'),
-    isActive: _step >= 2,
-    state: _state(2),
-    content: Form(
-      key: _formKeys[2],
-      child: Column(
-        children: [
-          DropdownButtonFormField<String>(
-            key: const Key('register-level'),
-            initialValue: _level,
-            decoration: _decoration('Pendidikan terakhir *'),
-            items: [
-              for (final l in educationLevels)
-                DropdownMenuItem(value: l, child: Text(l)),
-            ],
-            onChanged: (v) => setState(() => _level = v),
-            validator: (v) => v == null ? 'Pilih pendidikan terakhir' : null,
-          ),
-          _gap(),
-          TextFormField(
-            key: const Key('register-university'),
-            controller: _university,
-            textCapitalization: TextCapitalization.words,
-            decoration: _decoration('Universitas / sekolah *'),
-            validator: (v) => _required(v, 'Universitas / sekolah'),
-          ),
-          _gap(),
-          TextFormField(
-            key: const Key('register-major'),
-            controller: _major,
-            textCapitalization: TextCapitalization.words,
-            decoration: _decoration('Jurusan *', hint: 'Manajemen'),
-            validator: (v) => _required(v, 'Jurusan'),
-          ),
-          _gap(),
-          TextFormField(
-            key: const Key('register-grad-year'),
-            controller: _gradYear,
-            keyboardType: TextInputType.number,
-            decoration: _decoration(
-              'Tahun lulus',
-              hint: '2024',
-              helper: 'Kosongkan bila belum lulus',
+  Step _stepPendidikan() {
+    final isKuliah = _studyStatus == StudyStatus.sedangKuliah;
+    return Step(
+      title: const Text('Pendidikan'),
+      isActive: _step >= 2,
+      state: _state(2),
+      content: Form(
+        key: _formKeys[2],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Status pendidikan *', style: bodyMutedStyle(size: 12.5)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final s in StudyStatus.values)
+                  ChoiceChip(
+                    key: Key('register-study-${s.name}'),
+                    label: Text(s.label),
+                    selected: _studyStatus == s,
+                    showCheckmark: false,
+                    labelStyle: TextStyle(
+                      color: _studyStatus == s
+                          ? Colors.white
+                          : AppColors.textPrimary,
+                    ),
+                    onSelected: (_) => setState(() => _studyStatus = s),
+                  ),
+              ],
             ),
-            validator: (v) {
-              final text = (v ?? '').trim();
-              if (text.isEmpty) return null;
-              final year = int.tryParse(text);
-              final now = DateTime.now().year;
-              if (year == null || year < 1970 || year > now + 7) {
-                return 'Tahun tidak valid';
-              }
-              return null;
-            },
-          ),
-          _gap(),
-          TextFormField(
-            key: const Key('register-degrees'),
-            controller: _degrees,
-            decoration: _decoration(
-              'Gelar akademik',
-              hint: 'S.Kom.',
-              helper:
-                  'Kosongkan bila belum bergelar. Pisahkan dengan koma bila '
-                  'lebih dari satu. Gelar baru nanti diajukan dari profil.',
+            _gap(),
+            DropdownButtonFormField<String>(
+              key: const Key('register-level'),
+              initialValue: _level,
+              decoration: _decoration(
+                isKuliah ? 'Jenjang ditempuh *' : 'Pendidikan terakhir *',
+              ),
+              items: [
+                for (final l in educationLevels)
+                  DropdownMenuItem(value: l, child: Text(l)),
+              ],
+              onChanged: (v) => setState(() => _level = v),
+              validator: (v) => v == null ? 'Pilih jenjang pendidikan' : null,
             ),
-            validator: (v) => splitDegrees(v ?? '').any((d) => d.length > 30)
-                ? 'Gelar terlalu panjang'
-                : null,
-          ),
-        ],
+            _gap(),
+            TextFormField(
+              key: const Key('register-university'),
+              controller: _university,
+              textCapitalization: TextCapitalization.words,
+              decoration: _decoration('Universitas / sekolah *'),
+              validator: (v) => _required(v, 'Universitas / sekolah'),
+            ),
+            _gap(),
+            TextFormField(
+              key: const Key('register-major'),
+              controller: _major,
+              textCapitalization: TextCapitalization.words,
+              decoration: _decoration('Jurusan *', hint: 'Manajemen'),
+              validator: (v) => _required(v, 'Jurusan'),
+            ),
+            _gap(),
+            TextFormField(
+              key: const Key('register-grad-year'),
+              controller: _gradYear,
+              keyboardType: TextInputType.number,
+              decoration: _decoration(
+                isKuliah ? 'Perkiraan tahun lulus (opsional)' : 'Tahun lulus *',
+                hint: isKuliah ? 'Mis. 2027' : '2024',
+                helper: isKuliah
+                    ? 'Boleh dikosongkan karena sedang kuliah'
+                    : 'Tahun kamu menamatkan pendidikan',
+              ),
+              validator: (v) {
+                final text = (v ?? '').trim();
+                if (text.isEmpty) {
+                  return isKuliah ? null : 'Tahun lulus wajib diisi';
+                }
+                final year = int.tryParse(text);
+                final now = DateTime.now().year;
+                if (year == null || year < 1970 || year > now + 7) {
+                  return 'Tahun tidak valid';
+                }
+                return null;
+              },
+            ),
+            _gap(),
+            TextFormField(
+              key: const Key('register-degrees'),
+              controller: _degrees,
+              decoration: _decoration(
+                'Gelar akademik',
+                hint: 'S.Kom.',
+                helper: isKuliah
+                    ? 'Kosongkan bila sedang kuliah / belum bergelar.'
+                    : 'Kosongkan bila belum bergelar. Pisahkan dengan koma bila '
+                          'lebih dari satu. Gelar baru nanti diajukan dari profil.',
+              ),
+              validator: (v) => splitDegrees(v ?? '').any((d) => d.length > 30)
+                  ? 'Gelar terlalu panjang'
+                  : null,
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Step _stepKarier() => Step(
     title: const Text('Karier & keahlian'),
@@ -659,7 +693,14 @@ class _RegisterPageState extends State<RegisterPage> {
                     'Pendidikan',
                     '${_level ?? ''} ${_major.text} · ${_university.text}',
                   ),
-                  row('Tahun lulus', _gradYear.text),
+                  row('Status kuliah', _studyStatus.label),
+                  row(
+                    'Tahun lulus',
+                    _gradYear.text.trim().isEmpty &&
+                            _studyStatus == StudyStatus.sedangKuliah
+                        ? 'Masih kuliah'
+                        : _gradYear.text,
+                  ),
                   row('Gelar', splitDegrees(_degrees.text).join(', ')),
                   row('Keahlian', _skills.text),
                 ],

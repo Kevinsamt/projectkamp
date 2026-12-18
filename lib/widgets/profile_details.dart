@@ -40,13 +40,14 @@ class ProfileDetailsCard extends StatelessWidget {
       if (user.city.isNotEmpty) (Icons.home_outlined, 'Domisili', user.city),
       if (showUniversity && user.university.isNotEmpty)
         (Icons.account_balance_outlined, 'Universitas', user.university),
-      if (user.education.isNotEmpty)
+      if (user.education.isNotEmpty || user.educationStatusSummary.isNotEmpty)
         (
           Icons.school_outlined,
           'Pendidikan & jurusan',
-          user.graduationYear.isEmpty
-              ? user.education
-              : '${user.education} · lulus ${user.graduationYear}',
+          [
+            user.education,
+            user.educationStatusSummary,
+          ].where((s) => s.isNotEmpty).join(' · '),
         ),
       if (user.degrees.isNotEmpty)
         (Icons.workspace_premium_outlined, 'Gelar', user.degrees.join(', ')),

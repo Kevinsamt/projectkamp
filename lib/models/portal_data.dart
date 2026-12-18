@@ -103,6 +103,26 @@ extension GenderLabel on Gender {
 /// Pilihan jenjang pendidikan terakhir.
 const educationLevels = ['SMA/SMK', 'D3', 'D4', 'S1', 'S2', 'S3'];
 
+/// Status pendidikan anggota: sedang kuliah atau sudah tamat.
+enum StudyStatus {
+  sedangKuliah('Sedang kuliah'),
+  sudahTamat('Sudah tamat');
+
+  const StudyStatus(this.label);
+  final String label;
+}
+
+StudyStatus? parseStudyStatus(Object? raw) {
+  final text = '$raw'.trim();
+  if (text == 'sedangKuliah' || text == 'sedang_kuliah') {
+    return StudyStatus.sedangKuliah;
+  }
+  if (text == 'sudahTamat' || text == 'sudah_tamat') {
+    return StudyStatus.sudahTamat;
+  }
+  return null;
+}
+
 /// Pilihan jenis & sistem kerja untuk preferensi anggota (dipilih di profil & tampil di CV ATS).
 const workPreferenceOptions = <String>[
   'Full Time',
@@ -293,6 +313,7 @@ class PortalUser {
     this.avatarData = '',
     this.educationLevel = '',
     this.major = '',
+    this.studyStatus,
     this.graduationYear = '',
     this.experience = '',
     this.experiences = const [],
@@ -340,8 +361,30 @@ class PortalUser {
   final String educationLevel;
   final String major;
 
-  /// Tahun lulus, mis. "2024"; kosong bila belum lulus.
+  /// Status kuliah (`Sedang kuliah` / `Sudah tamat`), atau `null` bila belum dipilih.
+  final StudyStatus? studyStatus;
+
+  /// Tahun lulus (atau perkiraan tahun lulus), mis. "2024"; kosong bila belum lulus.
   final String graduationYear;
+
+  /// Status kuliah efektif: memakai [studyStatus] bila ada, atau menyimpulkan
+  /// `sudahTamat` bila akun lama sudah mencatat tahun lulus.
+  StudyStatus? get effectiveStudyStatus =>
+      studyStatus ??
+      (graduationYear.trim().isNotEmpty ? StudyStatus.sudahTamat : null);
+
+  bool get isSedangKuliah => effectiveStudyStatus == StudyStatus.sedangKuliah;
+
+  String get educationStatusSummary {
+    final year = graduationYear.trim();
+    return switch (effectiveStudyStatus) {
+      StudyStatus.sedangKuliah =>
+        year.isNotEmpty ? 'Sedang kuliah (est. $year)' : 'Sedang kuliah',
+      StudyStatus.sudahTamat =>
+        year.isNotEmpty ? 'Lulus $year' : 'Sudah tamat',
+      null => year.isNotEmpty ? 'Lulus $year' : '',
+    };
+  }
 
   /// Pengalaman kerja/organisasi singkat.
   final String experience;
@@ -399,11 +442,31 @@ class PortalUser {
   /// Boleh posting, komentar, dan melamar.
   bool get canParticipate => status == AccountStatus.active;
 
-  /// Data profil anggota terkunci: nama, data diri, email, pendidikan, dan
-  /// gelar hanya bisa diubah staff/admin. Anggota sendiri hanya mengganti
-  /// kata sandi & nomor WhatsApp (plus foto dan data karier untuk CV), dan
-  /// mengajukan gelar baru untuk diverifikasi.
-  bool get isIdentityLocked => !canModerate;
+  /// Apakah data diri & pendidikan anggota sudah lengkap terisi.
+  bool get isProfileComplete {
+    final hasIdentity =
+        name.trim().isNotEmpty &&
+        email.trim().isNotEmpty &&
+        gender != null &&
+        birthPlace.trim().isNotEmpty &&
+        birthDate != null &&
+        city.trim().isNotEmpty;
+    final hasEducation =
+        educationLevel.trim().isNotEmpty &&
+        university.trim().isNotEmpty &&
+        major.trim().isNotEmpty;
+    final hasStudyInfo = switch (effectiveStudyStatus) {
+      StudyStatus.sedangKuliah => true,
+      StudyStatus.sudahTamat => graduationYear.trim().isNotEmpty,
+      null => graduationYear.trim().isNotEmpty,
+    };
+    return hasIdentity && hasEducation && hasStudyInfo;
+  }
+
+  /// Data profil anggota terkunci bila sudah lengkap terisi: nama, data diri,
+  /// email, pendidikan, dan gelar hanya bisa diubah staff/admin. Bila profil
+  /// belum lengkap, kolom tetap terbuka agar anggota bisa melengkapinya dulu.
+  bool get isIdentityLocked => !canModerate && isProfileComplete;
 
   String get initials => initialsOf(name);
 
@@ -422,6 +485,7 @@ class PortalUser {
     String? avatarData,
     String? educationLevel,
     String? major,
+    StudyStatus? studyStatus,
     String? graduationYear,
     String? experience,
     List<ExperienceItem>? experiences,
@@ -452,6 +516,7 @@ class PortalUser {
       avatarData: avatarData ?? this.avatarData,
       educationLevel: educationLevel ?? this.educationLevel,
       major: major ?? this.major,
+      studyStatus: studyStatus ?? this.studyStatus,
       graduationYear: graduationYear ?? this.graduationYear,
       experience: experience ?? this.experience,
       experiences: experiences ?? this.experiences,
@@ -484,6 +549,7 @@ class PortalUser {
     if (avatarData.isNotEmpty) 'avatarData': avatarData,
     'educationLevel': educationLevel,
     'major': major,
+    if (studyStatus != null) 'studyStatus': studyStatus!.name,
     'graduationYear': graduationYear,
     'experience': experience,
     if (experiences.isNotEmpty)
@@ -534,6 +600,7 @@ class PortalUser {
       avatarData: '${json['avatarData'] ?? ''}',
       educationLevel: '${json['educationLevel'] ?? ''}',
       major: '${json['major'] ?? ''}',
+      studyStatus: parseStudyStatus(json['studyStatus']),
       graduationYear: '${json['graduationYear'] ?? ''}',
       experience: '${json['experience'] ?? ''}',
       experiences: [
@@ -2067,7 +2134,7 @@ const sampleJobs = <JobItem>[
   ),
 ];
 
-const sampleUsers = <PortalUser>[
+final sampleUsers = <PortalUser>[
   PortalUser(
     id: 'u-admin',
     name: 'Admin PAMAS',
@@ -2090,9 +2157,12 @@ const sampleUsers = <PortalUser>[
     role: UserRole.anggota,
     university: 'Universitas Sumatera Utara',
     gender: Gender.lakiLaki,
+    birthPlace: 'Medan',
+    birthDate: DateTime(2002, 5, 14),
     city: 'Medan',
     educationLevel: 'S1',
     major: 'Teknik Informatika',
+    studyStatus: StudyStatus.sudahTamat,
     graduationYear: '2024',
     skills: 'Flutter, Digital marketing, Meta Ads, analisis data',
     workPreference: 'Medan / Remote · Full-time',
@@ -2121,9 +2191,12 @@ const sampleUsers = <PortalUser>[
     status: AccountStatus.pending,
     university: 'Universitas HKBP Nommensen',
     gender: Gender.lakiLaki,
+    birthPlace: 'Deli Serdang',
+    birthDate: DateTime(2003, 8, 20),
     city: 'Deli Serdang',
     educationLevel: 'D3',
     major: 'Akuntansi',
+    studyStatus: StudyStatus.sudahTamat,
     graduationYear: '2025',
     skills: 'Pembukuan, Microsoft Excel',
     workPreference: 'Deli Serdang, Sumatera Utara',

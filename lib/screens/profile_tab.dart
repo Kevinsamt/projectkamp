@@ -161,6 +161,9 @@ class ProfileTab extends StatelessWidget {
                 subtitle: user.isIdentityLocked
                     ? 'Foto, keahlian, pengalaman, ringkasan, ajukan gelar '
                           '(data diri & pendidikan terkunci)'
+                    : !user.canModerate
+                    ? 'Lengkapi data diri, status kuliah & pendidikan '
+                          '(belum terkunci)'
                     : 'Universitas, pendidikan, keahlian, preferensi kerja',
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(

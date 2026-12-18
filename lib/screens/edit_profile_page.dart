@@ -48,6 +48,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late String? _level = educationLevels.contains(_user.educationLevel)
       ? _user.educationLevel
       : null;
+  late StudyStatus? _studyStatus = _user.effectiveStudyStatus;
 
   static final _workPrefNorm = <String, String>{
     for (final opt in workPreferenceOptions)
@@ -305,18 +306,30 @@ class _EditProfilePageState extends State<EditProfilePage> {
               .join('; ')
         : _experience.text.trim();
     final locked = _user.isIdentityLocked;
+    bool keepLocked(bool filled) => locked || (!_user.canModerate && filled);
+    final lockName = keepLocked(_user.name.trim().isNotEmpty);
+    final lockGender = keepLocked(_user.gender != null);
+    final lockBirthPlace = keepLocked(_user.birthPlace.trim().isNotEmpty);
+    final lockBirthDate = keepLocked(_user.birthDate != null);
+    final lockCity = keepLocked(_user.city.trim().isNotEmpty);
+    final lockLevel = keepLocked(_user.educationLevel.trim().isNotEmpty);
+    final lockUniversity = keepLocked(_user.university.trim().isNotEmpty);
+    final lockMajor = keepLocked(_user.major.trim().isNotEmpty);
+    final lockStudyStatus = keepLocked(_user.studyStatus != null);
+    final lockGradYear = keepLocked(_user.graduationYear.trim().isNotEmpty);
     PortalScope.read(context).updateMyProfile(
       _user.copyWith(
-        name: locked ? _user.name : _name.text.trim(),
-        gender: locked ? _user.gender : _gender,
-        birthPlace: locked ? _user.birthPlace : _birthPlace.text.trim(),
-        birthDate: locked ? _user.birthDate : _birthDate,
-        city: locked ? _user.city : _city.text.trim(),
+        name: lockName ? _user.name : _name.text.trim(),
+        gender: lockGender ? _user.gender : _gender,
+        birthPlace: lockBirthPlace ? _user.birthPlace : _birthPlace.text.trim(),
+        birthDate: lockBirthDate ? _user.birthDate : _birthDate,
+        city: lockCity ? _user.city : _city.text.trim(),
         avatarData: _avatarData,
-        university: locked ? _user.university : _university.text.trim(),
-        educationLevel: locked ? _user.educationLevel : (_level ?? ''),
-        major: locked ? _user.major : _major.text.trim(),
-        graduationYear: locked ? _user.graduationYear : _gradYear.text.trim(),
+        university: lockUniversity ? _user.university : _university.text.trim(),
+        educationLevel: lockLevel ? _user.educationLevel : (_level ?? ''),
+        major: lockMajor ? _user.major : _major.text.trim(),
+        studyStatus: lockStudyStatus ? _user.studyStatus : _studyStatus,
+        graduationYear: lockGradYear ? _user.graduationYear : _gradYear.text.trim(),
         experience: expSummary,
         experiences: List.unmodifiable(_experiences),
         skills: _skills.text.trim(),
@@ -430,6 +443,18 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   Widget build(BuildContext context) {
     final locked = _user.isIdentityLocked;
+    bool lockIf(bool alreadyFilled) =>
+        locked || (!_user.canModerate && alreadyFilled);
+    final lockName = lockIf(_user.name.trim().isNotEmpty);
+    final lockGender = lockIf(_user.gender != null);
+    final lockBirthPlace = lockIf(_user.birthPlace.trim().isNotEmpty);
+    final lockBirthDate = lockIf(_user.birthDate != null);
+    final lockCity = lockIf(_user.city.trim().isNotEmpty);
+    final lockLevel = lockIf(_user.educationLevel.trim().isNotEmpty);
+    final lockUniversity = lockIf(_user.university.trim().isNotEmpty);
+    final lockMajor = lockIf(_user.major.trim().isNotEmpty);
+    final lockStudyStatus = lockIf(_user.studyStatus != null);
+    final lockGradYear = lockIf(_user.graduationYear.trim().isNotEmpty);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -536,6 +561,43 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   ],
                 ),
               ),
+            ] else if (!_user.canModerate) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: const Key('profile-incomplete-banner'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.amberSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  border: Border.all(
+                    color: AppColors.amber.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.edit_note_rounded,
+                      size: 18,
+                      color: AppColors.amber,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Profil data diri & pendidikanmu belum lengkap. Kolom yang '
+                        'masih kosong tetap terbuka agar bisa kamu lengkapi; '
+                        'setelah lengkap, data identitas akan terkunci otomatis.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.4,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
             const SizedBox(height: 8),
             _section('Data diri', locked: locked),
@@ -544,7 +606,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               'Nama lengkap',
               key: const Key('profile-name'),
               required: true,
-              locked: locked,
+              locked: lockName,
             ),
             Wrap(
               spacing: 8,
@@ -558,11 +620,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     labelStyle: TextStyle(
                       color: _gender == g
                           ? Colors.white
-                          : locked
+                          : lockGender
                           ? AppColors.textMuted
                           : AppColors.textPrimary,
                     ),
-                    onSelected: locked
+                    onSelected: lockGender
                         ? null
                         : (_) => setState(() => _gender = g),
                   ),
@@ -573,21 +635,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
               _birthPlace,
               'Tempat lahir',
               key: const Key('profile-birth-place'),
-              locked: locked,
+              locked: lockBirthPlace,
             ),
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: InkWell(
                 key: const Key('profile-birth-date'),
-                onTap: locked ? null : _pickBirthDate,
+                onTap: lockBirthDate ? null : _pickBirthDate,
                 child: InputDecorator(
-                  decoration: _decoration('Tanggal lahir', locked: locked),
+                  decoration: _decoration('Tanggal lahir', locked: lockBirthDate),
                   child: Text(
                     _birthDate == null
                         ? 'Pilih tanggal'
                         : formatDate(_birthDate!),
                     style: TextStyle(
-                      color: locked
+                      color: lockBirthDate
                           ? AppColors.textMuted
                           : AppColors.textPrimary,
                     ),
@@ -599,39 +661,81 @@ class _EditProfilePageState extends State<EditProfilePage> {
               _city,
               'Domisili (kota/kabupaten)',
               key: const Key('profile-city'),
-              locked: locked,
+              locked: lockCity,
             ),
             _section('Pendidikan', locked: locked),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Status pendidikan', style: bodyMutedStyle(size: 12)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final s in StudyStatus.values)
+                        ChoiceChip(
+                          key: Key('profile-study-${s.name}'),
+                          label: Text(s.label),
+                          selected: _studyStatus == s,
+                          showCheckmark: false,
+                          labelStyle: TextStyle(
+                            color: _studyStatus == s
+                                ? Colors.white
+                                : lockStudyStatus
+                                ? AppColors.textMuted
+                                : AppColors.textPrimary,
+                          ),
+                          onSelected: lockStudyStatus
+                              ? null
+                              : (_) => setState(() => _studyStatus = s),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: DropdownButtonFormField<String>(
                 key: const Key('profile-education-level'),
                 initialValue: _level,
-                decoration: _decoration('Pendidikan terakhir', locked: locked),
+                decoration: _decoration(
+                  _studyStatus == StudyStatus.sedangKuliah
+                      ? 'Jenjang ditempuh'
+                      : 'Pendidikan terakhir',
+                  locked: lockLevel,
+                ),
                 items: [
                   for (final l in educationLevels)
                     DropdownMenuItem(value: l, child: Text(l)),
                 ],
-                onChanged: locked ? null : (v) => setState(() => _level = v),
+                onChanged: lockLevel ? null : (v) => setState(() => _level = v),
               ),
             ),
             _field(
               _university,
               'Universitas / sekolah',
               key: const Key('profile-university'),
-              locked: locked,
+              locked: lockUniversity,
             ),
             _field(
               _major,
               'Jurusan',
               key: const Key('profile-major'),
-              locked: locked,
+              locked: lockMajor,
             ),
             _field(
               _gradYear,
-              'Tahun lulus (kosongkan bila belum lulus)',
+              _studyStatus == StudyStatus.sedangKuliah
+                  ? 'Perkiraan tahun lulus (opsional)'
+                  : 'Tahun lulus',
               key: const Key('profile-grad-year'),
-              locked: locked,
+              hint: _studyStatus == StudyStatus.sedangKuliah
+                  ? 'Kosongkan bila sedang kuliah'
+                  : 'Mis. 2024',
+              locked: lockGradYear,
               keyboard: TextInputType.number,
               validator: (v) {
                 final text = (v ?? '').trim();

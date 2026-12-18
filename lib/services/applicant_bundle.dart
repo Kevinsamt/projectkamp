@@ -340,7 +340,9 @@ void _drawAtsProfilePage(PdfDocument merged, ApplicantAtsProfile p) {
     drawTwoColRow(
       p.university.trim().isNotEmpty ? p.university : p.education,
       p.graduationYear.trim().isNotEmpty
-          ? 'Lulus ${p.graduationYear.trim()}'
+          ? (RegExp(r'^\d{4}$').hasMatch(p.graduationYear.trim())
+                ? 'Lulus ${p.graduationYear.trim()}'
+                : p.graduationYear.trim())
           : '',
     );
     if (p.university.trim().isNotEmpty && p.education.trim().isNotEmpty) {

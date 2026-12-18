@@ -29,7 +29,7 @@ class CvPage extends StatelessWidget {
           user.university,
         ].where((s) => s.isNotEmpty).join(' · '),
       ),
-      ('Tahun lulus', user.graduationYear),
+      ('Status & tahun lulus', user.educationStatusSummary),
       ('Keahlian', user.skills),
       ('Pengalaman', user.experience),
       ('Preferensi kerja', user.workPreference),

@@ -1766,4 +1766,53 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'Incomplete member profile stays unlocked until completed with Sedang kuliah / Sudah tamat',
+    (tester) async {
+      _usePhoneSize(tester);
+      final store = PortalStore();
+      addTearDown(store.dispose);
+      await tester.pumpWidget(SambungApp(store: store));
+      await _loginAs(tester, 'sari.lubis@gmail.com');
+
+      expect(store.currentUser!.isProfileComplete, isFalse);
+      expect(store.currentUser!.isIdentityLocked, isFalse);
+
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit profil'));
+      await tester.pumpAndSettle();
+
+      // Profil belum lengkap → banner terbuka tampil; kolom yang masih kosong
+      // terbuka agar bisa dilengkapi, sementara kolom yang sudah terisi tetap terjaga.
+      expect(find.byKey(const Key('profile-incomplete-banner')), findsOneWidget);
+      expect(find.byKey(const Key('identity-locked-banner')), findsNothing);
+      expect(
+        tester.widget<TextFormField>(find.byKey(const Key('profile-birth-place'))).enabled,
+        isTrue,
+      );
+      expect(
+        tester.widget<TextFormField>(find.byKey(const Key('profile-grad-year'))).enabled,
+        isTrue,
+      );
+      expect(
+        tester.widget<TextFormField>(find.byKey(const Key('profile-name'))).enabled,
+        isFalse,
+      );
+
+      // Pilih status "Sedang kuliah" & lengkapi tempat/tanggal lahir → setelah
+      // lengkap, profil baru terkunci.
+      store.updateMyProfile(
+        store.currentUser!.copyWith(
+          birthPlace: 'Medan',
+          birthDate: DateTime(2004, 1, 15),
+          studyStatus: StudyStatus.sedangKuliah,
+        ),
+      );
+      expect(store.currentUser!.isSedangKuliah, isTrue);
+      expect(store.currentUser!.isProfileComplete, isTrue);
+      expect(store.currentUser!.isIdentityLocked, isTrue);
+    },
+  );
 }

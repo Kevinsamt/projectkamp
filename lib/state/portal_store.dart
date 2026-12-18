@@ -2276,6 +2276,7 @@ class PortalStore extends ChangeNotifier {
       university: draft.university.trim(),
       educationLevel: draft.educationLevel,
       major: draft.major.trim(),
+      studyStatus: draft.studyStatus,
       graduationYear: draft.graduationYear.trim(),
       experience: draft.experience.trim(),
       skills: draft.skills.trim(),
@@ -2297,9 +2298,9 @@ class PortalStore extends ChangeNotifier {
     if (me == null || me.id != updated.id) return;
     // Peran & status tidak bisa diubah sendiri.
     var next = updated.copyWith(role: me.role, status: me.status);
-    // Anggota tidak dapat mengubah nama, data diri, email, pendidikan, dan
-    // gelar sendiri; yang boleh hanya foto & data karier (CV). Nomor WA dan
-    // kata sandi diganti lewat Pengaturan akun (dengan OTP / sandi lama).
+    // Anggota yang profil identitas & pendidikannya sudah lengkap terkunci;
+    // bila belum lengkap, anggota masih bisa melengkapinya (kecuali gelar sah
+    // yang tetap diajukan/disetujui admin/staff).
     if (me.isIdentityLocked) {
       next = me.copyWith(
         avatarData: next.avatarData,
@@ -2313,6 +2314,32 @@ class PortalStore extends ChangeNotifier {
         notifyComments: next.notifyComments,
         showInSearch: next.showInSearch,
         documents: next.documents,
+      );
+    } else if (!me.canModerate) {
+      // Profil belum lengkap: pertahankan kolom identitas/pendidikan yang sudah
+      // terisi dan izinkan anggota melengkapi kolom yang masih kosong.
+      next = next.copyWith(
+        name: me.name.trim().isNotEmpty ? me.name : next.name,
+        email: me.email.trim().isNotEmpty ? me.email : next.email,
+        gender: me.gender ?? next.gender,
+        birthPlace: me.birthPlace.trim().isNotEmpty
+            ? me.birthPlace
+            : next.birthPlace,
+        birthDate: me.birthDate ?? next.birthDate,
+        city: me.city.trim().isNotEmpty ? me.city : next.city,
+        university: me.university.trim().isNotEmpty
+            ? me.university
+            : next.university,
+        educationLevel: me.educationLevel.trim().isNotEmpty
+            ? me.educationLevel
+            : next.educationLevel,
+        major: me.major.trim().isNotEmpty ? me.major : next.major,
+        studyStatus: me.studyStatus ?? next.studyStatus,
+        graduationYear: me.graduationYear.trim().isNotEmpty
+            ? me.graduationYear
+            : next.graduationYear,
+        degrees: me.degrees,
+        pendingDegrees: me.pendingDegrees,
       );
     }
     _replaceUser(next);

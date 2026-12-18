@@ -180,9 +180,12 @@ export const DEMO_USERS = [
     status: 'active',
     university: 'Universitas Sumatera Utara',
     gender: 'lakiLaki',
+    birthPlace: 'Medan',
+    birthDate: '2002-05-14T00:00:00.000',
     city: 'Medan',
     educationLevel: 'S1',
     major: 'Teknik Informatika',
+    studyStatus: 'sudahTamat',
     graduationYear: '2024',
     experience: '',
     skills: 'Flutter, Digital marketing, Meta Ads, analisis data',
@@ -222,9 +225,12 @@ export const DEMO_USERS = [
     status: 'pending',
     university: 'Universitas HKBP Nommensen',
     gender: 'lakiLaki',
+    birthPlace: 'Deli Serdang',
+    birthDate: '2003-08-20T00:00:00.000',
     city: 'Deli Serdang',
     educationLevel: 'D3',
     major: 'Akuntansi',
+    studyStatus: 'sudahTamat',
     graduationYear: '2025',
     experience: '',
     skills: 'Pembukuan, Microsoft Excel',
@@ -281,10 +287,42 @@ export function sanitizeDegrees(raw, limit = 8) {
   return out;
 }
 
+function normalizeStudyStatus(raw) {
+  const s = sanitizeString(raw, 30);
+  if (s === 'sedangKuliah' || s === 'sedang_kuliah') return 'sedangKuliah';
+  if (s === 'sudahTamat' || s === 'sudah_tamat') return 'sudahTamat';
+  return '';
+}
+
 /**
- * Data profil yang terkunci bagi anggota: hanya staff/admin yang boleh
- * mengubahnya. Anggota sendiri cuma bisa ganti kata sandi & nomor WhatsApp
- * (plus foto dan data karier untuk CV), dan mengajukan gelar baru.
+ * Cek kelengkapan identitas & pendidikan anggota: selama belum lengkap,
+ * anggota boleh melengkapinya lewat profil. Setelah lengkap, dikunci agar
+ * hanya staff/admin yang dapat mengubahnya.
+ */
+export function isProfileComplete(user) {
+  if (!user) return false;
+  const hasIdentity =
+    Boolean(sanitizeString(user.name, 120)) &&
+    Boolean(sanitizeString(user.email, 160)) &&
+    (user.gender === 'lakiLaki' || user.gender === 'perempuan') &&
+    Boolean(sanitizeString(user.birthPlace, 100)) &&
+    Boolean(sanitizeString(user.birthDate, 40)) &&
+    Boolean(sanitizeString(user.city, 100));
+  const hasEducation =
+    Boolean(sanitizeString(user.educationLevel, 30)) &&
+    Boolean(sanitizeString(user.university, 140)) &&
+    Boolean(sanitizeString(user.major, 120));
+  const gradYear = sanitizeString(user.graduationYear, 10);
+  const status = normalizeStudyStatus(user.studyStatus) || (gradYear ? 'sudahTamat' : '');
+  const hasStudyInfo = status === 'sedangKuliah' || (status === 'sudahTamat' && Boolean(gradYear));
+  return hasIdentity && hasEducation && hasStudyInfo;
+}
+
+/**
+ * Data profil yang terkunci bagi anggota setelah profil lengkap: hanya
+ * staff/admin yang boleh mengubahnya. Anggota sendiri cuma bisa ganti kata
+ * sandi & nomor WhatsApp (plus foto dan data karier untuk CV), serta
+ * mengajukan gelar baru.
  */
 const MEMBER_LOCKED_FIELDS = [
   'name',
@@ -297,6 +335,7 @@ const MEMBER_LOCKED_FIELDS = [
   'university',
   'educationLevel',
   'major',
+  'studyStatus',
   'graduationYear',
   'degrees',
 ];
@@ -323,6 +362,9 @@ export function sanitizeUserRecord(raw, fallbackRole = 'anggota', fallbackStatus
       typeof raw.avatarData === 'string' ? raw.avatarData.slice(0, 400_000) : '',
     educationLevel: sanitizeString(raw.educationLevel, 30),
     major: sanitizeString(raw.major, 120),
+    ...(normalizeStudyStatus(raw.studyStatus)
+      ? { studyStatus: normalizeStudyStatus(raw.studyStatus) }
+      : {}),
     graduationYear: sanitizeString(raw.graduationYear, 10),
     experience: sanitizeString(raw.experience, 600),
     skills: sanitizeString(raw.skills, 250),
@@ -403,6 +445,7 @@ export function publicUserView(user) {
     city: user.city || '',
     educationLevel: user.educationLevel || '',
     major: user.major || '',
+    ...(user.studyStatus ? { studyStatus: user.studyStatus } : {}),
     graduationYear: user.graduationYear || '',
     experience: user.experience || '',
     experiences: Array.isArray(user.experiences) ? user.experiences : [],
@@ -765,11 +808,25 @@ export class UserStore {
     if (!actor) return { error: 'unauthorized' };
     const idx = this.users.findIndex((u) => u.id === actor.id);
     if (idx < 0) return { error: 'not_found' };
-    // Anggota: nama, data diri, email, pendidikan & gelar tidak bisa diubah
-    // sendiri (nilai lama dipertahankan meski klien mengirim nilai lain).
+    // Anggota: bila profil identitas & pendidikan sudah lengkap, semua kolom
+    // terkunci (nilai lama dipertahankan meski klien mengirim nilai lain).
+    // Bila profil belum lengkap, hanya kolom yang belum terisi yang boleh
+    // dilengkapi sendiri oleh anggota; kolom yang sudah terisi, peran, status,
+    // dan gelar sah tetap terkunci.
     const patch = { ...rawPatch };
-    if (actor.role === 'anggota') {
+    if (actor.role === 'anggota' && isProfileComplete(actor)) {
       for (const field of MEMBER_LOCKED_FIELDS) delete patch[field];
+    } else if (actor.role === 'anggota') {
+      const hasField = (field) => {
+        if (field === 'studyStatus') return Boolean(normalizeStudyStatus(actor.studyStatus));
+        if (field === 'degrees') return true;
+        const val = actor[field];
+        if (Array.isArray(val)) return val.length > 0;
+        return Boolean(sanitizeString(val, 400));
+      };
+      for (const field of MEMBER_LOCKED_FIELDS) {
+        if (hasField(field)) delete patch[field];
+      }
     }
     const nextEmail = patch.email !== undefined ? sanitizeString(patch.email, 160).toLowerCase() : actor.email;
     const nextWa = patch.whatsapp !== undefined ? (normalizePhone(patch.whatsapp) ?? actor.whatsapp) : actor.whatsapp;

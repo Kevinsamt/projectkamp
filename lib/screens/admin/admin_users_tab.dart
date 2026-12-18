@@ -809,6 +809,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
   late String? _level = educationLevels.contains(widget.user.educationLevel)
       ? widget.user.educationLevel
       : null;
+  late StudyStatus? _studyStatus = widget.user.effectiveStudyStatus;
   late UserRole _role = widget.user.role;
   String? _contactError;
 
@@ -851,6 +852,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
         city: _city.text.trim(),
         educationLevel: _level ?? widget.user.educationLevel,
         major: _major.text.trim(),
+        studyStatus: _studyStatus,
         graduationYear: _gradYear.text.trim(),
         degrees: splitDegrees(_degrees.text),
         // Gelar yang kini tercatat tidak perlu lagi menunggu verifikasi.
@@ -924,6 +926,26 @@ class _EditUserSheetState extends State<_EditUserSheet> {
                 ),
               ),
               const SizedBox(height: 8),
+              Text('Status pendidikan', style: bodyMutedStyle(size: 12)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final s in StudyStatus.values)
+                    ChoiceChip(
+                      label: Text(s.label),
+                      selected: _studyStatus == s,
+                      showCheckmark: false,
+                      labelStyle: TextStyle(
+                        color: _studyStatus == s
+                            ? Colors.white
+                            : AppColors.textPrimary,
+                      ),
+                      onSelected: (_) => setState(() => _studyStatus = s),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 initialValue: _level,
                 decoration: const InputDecoration(
@@ -943,7 +965,11 @@ class _EditUserSheetState extends State<_EditUserSheet> {
               TextFormField(
                 controller: _gradYear,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Tahun lulus'),
+                decoration: InputDecoration(
+                  labelText: _studyStatus == StudyStatus.sedangKuliah
+                      ? 'Perkiraan tahun lulus (opsional)'
+                      : 'Tahun lulus',
+                ),
               ),
               TextFormField(
                 key: const Key('edit-user-degrees'),
