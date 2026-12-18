@@ -44,7 +44,8 @@ class PortalInfoLink extends InheritedWidget {
 }
 
 /// Emblem bunga 4 kelopak diagonal PAMAS Connect yang beranimasi halus:
-/// berputar kontinu perlahan sambil kelopak & titik pusat bernafas lembut.
+/// kelopak mekar-menguncup bergelombang dan titik pusat berdenyut lembut
+/// tanpa berputar penuh seperti baling-baling.
 class PamasLogoEmblem extends StatefulWidget {
   const PamasLogoEmblem({
     this.size = 36,
@@ -70,7 +71,7 @@ class _PamasLogoEmblemState extends State<PamasLogoEmblem>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 5200),
+      duration: const Duration(milliseconds: 3200),
     );
     if (widget.animate && MascotSprite.animationsActive) {
       _controller.repeat();
@@ -123,23 +124,24 @@ class _PamasLogoPainter extends CustomPainter {
     final s = math.min(size.width, size.height);
     final center = Offset(size.width / 2, size.height / 2);
 
-    // Putar kontinu penuh 360° agar logo selalu tampak hidup tanpa jeda beku,
-    // disertai mekar-kuncup lembut dua kali tiap putaran.
-    final rotAngle = progress * math.pi * 2;
-    final breathe = 0.5 - 0.5 * math.cos(progress * math.pi * 4);
-    final bloomOffset = 0.022 * breathe;
-    final dotScale = 1.0 + 0.14 * breathe;
+    // Kelopak kawung tetap tegak simetris (tidak berputar 360°), bernafas
+    // mekar-kuncup berurutan lembut disertai denyut halus titik pusat.
+    final breathe = 0.5 - 0.5 * math.cos(progress * math.pi * 2);
+    final bloomOffset = 0.026 * breathe;
+    final dotScale = 1.0 + 0.16 * breathe;
 
-    final lightPaint = Paint()
-      ..color = onDark ? Colors.white : const Color(0xFFB80A25);
-    final darkPaint = Paint()
-      ..color = onDark ? const Color(0xCCFFFFFF) : const Color(0xFF6E0215);
+    final baseLight = onDark ? Colors.white : const Color(0xFFB80A25);
+    final glowLight = onDark ? Colors.white : const Color(0xFFE11D48);
+    final baseDark = onDark ? const Color(0xCCFFFFFF) : const Color(0xFF6E0215);
+    final glowDark = onDark ? Colors.white : const Color(0xFF9F1239);
     final dotPaint = Paint()
       ..color = onDark ? Colors.white : const Color(0xFFA60822);
+    final haloPaint = Paint()
+      ..color = (onDark ? Colors.white : const Color(0xFFA60822))
+          .withValues(alpha: 0.18 * (1.0 - breathe));
 
     canvas.save();
     canvas.translate(center.dx, center.dy);
-    canvas.rotate(rotAngle);
 
     const angles = [
       -3 * math.pi / 4,
@@ -149,14 +151,22 @@ class _PamasLogoPainter extends CustomPainter {
     ];
 
     for (var i = 0; i < 4; i++) {
-      final wave = math.sin((progress * 2 - i * 0.25) * math.pi * 2);
-      final petalScale = progress == 0 ? 1.0 : (1.0 + 0.045 * wave);
+      final wave = 0.5 + 0.5 * math.sin((progress - i * 0.25) * math.pi * 2);
+      final petalScale = progress == 0 ? 1.0 : (0.98 + 0.065 * wave);
+      final petalColor = progress == 0
+          ? (i.isEven ? baseLight : baseDark)
+          : Color.lerp(
+              i.isEven ? baseLight : baseDark,
+              i.isEven ? glowLight : glowDark,
+              wave * 0.65,
+            )!;
+      final petalPaint = Paint()..color = petalColor;
 
       canvas.save();
       canvas.rotate(angles[i]);
       canvas.scale(petalScale);
 
-      final innerX = (0.118 + bloomOffset) * s;
+      final innerX = (0.118 + bloomOffset * (0.5 + 0.5 * wave)) * s;
       final outerX = innerX + 0.352 * s;
       final midX = innerX + 0.215 * s;
       final halfW = 0.124 * s;
@@ -169,10 +179,13 @@ class _PamasLogoPainter extends CustomPainter {
         ..cubicTo(midX - 0.08 * s, halfW, innerX, 0.055 * s, innerX, 0)
         ..close();
 
-      canvas.drawPath(path, i.isEven ? lightPaint : darkPaint);
+      canvas.drawPath(path, petalPaint);
       canvas.restore();
     }
 
+    if (progress != 0) {
+      canvas.drawCircle(Offset.zero, (0.082 + 0.065 * breathe) * s, haloPaint);
+    }
     canvas.drawCircle(Offset.zero, 0.082 * s * dotScale, dotPaint);
     canvas.restore();
   }
