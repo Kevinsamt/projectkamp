@@ -1,0 +1,14 @@
+{
+  "name": "pamas",
+  "private": true,
+  "description": "PAMAS: aplikasi web + server OTP WhatsApp (tanpa dependency)",
+  "type": "module",
+  "main": "run.js",
+  "scripts": {
+    "start": "node run.js",
+    "test": "node --test otp.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
