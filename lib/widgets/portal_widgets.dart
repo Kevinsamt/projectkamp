@@ -195,6 +195,259 @@ class _PamasLogoPainter extends CustomPainter {
       old.progress != progress || old.onDark != onDark;
 }
 
+/// Animasi loading PAMAS Connect: 4 unsur (Ide, Karya, Karier, Jejaring)
+/// bergerak dari empat penjuru dan menyatu menjadi emblem PAMAS Connect.
+class PamasConvergingLoader extends StatefulWidget {
+  const PamasConvergingLoader({
+    this.message = 'Memuat data PAMAS…',
+    super.key,
+  });
+
+  final String message;
+
+  @override
+  State<PamasConvergingLoader> createState() => _PamasConvergingLoaderState();
+}
+
+class _PamasConvergingLoaderState extends State<PamasConvergingLoader>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  static const _nodes = <({
+    String label,
+    IconData icon,
+    Offset offset,
+    Color color,
+  })>[
+    (
+      label: 'Ide',
+      icon: Icons.lightbulb_outline_rounded,
+      offset: Offset(-56, -42),
+      color: AppColors.brand,
+    ),
+    (
+      label: 'Karya',
+      icon: Icons.layers_outlined,
+      offset: Offset(56, -42),
+      color: AppColors.teal,
+    ),
+    (
+      label: 'Karier',
+      icon: Icons.work_outline_rounded,
+      offset: Offset(-56, 42),
+      color: AppColors.brandDark,
+    ),
+    (
+      label: 'Jejaring',
+      icon: Icons.hub_outlined,
+      offset: Offset(56, 42),
+      color: AppColors.emerald,
+    ),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3200),
+    );
+    if (MascotSprite.animationsActive) {
+      _controller.repeat();
+    } else {
+      // Saat animasi dimatikan (mis. test), tampilkan fase logo menyatu utuh.
+      _controller.value = 0.72;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant PamasConvergingLoader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (MascotSprite.animationsActive && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if (!MascotSprite.animationsActive && _controller.isAnimating) {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = _controller.value;
+        // Fase 0.14..0.48: 4 unsur meluncur ke pusat; 0.30..0.54: logo mekar menyatu.
+        final convergeT = ((t - 0.14) / 0.34).clamp(0.0, 1.0);
+        final easeConverge = Curves.easeInOutCubic.transform(convergeT);
+        final nodeOpacity = t < 0.14
+            ? 1.0
+            : t <= 0.48
+            ? (1.0 - ((t - 0.32) / 0.16).clamp(0.0, 1.0))
+            : 0.0;
+        final nodeScale = 1.0 - 0.62 * easeConverge;
+
+        final uniteT = ((t - 0.28) / 0.26).clamp(0.0, 1.0);
+        final logoOpacity = t < 0.28
+            ? 0.0
+            : t > 0.88
+            ? (1.0 - ((t - 0.88) / 0.12)).clamp(0.0, 1.0)
+            : Curves.easeOutCubic.transform(uniteT);
+        final logoScale = t < 0.28
+            ? 0.25
+            : t < 0.56
+            ? 0.25 + 0.85 * Curves.easeOutBack.transform(uniteT)
+            : (1.10 - 0.10 * ((t - 0.56) / 0.20).clamp(0.0, 1.0));
+
+        final ringT = ((t - 0.38) / 0.34).clamp(0.0, 1.0);
+        final ringOpacity = t >= 0.38 && t <= 0.72
+            ? math.sin(ringT * math.pi) * 0.45
+            : 0.0;
+        final ringScale = 0.35 + 0.9 * ringT;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 210,
+              height: 152,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (ringOpacity > 0)
+                    Opacity(
+                      opacity: ringOpacity,
+                      child: Transform.scale(
+                        scale: ringScale,
+                        child: Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.brandSoft.withValues(alpha: 0.7),
+                            border: Border.all(
+                              color: AppColors.brandBorder,
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  for (final n in _nodes)
+                    if (nodeOpacity > 0)
+                      Transform.translate(
+                        offset: Offset.lerp(
+                          n.offset,
+                          Offset.zero,
+                          easeConverge,
+                        )!,
+                        child: Transform.scale(
+                          scale: nodeScale,
+                          child: Opacity(
+                            opacity: nodeOpacity,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: n.color.withValues(alpha: 0.26),
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x140F172A),
+                                    blurRadius: 10,
+                                    offset: Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(n.icon, size: 13, color: n.color),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    n.label,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: n.color,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  Opacity(
+                    opacity: logoOpacity,
+                    child: Transform.scale(
+                      scale: logoScale,
+                      child: const PamasLogoEmblem(size: 68, animate: false),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            RichText(
+              text: const TextSpan(
+                style: TextStyle(fontSize: 18, letterSpacing: -0.3),
+                children: [
+                  TextSpan(
+                    text: 'PAMAS ',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.brandDark,
+                    ),
+                  ),
+                  TextSpan(
+                    text: 'Connect',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.brand,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: 176,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: const LinearProgressIndicator(
+                  minHeight: 4,
+                  color: AppColors.brand,
+                  backgroundColor: AppColors.brandSoft,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              widget.message,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// Tanda merek PAMAS Connect: emblem 4 kelopak beranimasi + wordmark + slogan.
 class PamasBrandMark extends StatelessWidget {
   const PamasBrandMark({this.onDark = false, this.compact = false, super.key});
