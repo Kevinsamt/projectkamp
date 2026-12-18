@@ -396,8 +396,14 @@ class MemberReviewPage extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    store.setAccountStatus(user.id, status);
-    showPortalSnackBar(context, 'Status ${user.name}: ${status.label}.');
+    final saved = await store.setAccountStatus(user.id, status);
+    if (!context.mounted) return;
+    showPortalSnackBar(
+      context,
+      saved
+          ? 'Status ${user.name}: ${status.label}.'
+          : 'Gagal mengubah status ke server.',
+    );
   }
 
   Future<void> _setRole(
@@ -431,8 +437,14 @@ class MemberReviewPage extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    store.setRole(user.id, role);
-    showPortalSnackBar(context, '${user.name} sekarang ${role.label}.');
+    final saved = await store.setRole(user.id, role);
+    if (!context.mounted) return;
+    showPortalSnackBar(
+      context,
+      saved
+          ? '${user.name} sekarang ${role.label}.'
+          : 'Gagal mengubah peran ke server.',
+    );
   }
 
   Future<void> _edit(
@@ -447,17 +459,27 @@ class MemberReviewPage extends StatelessWidget {
       builder: (_) => _EditUserSheet(
         user: user,
         isSelf: store.currentUser?.id == user.id,
-        isContactTaken: (email, phone) => store.users.any(
-          (u) =>
-              u.id != user.id &&
-              (u.email.toLowerCase() == email.toLowerCase() ||
-                  normalizePhone(u.whatsapp) == normalizePhone(phone)),
-        ),
+        isContactTaken: (email, phone) {
+          final normPhone = normalizePhone(phone);
+          return store.users.any(
+            (u) =>
+                u.id != user.id &&
+                (u.email.toLowerCase() == email.toLowerCase() ||
+                    (normPhone.isNotEmpty &&
+                        normalizePhone(u.whatsapp) == normPhone)),
+          );
+        },
       ),
     );
     if (updated == null || !context.mounted) return;
-    store.updateUser(updated);
-    showPortalSnackBar(context, 'Data ${updated.name} diperbarui.');
+    final saved = await store.updateUser(updated);
+    if (!context.mounted) return;
+    showPortalSnackBar(
+      context,
+      saved
+          ? 'Data ${updated.name} diperbarui.'
+          : 'Gagal menyimpan perubahan ke server. Coba lagi.',
+    );
   }
 
   @override

@@ -439,7 +439,7 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
 
     if (req.method === 'POST' && path === '/api/users') {
       if (!actor) return send(res, 401, { error: 'unauthorized' });
-      const body = await readJson(req);
+      const body = await readJson(req, 256 * 1024);
       const result = users.createUserByAdmin(actor, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error === 'contact_taken') return send(res, 409, { error: 'contact_taken' });
@@ -647,11 +647,13 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         broadcastEvent('all');
         return send(res, 200, { ok: true });
       }
-      const body = await readJson(req);
+      const body = await readJson(req, 4 * 1024 * 1024);
       const before = users.findById(targetId);
       const result = users.updateByAdminOrStaff(actor, targetId, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
       if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+      if (result.error === 'contact_taken') return send(res, 409, { error: 'contact_taken' });
+      if (result.error) return send(res, 400, { error: result.error });
       // Pengajuan gelar yang selesai ditinjau: beri tahu anggotanya.
       const reviewed = (before?.pendingDegrees ?? []).filter(
         (d) => !(result.user.pendingDegrees ?? []).includes(d),

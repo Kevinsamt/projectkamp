@@ -2214,27 +2214,38 @@ class PortalStore extends ChangeNotifier {
 
   /// Admin & staff mengubah data anggota, termasuk memberi/mencabut peran staff.
   /// Pengelola tidak bisa mengubah peran dirinya sendiri atau akun admin.
-  void updateUser(PortalUser updated) {
+  Future<bool> updateUser(PortalUser updated) async {
     final me = _currentUser;
     final current = userById(updated.id);
-    if (me == null || !me.canModerate || current == null) return;
-    if (current.id == me.id && updated.role != current.role) return;
-    if (current.isAdmin && !me.isAdmin) return;
-    if (updated.role == UserRole.admin && !me.isAdmin) return;
+    if (me == null || !me.canModerate || current == null) return false;
+    if (current.id == me.id && updated.role != current.role) return false;
+    if (current.isAdmin && !me.isAdmin) return false;
+    if (updated.role == UserRole.admin && !me.isAdmin) return false;
     _replaceUser(updated);
     final api = userApi;
     final token = _authToken;
     if (api != null && token != null) {
-      unawaited(api.updateUserByAdmin(token, updated));
+      try {
+        final saved = await api.updateUserByAdmin(token, updated);
+        if (saved == null) {
+          _replaceUser(current);
+          return false;
+        }
+        _replaceUser(saved);
+      } catch (_) {
+        _replaceUser(current);
+        return false;
+      }
     }
+    return true;
   }
 
   /// Admin menjadikan anggota sebagai staff, atau mencabutnya.
-  void setRole(String userId, UserRole role) {
+  Future<bool> setRole(String userId, UserRole role) async {
     final target = userById(userId);
-    if (target == null) return;
-    updateUser(target.copyWith(role: role));
-    if (userById(userId)?.role == role && target.role != role) {
+    if (target == null) return false;
+    final ok = await updateUser(target.copyWith(role: role));
+    if (ok && userById(userId)?.role == role && target.role != role) {
       _notify(
         userId,
         NotificationType.moderation,
@@ -2243,6 +2254,7 @@ class PortalStore extends ChangeNotifier {
             : 'Admin menetapkanmu sebagai ${role.label} PAMAS.',
       );
     }
+    return ok;
   }
 
   void _replaceUser(PortalUser updated) {
@@ -2706,16 +2718,12 @@ class PortalStore extends ChangeNotifier {
     return true;
   }
 
-  void setAccountStatus(String userId, AccountStatus status) {
+  Future<bool> setAccountStatus(String userId, AccountStatus status) async {
     final target = userById(userId);
-    if (target == null || !canSetStatus(target, status)) return;
+    if (target == null || !canSetStatus(target, status)) return false;
     final updated = target.copyWith(status: status);
-    _replaceUser(updated);
-    final api = userApi;
-    final token = _authToken;
-    if (api != null && token != null) {
-      unawaited(api.updateUserByAdmin(token, updated));
-    }
+    final ok = await updateUser(updated);
+    if (!ok) return false;
     final message = switch (status) {
       AccountStatus.active when target.status == AccountStatus.pending =>
         'Akunmu sudah diverifikasi. Selamat bergabung di PAMAS!',
@@ -2728,6 +2736,7 @@ class PortalStore extends ChangeNotifier {
     if (message != null) {
       _notify(userId, NotificationType.moderation, message);
     }
+    return true;
   }
 
   /// Tambah satu anggota baru langsung oleh admin (dengan role & kata sandi).

@@ -955,6 +955,18 @@ export class UserStore {
       }
     }
 
+    const nextEmail = patch.email !== undefined
+      ? sanitizeString(patch.email, 160).toLowerCase()
+      : String(target.email || '').toLowerCase();
+    const nextWa = patch.whatsapp !== undefined
+      ? (normalizePhone(patch.whatsapp) ?? target.whatsapp)
+      : target.whatsapp;
+    const emailConflict = nextEmail &&
+      this.users.find((u) => u.id !== target.id && String(u.email || '').toLowerCase() === nextEmail);
+    const waConflict = nextWa &&
+      this.users.find((u) => u.id !== target.id && normalizePhone(u.whatsapp) === nextWa);
+    if (emailConflict || waConflict) return { error: 'contact_taken' };
+
     const nextRole = patch.role !== undefined && VALID_ROLES.has(patch.role) ? patch.role : target.role;
     const nextStatus = patch.status !== undefined && VALID_STATUSES.has(patch.status) ? patch.status : target.status;
 
@@ -962,7 +974,12 @@ export class UserStore {
       {
         ...target,
         ...patch,
+        ...(patch.documents !== undefined
+          ? { documents: sanitizeDocuments(patch.documents, target.documents) }
+          : {}),
         id: target.id,
+        email: nextEmail,
+        whatsapp: nextWa,
         passwordHash: target.passwordHash,
         role: nextRole,
         status: nextStatus,
