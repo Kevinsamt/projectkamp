@@ -700,7 +700,13 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
     }
 
     if (req.method === 'GET' && path === '/api/portal') {
-      return send(res, 200, portal.snapshotFor(awaitingVerification ? null : actor));
+      return send(
+        res,
+        200,
+        portal.snapshotFor(awaitingVerification ? null : actor, {
+          allowPublicFeed: !awaitingVerification,
+        }),
+      );
     }
 
     if (req.method === 'POST' && path === '/api/jobs') {

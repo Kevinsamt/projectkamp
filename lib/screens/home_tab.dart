@@ -587,7 +587,7 @@ class _Composer extends StatelessWidget {
                     ),
                     child: Text(
                       user == null
-                          ? 'Masuk untuk mulai posting'
+                          ? 'Mulai posting, berbagi kabar...'
                           : 'Mulai posting, ${user.name.split(' ').first}...',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

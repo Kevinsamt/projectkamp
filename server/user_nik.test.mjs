@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createApp } from './index.mjs';
+import { PortalDataStore } from './portal_data_store.mjs';
 import {
   UserStore,
   isProfileComplete,
@@ -150,4 +151,16 @@ test('PATCH /api/users/:id menerima avatar besar (>16KB) dan menjaga data dokume
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('snapshotFor(null) mengirim kabar Beranda publik namun tetap menyembunyikan portal untuk pendaftar menunggu ACC', () => {
+  const portal = new PortalDataStore();
+  portal.posts.push({ id: 'p-1', authorId: 'u-1', authorName: 'Andi', content: 'Halo PAMAS' });
+  const guestSnap = portal.snapshotFor(null);
+  assert.equal(guestSnap.posts.length, 1);
+  assert.equal(guestSnap.jobs.length, 0);
+
+  const awaitingSnap = portal.snapshotFor(null, { allowPublicFeed: false });
+  assert.equal(awaitingSnap.posts.length, 0);
+  assert.equal(awaitingSnap.jobs.length, 0);
 });

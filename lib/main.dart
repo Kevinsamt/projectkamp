@@ -47,7 +47,7 @@ class SambungApp extends StatefulWidget {
   final PortalStore? store;
 
   /// Tampilkan halaman informasi bagi pengunjung yang belum login. Default
-  /// hanya di versi web; aplikasi Android/iOS langsung ke layar login.
+  /// hanya di versi web; aplikasi Android/iOS langsung masuk ke Beranda.
   final bool showLanding;
 
   @override
@@ -171,13 +171,9 @@ class _RootViewState extends State<_RootView> {
     if (modId != null) {
       return AdminShell(key: ValueKey(modId), onLogout: widget.store.signOut);
     }
-    // Semua fitur (Beranda, kabar, lowongan, pelatihan, UMKM) khusus
-    // anggota: tanpa sesi, web menampilkan halaman informasi dan HP
-    // langsung ke layar login.
-    if (!_signedIn) {
-      if (!widget.showLanding) {
-        return const LoginScreen(key: ValueKey('login-gate'));
-      }
+    // Web menampilkan halaman informasi sebelum login; aplikasi HP/APK
+    // langsung membuka Beranda tanpa layar login di depan.
+    if (!_signedIn && widget.showLanding) {
       return LandingPage(
         key: const ValueKey('landing'),
         onEnter: (entry) => setState(() => _entry = entry),

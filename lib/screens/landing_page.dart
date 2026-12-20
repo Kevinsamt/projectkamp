@@ -535,38 +535,41 @@ class _Header extends StatelessWidget {
             Expanded(
               child: Row(
                 children: [
-                  _PamasMark(size: compact ? 36 : 44),
-                  const SizedBox(width: 12),
-                  Flexible(
+                  _PamasMark(size: compact ? 30 : 42),
+                  SizedBox(width: compact ? 8 : 12),
+                  Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: 'PAMAS ',
-                                style: _t(
-                                  compact ? 18 : 22,
-                                  w: FontWeight.w900,
-                                  c: _brandDark,
-                                  h: 1,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: 'PAMAS ',
+                                  style: _t(
+                                    compact ? 17 : 22,
+                                    w: FontWeight.w900,
+                                    c: _brandDark,
+                                    h: 1,
+                                  ),
                                 ),
-                              ),
-                              TextSpan(
-                                text: 'Connect',
-                                style: _t(
-                                  compact ? 18 : 22,
-                                  w: FontWeight.w800,
-                                  c: _brand,
-                                  h: 1,
+                                TextSpan(
+                                  text: 'Connect',
+                                  style: _t(
+                                    compact ? 17 : 22,
+                                    w: FontWeight.w800,
+                                    c: _brand,
+                                    h: 1,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
+                            maxLines: 1,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                         if (!compact) ...[
                           const SizedBox(height: 2),
@@ -588,6 +591,7 @@ class _Header extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             if (showNav) ...[
               for (final (label, onTap) in links)
                 Padding(
@@ -623,10 +627,11 @@ class _Header extends StatelessWidget {
               key: const Key('landing-enter-header'),
               onPressed: onEnter,
               style: _filledStyle(
-                height: 44,
-                fontSize: 15,
+                height: compact ? 36 : 44,
+                radius: 8,
+                fontSize: compact ? 13 : 15,
                 weight: FontWeight.w700,
-                hPad: compact ? 14 : 20,
+                hPad: compact ? 12 : 20,
               ),
               child: const Text('Buka Beranda'),
             ),
@@ -719,57 +724,97 @@ class _HeroCopy extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final h1 = compact ? 36.0 : 54.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(12, 12, 18, 12),
-          decoration: BoxDecoration(
-            color: _pink,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _pinkLine),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+    final h1 = compact ? 32.0 : 52.0;
+    final ctaButtons = compact
+        ? Row(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: const ClipOval(
-                  child: MascotSprite(
-                    action: MascotAction.selamatDatang,
-                    size: 46,
+              Expanded(
+                child: FilledButton(
+                  key: const Key('landing-jobs'),
+                  onPressed: onSignIn,
+                  style: _filledStyle(
+                    height: 46,
+                    radius: 8,
+                    fontSize: 14,
+                    hPad: 12,
+                  ),
+                  child: const Text(
+                    'Masuk anggota',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
-              const SizedBox(width: 14),
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Selamat Datang di Portal Karier & Alumni PAMAS',
-                      style: _t(15, w: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Portal resmi karier, pelatihan & kabar PAMAS Sofyan Tan',
-                      style: _t(13.5, c: _slate),
-                    ),
-                  ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  key: const Key('landing-enter'),
+                  onPressed: onEnter,
+                  style: _outlinedStyle(
+                    height: 46,
+                    color: _brand,
+                    border: _brand,
+                    fontSize: 14,
+                    hPad: 12,
+                  ),
+                  child: const Text(
+                    'Buka Beranda',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ],
-          ),
+          )
+        : Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              FilledButton.icon(
+                key: const Key('landing-jobs'),
+                onPressed: onSignIn,
+                style: _filledStyle(height: 50, radius: 8, fontSize: 15),
+                icon: const _LineIcon(_Glyph.lock, color: Colors.white),
+                label: const Text('Masuk sebagai anggota'),
+              ),
+              OutlinedButton(
+                key: const Key('landing-enter'),
+                onPressed: onEnter,
+                style: _outlinedStyle(
+                  height: 50,
+                  color: _brand,
+                  border: _brand,
+                  fontSize: 15,
+                ),
+                child: const Text('Buka Beranda'),
+              ),
+            ],
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 3,
+              height: 14,
+              decoration: BoxDecoration(
+                color: _brand,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                'PORTAL RESMI PAMAS · SOFYAN TAN',
+                style: _t(11.5, w: FontWeight.w800, c: _brand, ls: 0.9),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 26),
+        const SizedBox(height: 16),
         Text.rich(
           TextSpan(
             children: [
@@ -784,7 +829,7 @@ class _HeroCopy extends StatelessWidget {
           // lebih lebar, ini menjaga patah baris sama dengan desain.
           style: _t(h1, w: FontWeight.w900, h: 1.08, ls: -0.03 * h1),
         ),
-        const SizedBox(height: 26),
+        const SizedBox(height: 18),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Text(
@@ -792,110 +837,84 @@ class _HeroCopy extends StatelessWidget {
             'mitra, disertai ruang berbagi kabar sesama alumni dan '
             'mahasiswa. Daftar lowongan hanya bisa dilihat setelah masuk '
             'sebagai anggota.',
-            style: _t(compact ? 16 : 18, c: _slate, h: 1.65),
+            style: _t(compact ? 15 : 17.5, c: _slate, h: 1.6),
           ),
         ),
-        const SizedBox(height: 26),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            FilledButton.icon(
-              key: const Key('landing-jobs'),
-              onPressed: onSignIn,
-              style: _filledStyle(height: 52),
-              icon: const _LineIcon(_Glyph.lock, color: Colors.white),
-              label: const Text('Masuk untuk lihat lowongan'),
-            ),
-            OutlinedButton(
-              key: const Key('landing-enter'),
-              onPressed: onEnter,
-              style: _outlinedStyle(height: 52, color: _brand, border: _brand),
-              child: const Text('Buka Beranda'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 26),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            _StatChip(
-              icon: _Glyph.briefcase,
-              bg: _pink,
-              fg: _brand,
-              value: '$jobsCount',
-              label: 'Lowongan aktif',
-            ),
-            _StatChip(
-              icon: _Glyph.chat,
-              bg: const Color(0xFFE1F0F5),
-              fg: const Color(0xFF005473),
-              value: '$postsCount',
-              label: 'Kabar Pasukan',
-            ),
-            const _StatChip(
-              icon: _Glyph.check,
-              bg: Color(0xFFE8F7F1),
-              fg: Color(0xFF047857),
-              value: 'Diverifikasi staf',
-              label: 'Khusus anggota PAMAS',
-              smallValue: true,
-            ),
-          ],
+        const SizedBox(height: 22),
+        ctaButtons,
+        const SizedBox(height: 22),
+        _HeroStatsBar(
+          compact: compact,
+          jobsCount: jobsCount,
+          postsCount: postsCount,
         ),
       ],
     );
   }
 }
 
-class _StatChip extends StatelessWidget {
-  const _StatChip({
-    required this.icon,
-    required this.bg,
-    required this.fg,
-    required this.value,
-    required this.label,
-    this.smallValue = false,
+class _HeroStatsBar extends StatelessWidget {
+  const _HeroStatsBar({
+    required this.compact,
+    required this.jobsCount,
+    required this.postsCount,
   });
 
-  final _Glyph icon;
-  final Color bg;
-  final Color fg;
-  final String value;
-  final String label;
-  final bool smallValue;
+  final bool compact;
+  final int jobsCount;
+  final int postsCount;
 
   @override
   Widget build(BuildContext context) {
+    Widget cell(String value, String label, {bool accent = false}) => Expanded(
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 10 : 18,
+          vertical: compact ? 12 : 14,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _t(
+                compact ? 18 : 22,
+                w: FontWeight.w800,
+                c: accent ? _brand : _ink,
+                h: 1.1,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _t(compact ? 11.5 : 13, w: FontWeight.w600, c: _slate),
+            ),
+          ],
+        ),
+      ),
+    );
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: _line),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _IconBox(icon: icon, bg: bg, fg: fg),
-          const SizedBox(width: 14),
-          Flexible(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  style: smallValue
-                      ? _t(16, w: FontWeight.w700, h: 1.3)
-                      : _t(24, w: FontWeight.w700, h: 1.1),
-                ),
-                Text(label, style: _t(13.5, c: _slate)),
-              ],
-            ),
-          ),
-        ],
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            cell('$jobsCount', 'Lowongan aktif', accent: true),
+            const VerticalDivider(width: 1, thickness: 1, color: _line),
+            cell('$postsCount', 'Kabar Pasukan'),
+            const VerticalDivider(width: 1, thickness: 1, color: _line),
+            cell('Khusus', 'Anggota terverifikasi'),
+          ],
+        ),
       ),
     );
   }

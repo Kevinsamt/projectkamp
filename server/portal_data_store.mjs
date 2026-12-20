@@ -621,15 +621,15 @@ export class PortalDataStore {
     };
   }
 
-  snapshotFor(actor) {
-    // Pengunjung yang belum login hanya mendapat jumlah lowongan & kabar
-    // untuk halaman informasi. Seluruh isi portal khusus anggota.
+  snapshotFor(actor, { allowPublicFeed = true } = {}) {
+    // Pengunjung APK/web yang belum login mendapat kabar Beranda publik +
+    // jumlah lowongan; lowongan/pelatihan/data anggota tetap khusus anggota.
     if (!actor) {
       return {
         jobs: [],
         companies: [],
         trainings: [],
-        posts: [],
+        posts: allowPublicFeed ? this.posts : [],
         reports: [],
         notifications: [],
         savedJobIds: [],

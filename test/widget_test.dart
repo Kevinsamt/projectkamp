@@ -16,12 +16,19 @@ void _usePhoneSize(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-/// Semua fitur wajib login: aplikasi HP langsung membuka layar login.
-/// Bila layar login belum tampil (mis. web), buka lewat halaman informasi.
+/// Aplikasi HP langsung membuka Beranda; bila layar login belum tampil,
+/// buka lewat halaman informasi (web) atau tab Profil → Masuk / Daftar.
 Future<void> _openLogin(WidgetTester tester) async {
   await tester.pumpAndSettle();
   if (find.byKey(const Key('login-identifier')).evaluate().isNotEmpty) return;
-  await tester.tap(find.byKey(const Key('landing-enter-header')));
+  if (find.byKey(const Key('landing-enter-header')).evaluate().isNotEmpty) {
+    await tester.tap(find.byKey(const Key('landing-enter-header')));
+    await tester.pumpAndSettle();
+    return;
+  }
+  await tester.tap(find.text('Profil'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Masuk / Daftar'));
   await tester.pumpAndSettle();
 }
 
@@ -230,7 +237,7 @@ void main() {
     expect(find.byKey(const Key('top-bar-info')), findsOneWidget);
   });
 
-  testWidgets('Aplikasi: wajib login dulu, tanpa halaman informasi', (
+  testWidgets('Aplikasi: langsung ke Beranda tanpa halaman informasi & tanpa wajib login di awal', (
     tester,
   ) async {
     _usePhoneSize(tester);
@@ -240,21 +247,20 @@ void main() {
       find.text('Lowongan resmi dan kabar sesama anggota PAMAS'),
       findsNothing,
     );
-    // Layar pertama = login; Beranda/kabar/lowongan belum bisa dibuka.
-    expect(find.byKey(const Key('login-identifier')), findsOneWidget);
-    expect(find.byKey(const Key('notification-bell')), findsNothing);
-    expect(find.text('Kabar Pasukan'), findsNothing);
-    // Layar login akar tidak bisa ditutup untuk lanjut sebagai tamu.
-    expect(find.byTooltip('Tutup'), findsNothing);
+    // Layar pertama APK = langsung Beranda (Kabar Pasukan), bukan layar login.
+    expect(find.byKey(const Key('login-identifier')), findsNothing);
+    expect(find.text('Kabar Pasukan'), findsWidgets);
 
+    // Masuk lewat tab Profil -> Masuk / Daftar.
+    await _openLogin(tester);
     await _submitPasswordLogin(tester);
+    await _goToBeranda(tester);
     expect(find.text('Kabar Pasukan'), findsWidgets);
     expect(find.byKey(const Key('top-bar-info')), findsNothing);
 
-    // Keluar → kembali ke layar login, bukan Beranda tamu.
+    // Keluar → tetap kembali ke Beranda tanpa memaksa layar informasi/login-gate.
     await _logoutAlumni(tester);
-    expect(find.byKey(const Key('login-identifier')), findsOneWidget);
-    expect(find.text('Kabar Pasukan'), findsNothing);
+    expect(find.text('Anda belum masuk'), findsOneWidget);
   });
 
   testWidgets('Member sees Beranda & jobs after login; salaries hidden', (
@@ -489,8 +495,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await _logoutAlumni(tester);
-    expect(find.byKey(const Key('login-identifier')), findsOneWidget);
-    expect(find.byKey(const Key('notification-bell')), findsNothing);
+    expect(find.text('Anda belum masuk'), findsOneWidget);
   });
 
   testWidgets('Feed: member likes, posts and comments', (tester) async {
@@ -1320,8 +1325,8 @@ void main() {
     expect(store.currentUser, isNull);
     expect(store.userById('u-andi'), isNull);
     expect(store.posts.where((p) => p.authorId == 'u-andi'), isEmpty);
-    // Kembali ke layar login (tidak ada mode tamu).
-    expect(find.byKey(const Key('login-identifier')), findsOneWidget);
+    // Kembali ke portal (belum login).
+    expect(find.text('Anda belum masuk'), findsOneWidget);
   });
 
   test(
@@ -1428,7 +1433,7 @@ void main() {
 
     expect(store.userById('u-staff'), isNull);
     expect(store.currentUser, isNull);
-    expect(find.byKey(const Key('login-identifier')), findsOneWidget);
+    expect(find.text('Beranda'), findsOneWidget);
   });
 
   testWidgets('Sign up from the Daftar button: full form, then OTP', (

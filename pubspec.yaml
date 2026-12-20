@@ -68,8 +68,6 @@ flutter:
   assets:
     - assets/mascot/pamas_mascot_sheet.png
     - assets/mascot/chibi_tower_crane.png
-    - assets/landing/phone_beranda.png
-    - assets/landing/phone_tentang.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
