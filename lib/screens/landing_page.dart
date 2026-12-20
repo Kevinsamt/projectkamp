@@ -147,7 +147,6 @@ class _LandingPageState extends State<LandingPage> {
                   compact: content < 420,
                   links: links,
                   onSignIn: _signIn,
-                  onEnter: _enter,
                 ),
               ),
               SliverToBoxAdapter(
@@ -505,14 +504,12 @@ class _Header extends StatelessWidget {
     required this.compact,
     required this.links,
     required this.onSignIn,
-    required this.onEnter,
   });
 
   final bool showNav;
   final bool compact;
   final List<(String, VoidCallback)> links;
   final VoidCallback onSignIn;
-  final VoidCallback onEnter;
 
   @override
   Widget build(BuildContext context) {
@@ -609,31 +606,19 @@ class _Header extends StatelessWidget {
                   ),
                 ),
               const SizedBox(width: 17),
-              OutlinedButton(
-                onPressed: onSignIn,
-                style: _outlinedStyle(
-                  height: 44,
-                  color: _ink,
-                  border: _line,
-                  fontSize: 15,
-                  weight: FontWeight.w700,
-                  hPad: 20,
-                ),
-                child: const Text('Masuk'),
-              ),
-              const SizedBox(width: 10),
             ],
-            FilledButton(
+            OutlinedButton(
               key: const Key('landing-enter-header'),
-              onPressed: onEnter,
-              style: _filledStyle(
+              onPressed: onSignIn,
+              style: _outlinedStyle(
                 height: compact ? 36 : 44,
-                radius: 8,
+                color: _ink,
+                border: _line,
                 fontSize: compact ? 13 : 15,
                 weight: FontWeight.w700,
-                hPad: compact ? 12 : 20,
+                hPad: compact ? 14 : 20,
               ),
-              child: const Text('Buka Beranda'),
+              child: const Text('Masuk'),
             ),
           ],
         ),
@@ -911,8 +896,6 @@ class _HeroStatsBar extends StatelessWidget {
             cell('$jobsCount', 'Lowongan aktif', accent: true),
             const VerticalDivider(width: 1, thickness: 1, color: _line),
             cell('$postsCount', 'Kabar Pasukan'),
-            const VerticalDivider(width: 1, thickness: 1, color: _line),
-            cell('Khusus', 'Anggota terverifikasi'),
           ],
         ),
       ),
