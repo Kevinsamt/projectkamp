@@ -71,7 +71,7 @@ class _PamasLogoEmblemState extends State<PamasLogoEmblem>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3200),
+      duration: const Duration(milliseconds: 5200),
     );
     if (widget.animate && MascotSprite.animationsActive) {
       _controller.repeat();
@@ -250,7 +250,7 @@ class _PamasConvergingLoaderState extends State<PamasConvergingLoader>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3200),
+      duration: const Duration(milliseconds: 4800),
     );
     if (MascotSprite.animationsActive) {
       _controller.repeat();
@@ -439,10 +439,16 @@ class _PamasConvergingLoaderState extends State<PamasConvergingLoader>
 
 /// Tanda merek PAMAS Connect: emblem 4 kelopak beranimasi + wordmark + slogan.
 class PamasBrandMark extends StatelessWidget {
-  const PamasBrandMark({this.onDark = false, this.compact = false, super.key});
+  const PamasBrandMark({
+    this.onDark = false,
+    this.compact = false,
+    this.emblemSize,
+    super.key,
+  });
 
   final bool onDark;
   final bool compact;
+  final double? emblemSize;
 
   @override
   Widget build(BuildContext context) {
@@ -453,17 +459,18 @@ class PamasBrandMark extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        PamasLogoEmblem(size: compact ? 32 : 40, onDark: onDark),
+        PamasLogoEmblem(
+          size: emblemSize ?? (compact ? 34 : 46),
+          onDark: onDark,
+        ),
         SizedBox(width: compact ? 8 : 11),
         Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              RichText(
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                text: TextSpan(
+              Text.rich(
+                TextSpan(
                   style: TextStyle(
                     fontSize: compact ? 16 : 19,
                     letterSpacing: -0.3,
@@ -484,6 +491,8 @@ class PamasBrandMark extends StatelessWidget {
                     ),
                   ],
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               if (!compact) ...[
                 const SizedBox(height: 2),

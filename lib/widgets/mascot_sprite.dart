@@ -54,7 +54,7 @@ class MascotSprite extends StatefulWidget {
   const MascotSprite({
     required this.action,
     this.size = 64,
-    this.cycleDuration = const Duration(milliseconds: 910),
+    this.cycleDuration = const Duration(milliseconds: 1550),
     this.loop = true,
     this.staticFrame = 3,
     this.animate = true,

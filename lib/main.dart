@@ -136,6 +136,7 @@ class _RootViewState extends State<_RootView> {
         signedIn != _signedIn ||
         loadingData != _loadingData ||
         awaiting != _awaiting) {
+      final rootChanged = nextId != _moderatorId || signedIn != _signedIn;
       setState(() {
         _moderatorId = nextId;
         _signedIn = signedIn;
@@ -143,6 +144,9 @@ class _RootViewState extends State<_RootView> {
         _awaiting = awaiting;
         if (!signedIn) _entry = PortalEntry.beranda;
       });
+      if (rootChanged) {
+        Navigator.maybeOf(context)?.popUntil((route) => route.isFirst);
+      }
     }
   }
 

@@ -183,7 +183,7 @@ void main() {
 
   test('FeedPost & FeedComment memulihkan timestamp dari id lama agar tidak macet di Baru saja', () {
     final fourDaysAgoMs =
-        DateTime.now().subtract(const Duration(days: 4)).millisecondsSinceEpoch;
+        DateTime.now().subtract(const Duration(days: 4, minutes: 5)).millisecondsSinceEpoch;
     final commentMs = fourDaysAgoMs + 60000;
     final post = FeedPost.fromJson({
       'id': 'post-$fourDaysAgoMs-a1b2',

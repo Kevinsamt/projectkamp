@@ -380,6 +380,7 @@ class PortalStore extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
     _sessionTimer?.cancel();
     _realtimePortalTimer?.cancel();
@@ -2160,6 +2161,7 @@ class PortalStore extends ChangeNotifier {
             (type == NotificationType.comment && !recipient.notifyComments))) {
       return;
     }
+    if (_disposed) return;
     _notifications.insert(
       0,
       AppNotification(
@@ -2343,6 +2345,7 @@ class PortalStore extends ChangeNotifier {
     final target = userById(userId);
     if (target == null) return false;
     final ok = await updateUser(target.copyWith(role: role));
+    if (_disposed) return ok;
     if (ok && userById(userId)?.role == role && target.role != role) {
       _notify(
         userId,
@@ -2356,6 +2359,7 @@ class PortalStore extends ChangeNotifier {
   }
 
   void _replaceUser(PortalUser updated) {
+    if (_disposed) return;
     if (_currentUser?.id == updated.id) _currentUser = updated;
     final index = _users.indexWhere((u) => u.id == updated.id);
     if (index >= 0) {
@@ -2821,7 +2825,7 @@ class PortalStore extends ChangeNotifier {
     if (target == null || !canSetStatus(target, status)) return false;
     final updated = target.copyWith(status: status);
     final ok = await updateUser(updated);
-    if (!ok) return false;
+    if (!ok || _disposed) return ok;
     final message = switch (status) {
       AccountStatus.active when target.status == AccountStatus.pending =>
         'Akunmu sudah diverifikasi. Selamat bergabung di PAMAS!',

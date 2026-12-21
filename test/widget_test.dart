@@ -26,8 +26,10 @@ Future<void> _openLogin(WidgetTester tester) async {
     await tester.pumpAndSettle();
     return;
   }
-  await tester.tap(find.text('Profil'));
-  await tester.pumpAndSettle();
+  if (find.text('Masuk / Daftar').evaluate().isEmpty) {
+    await tester.tap(find.text('Profil').last);
+    await tester.pumpAndSettle();
+  }
   await tester.tap(find.text('Masuk / Daftar'));
   await tester.pumpAndSettle();
 }
@@ -260,7 +262,8 @@ void main() {
 
     // Keluar → tetap kembali ke Beranda tanpa memaksa layar informasi/login-gate.
     await _logoutAlumni(tester);
-    expect(find.text('Anda belum masuk'), findsOneWidget);
+    expect(find.text('Kabar Pasukan'), findsWidgets);
+    expect(find.byKey(const Key('login-identifier')), findsNothing);
   });
 
   testWidgets('Member sees Beranda & jobs after login; salaries hidden', (
@@ -408,7 +411,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kirim Lamaran Sekarang'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('apply-sheet-next')));
+    await tester.tap(find.byKey(const Key('apply-step1-next')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('apply-confirm-check')));
     await tester.pump();
@@ -495,7 +498,8 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await _logoutAlumni(tester);
-    expect(find.text('Anda belum masuk'), findsOneWidget);
+    expect(find.text('Kabar Pasukan'), findsWidgets);
+    expect(find.byKey(const Key('login-identifier')), findsNothing);
   });
 
   testWidgets('Feed: member likes, posts and comments', (tester) async {
@@ -1058,7 +1062,7 @@ void main() {
     expect(find.text('PT Musim Mas · 2 posisi'), findsOneWidget);
   });
 
-  test('Staff and admin can restrict or block non-admin accounts', () {
+  test('Staff and admin can restrict or block non-admin accounts', () async {
     final store = PortalStore();
     final staff = store.userById('u-staff')!;
     final admin = store.userById('u-admin')!;
@@ -1067,20 +1071,20 @@ void main() {
 
     // Anggota biasa tidak bisa membatasi akun.
     store.signIn(sari);
-    store.setAccountStatus(andi.id, AccountStatus.restricted);
+    await store.setAccountStatus(andi.id, AccountStatus.restricted);
     expect(store.userById(andi.id)!.status, AccountStatus.active);
 
     // Staff bisa membatasi anggota, tetapi tidak bisa membatasi admin.
     store.signIn(staff);
-    store.setAccountStatus(andi.id, AccountStatus.restricted);
+    await store.setAccountStatus(andi.id, AccountStatus.restricted);
     expect(store.userById(andi.id)!.status, AccountStatus.restricted);
-    store.setAccountStatus(admin.id, AccountStatus.restricted);
+    await store.setAccountStatus(admin.id, AccountStatus.restricted);
     expect(store.userById(admin.id)!.status, AccountStatus.active);
 
     store.signIn(admin);
-    store.setAccountStatus(andi.id, AccountStatus.active);
+    await store.setAccountStatus(andi.id, AccountStatus.active);
     expect(store.userById(andi.id)!.status, AccountStatus.active);
-    store.setAccountStatus(andi.id, AccountStatus.restricted);
+    await store.setAccountStatus(andi.id, AccountStatus.restricted);
 
     store.signIn(store.userById(andi.id)!);
     expect(store.currentUser!.canParticipate, isFalse);
@@ -1088,7 +1092,7 @@ void main() {
 
     // Akun diblokir tidak tampil di pencarian publik.
     store.signIn(admin);
-    store.setAccountStatus(andi.id, AccountStatus.banned);
+    await store.setAccountStatus(andi.id, AccountStatus.banned);
     expect(store.searchMembers('andi'), isEmpty);
     store.dispose();
   });
@@ -1189,27 +1193,27 @@ void main() {
     },
   );
 
-  test('Staff and admin can give or revoke staff role, not admin', () {
+  test('Staff and admin can give or revoke staff role, not admin', () async {
     final store = PortalStore();
     final andi = store.userById('u-andi')!;
 
     store.signIn(store.userById('u-andi')!);
-    store.updateUser(andi.copyWith(role: UserRole.admin));
+    await store.updateUser(andi.copyWith(role: UserRole.admin));
     expect(store.userById(andi.id)!.role, UserRole.anggota);
 
     store.signIn(store.userById('u-staff')!);
-    store.setRole(andi.id, UserRole.staff);
+    await store.setRole(andi.id, UserRole.staff);
     expect(store.userById(andi.id)!.role, UserRole.staff);
-    store.setRole('u-admin', UserRole.anggota);
+    await store.setRole('u-admin', UserRole.anggota);
     expect(store.userById('u-admin')!.role, UserRole.admin);
 
     store.signIn(store.userById('u-admin')!);
-    store.setRole(andi.id, UserRole.anggota);
+    await store.setRole(andi.id, UserRole.anggota);
     expect(store.userById(andi.id)!.role, UserRole.anggota);
-    store.setRole(andi.id, UserRole.staff);
+    await store.setRole(andi.id, UserRole.staff);
     expect(store.userById(andi.id)!.role, UserRole.staff);
     // Admin tidak bisa mengubah perannya sendiri.
-    store.setRole('u-admin', UserRole.anggota);
+    await store.setRole('u-admin', UserRole.anggota);
     expect(store.userById('u-admin')!.role, UserRole.admin);
 
     store.signIn(store.userById(andi.id)!);
@@ -1784,10 +1788,8 @@ void main() {
 
     // Kata sandi baru dipakai untuk login berikutnya.
     store.signOut();
-    tester
-        .state<NavigatorState>(find.byType(Navigator).first)
-        .popUntil((route) => route.isFirst);
     await tester.pumpAndSettle();
+    await _openLogin(tester);
     await _submitPasswordLogin(tester, password: 'SandiBaru123');
     expect(store.currentUser?.id, 'u-andi');
   });

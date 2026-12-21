@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:typed_data';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -896,6 +895,8 @@ void main() {
     await tester.pump();
     expect(find.text('Memuat data PAMAS…'), findsNothing);
     expect(store.posts, hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    store.dispose();
   });
 }
 

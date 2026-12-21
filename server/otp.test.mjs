@@ -437,11 +437,11 @@ test('user & role: login satu pintu (sandi + OTP WA), register, admin ubah role 
       assert.equal(res.status, 201);
       res = await fetch(`${url}/api/portal`, { headers: { authorization: `Bearer ${sariToken}` } });
       assert.equal((await res.json()).jobs.some((j) => j.title === 'Frontend Flutter Engineer'), true);
-      // Pengunjung tanpa login hanya mendapat jumlah, bukan isi portal.
+      // Pengunjung tanpa login menerima kabar publik Beranda, bukan lowongan/PT/pelatihan.
       res = await fetch(`${url}/api/portal`);
       const anon = await res.json();
       assert.deepEqual(anon.jobs, []);
-      assert.deepEqual(anon.posts, []);
+      assert.ok(Array.isArray(anon.posts) && anon.posts.length >= 1);
       assert.deepEqual(anon.companies, []);
       assert.deepEqual(anon.trainings, []);
       assert.ok(anon.stats.jobs >= 1);
@@ -930,7 +930,9 @@ test('file data akun hanya bisa dibaca pemiliknya (0600)', async () => {
   const dataFile = join(mkdtempSync(join(tmpdir(), 'pamas-perm-')), 'users.json');
   const store = new UserStore({ dataFile, initialUsers: DEMO_USERS });
   store.issueSession('u-andi');
-  assert.equal(statSync(dataFile).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') {
+    assert.equal(statSync(dataFile).mode & 0o777, 0o600);
+  }
 });
 
 test('hapus akun: butuh konfirmasi + OTP WA tanpa minta kata sandi untuk hapus sendiri maupun oleh admin', async () => {

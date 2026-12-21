@@ -260,7 +260,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final viewport = MediaQuery.sizeOf(context);
-    final isCompact = viewport.width < 500 || viewport.height < 750;
+    final isDesktop = viewport.width >= 900;
+    final isCompact = !isDesktop && (viewport.width < 500 || viewport.height < 750);
     return Scaffold(
       backgroundColor: const Color(0xFFFDF8F7),
       body: Stack(
@@ -319,173 +320,23 @@ class _LoginScreenState extends State<LoginScreen> {
             child: LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
-                  isCompact ? 22 : 44,
-                  isCompact ? 18 : 24,
-                  isCompact ? 22 : 44,
-                  isCompact ? 34 : 32,
+                  isDesktop ? 48 : (isCompact ? 22 : 40),
+                  isCompact ? 12 : 28,
+                  isDesktop ? 48 : (isCompact ? 22 : 40),
+                  isCompact ? 16 : 36,
                 ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight - (isCompact ? 52 : 56),
+                    minHeight: constraints.maxHeight - (isCompact ? 28 : 64),
                   ),
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 520),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildHeader(context),
-                          SizedBox(height: isCompact ? 28 : 44),
-                          if (widget.reason != null) ...[
-                            _buildReasonBanner(widget.reason!),
-                            const SizedBox(height: 18),
-                          ],
-                          Row(
-                            children: [
-                              Container(
-                                width: isCompact ? 7 : 8,
-                                height: isCompact ? 7 : 8,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF960920),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              SizedBox(width: isCompact ? 8 : 10),
-                              const Text(
-                                'Portal karier PAMAS',
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF3F4654),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: isCompact ? 10 : 12),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(
-                                child: RichText(
-                                  text: TextSpan(
-                                    style: headingStyle(
-                                      isCompact ? 33 : 42,
-                                      color: const Color(0xFF141821),
-                                    ),
-                                    children: const [
-                                      TextSpan(text: 'Masuk ke\nportal PAMAS'),
-                                      TextSpan(
-                                        text: '.',
-                                        style: TextStyle(
-                                          color: Color(0xFF960920),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              SizedBox(
-                                width: isCompact ? 88 : 106,
-                                height: isCompact ? 88 : 106,
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    Container(
-                                      width: isCompact ? 78 : 94,
-                                      height: isCompact ? 70 : 84,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF6D9DE),
-                                        borderRadius: BorderRadius.circular(42),
-                                        boxShadow: const [
-                                          BoxShadow(
-                                            color: Color(0x33E9B8C2),
-                                            blurRadius: 14,
-                                            spreadRadius: 3,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    MascotSprite(
-                                      action: _submittingPassword
-                                          ? MascotAction.pleaseWait
-                                          : MascotAction.selamatDatang,
-                                      size: isCompact ? 72 : 90,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: isCompact ? 10 : 14),
-                          Text(
-                            'Masuk dengan email atau nomor WhatsApp dan kata '
-                            'sandi, lalu verifikasi dengan kode OTP yang dikirim '
-                            'lewat WhatsApp.',
-                            style: bodyMutedStyle(
-                              size: isCompact ? 13 : 15,
-                              color: const Color(0xFF667085),
-                            ),
-                          ),
-                          SizedBox(height: isCompact ? 20 : 28),
-                          Container(
-                            padding: EdgeInsets.fromLTRB(
-                              isCompact ? 18 : 24,
-                              isCompact ? 20 : 24,
-                              isCompact ? 18 : 24,
-                              isCompact ? 18 : 22,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(22),
-                              border: Border.all(
-                                color: const Color(0xFFF0E3E5),
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x145A1020),
-                                  blurRadius: 24,
-                                  offset: Offset(0, 10),
-                                ),
-                              ],
-                            ),
-                            child: _buildPasswordForm(),
-                          ),
-                          const SizedBox(height: 16),
-                          Center(
-                            child: TextButton(
-                              key: const Key('open-register'),
-                              onPressed: _openRegister,
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8,
-                                ),
-                                foregroundColor: AppColors.textSecondary,
-                              ),
-                              child: const Text.rich(
-                                TextSpan(
-                                  text: 'Belum punya akun? ',
-                                  style: TextStyle(
-                                    color: Color(0xFF4B5563),
-                                    fontSize: 15,
-                                  ),
-                                  children: [
-                                    TextSpan(
-                                      text: 'Daftar',
-                                      style: TextStyle(
-                                        color: Color(0xFF960920),
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                      constraints: BoxConstraints(
+                        maxWidth: isDesktop ? 1080 : 520,
                       ),
+                      child: isDesktop
+                          ? _buildDesktopLayout(context)
+                          : _buildMobileLayout(context, isCompact),
                     ),
                   ),
                 ),
@@ -497,10 +348,357 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildDesktopLayout(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHeader(context, largeLogo: true),
+        const SizedBox(height: 36),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              flex: 6,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF960920),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Text(
+                        'Portal karier PAMAS',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF3F4654),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text.rich(
+                    TextSpan(
+                      style: headingStyle(
+                        48,
+                        color: const Color(0xFF141821),
+                      ),
+                      children: const [
+                        TextSpan(text: 'Masuk ke\nportal PAMAS'),
+                        TextSpan(
+                          text: '.',
+                          style: TextStyle(color: Color(0xFF960920)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Text(
+                      'Masuk dengan email atau nomor WhatsApp dan kata sandi, '
+                      'lalu verifikasi kode OTP yang dikirim lewat WhatsApp.',
+                      style: bodyMutedStyle(
+                        size: 15.5,
+                        color: const Color(0xFF525E70),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.88),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: const Color(0xFFF0DDE0)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x0E5A1020),
+                          blurRadius: 24,
+                          offset: Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 176,
+                          height: 176,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF1F3),
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: const Color(0xFFF6D4DA)),
+                          ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              const Positioned(
+                                top: 10,
+                                right: 10,
+                                child: PamasLogoEmblem(size: 30),
+                              ),
+                              MascotSprite(
+                                action: _submittingPassword
+                                    ? MascotAction.pleaseWait
+                                    : MascotAction.selamatDatang,
+                                size: 156,
+                                cycleDuration: const Duration(
+                                  milliseconds: 1750,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 22),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _DesktopHighlightRow(
+                                icon: Icons.work_outline_rounded,
+                                title: 'Lowongan Mitra Resmi',
+                                subtitle: 'Akses lowongan terkurasi langsung dari perusahaan mitra PAMAS.',
+                              ),
+                              SizedBox(height: 14),
+                              _DesktopHighlightRow(
+                                icon: Icons.forum_outlined,
+                                title: 'Kabar & Jejaring Alumni',
+                                subtitle: 'Terhubung dengan sesama mahasiswa dan alumni lintas kampus.',
+                              ),
+                              SizedBox(height: 14),
+                              _DesktopHighlightRow(
+                                icon: Icons.verified_user_outlined,
+                                title: 'Verifikasi WhatsApp OTP',
+                                subtitle: 'Login aman dua langkah serta progres lamaran transparan.',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 48),
+            SizedBox(
+              width: 440,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.reason != null) ...[
+                    _buildReasonBanner(widget.reason!),
+                    const SizedBox(height: 16),
+                  ],
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: const Color(0xFFF0E3E5)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x145A1020),
+                          blurRadius: 28,
+                          offset: Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Masuk Anggota',
+                          style: headingStyle(22, color: const Color(0xFF141821)),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Masukkan email/WhatsApp dan kata sandi akun PAMAS.',
+                          style: bodyMutedStyle(
+                            size: 13.5,
+                            color: const Color(0xFF667085),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        _buildPasswordForm(),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildRegisterLink(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMobileLayout(BuildContext context, bool isCompact) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildHeader(context),
+        SizedBox(height: isCompact ? 12 : 36),
+        if (widget.reason != null) ...[
+          _buildReasonBanner(widget.reason!),
+          const SizedBox(height: 18),
+        ],
+        Row(
+          children: [
+            Container(
+              width: isCompact ? 7 : 8,
+              height: isCompact ? 7 : 8,
+              decoration: const BoxDecoration(
+                color: Color(0xFF960920),
+                shape: BoxShape.circle,
+              ),
+            ),
+            SizedBox(width: isCompact ? 8 : 10),
+            const Text(
+              'Portal karier PAMAS',
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF3F4654),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: isCompact ? 10 : 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  style: headingStyle(
+                    isCompact ? 33 : 42,
+                    color: const Color(0xFF141821),
+                  ),
+                  children: const [
+                    TextSpan(text: 'Masuk ke\nportal PAMAS'),
+                    TextSpan(
+                      text: '.',
+                      style: TextStyle(color: Color(0xFF960920)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: isCompact ? 92 : 114,
+              height: isCompact ? 92 : 114,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Container(
+                    width: isCompact ? 82 : 102,
+                    height: isCompact ? 74 : 92,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF6D9DE),
+                      borderRadius: BorderRadius.circular(46),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x33E9B8C2),
+                          blurRadius: 14,
+                          spreadRadius: 3,
+                        ),
+                      ],
+                    ),
+                  ),
+                  MascotSprite(
+                    action: _submittingPassword
+                        ? MascotAction.pleaseWait
+                        : MascotAction.selamatDatang,
+                    size: isCompact ? 78 : 100,
+                    cycleDuration: const Duration(milliseconds: 1650),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: isCompact ? 10 : 14),
+        Text(
+          'Masuk dengan email atau nomor WhatsApp dan kata sandi, lalu '
+          'verifikasi dengan kode OTP yang dikirim lewat WhatsApp.',
+          style: bodyMutedStyle(
+            size: isCompact ? 13 : 15,
+            color: const Color(0xFF667085),
+          ),
+        ),
+        SizedBox(height: isCompact ? 12 : 26),
+        Container(
+          padding: EdgeInsets.fromLTRB(
+            isCompact ? 18 : 24,
+            isCompact ? 16 : 24,
+            isCompact ? 18 : 24,
+            isCompact ? 14 : 22,
+          ),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: const Color(0xFFF0E3E5)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x145A1020),
+                blurRadius: 24,
+                offset: Offset(0, 10),
+              ),
+            ],
+          ),
+          child: _buildPasswordForm(),
+        ),
+        const SizedBox(height: 10),
+        _buildRegisterLink(),
+      ],
+    );
+  }
+
+  Widget _buildRegisterLink() {
+    return Center(
+      child: TextButton(
+        key: const Key('open-register'),
+        onPressed: _openRegister,
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          foregroundColor: AppColors.textSecondary,
+        ),
+        child: const Text.rich(
+          TextSpan(
+            text: 'Belum punya akun? ',
+            style: TextStyle(color: Color(0xFF4B5563), fontSize: 15),
+            children: [
+              TextSpan(
+                text: 'Daftar',
+                style: TextStyle(
+                  color: Color(0xFF960920),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, {bool largeLogo = false}) {
     return Row(
       children: [
-        const Expanded(child: PamasBrandMark()),
+        Expanded(child: PamasBrandMark(emblemSize: largeLogo ? 54 : null)),
         const SizedBox(width: 8),
         if (Navigator.of(context).canPop())
           Container(
@@ -1291,6 +1489,61 @@ class GuestPrompt extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DesktopHighlightRow extends StatelessWidget {
+  const _DesktopHighlightRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: AppColors.brandSoft,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 19, color: AppColors.brand),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF141821),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  height: 1.35,
+                  color: Color(0xFF667085),
                 ),
               ),
             ],
