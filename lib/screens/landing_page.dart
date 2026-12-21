@@ -108,11 +108,11 @@ class _LandingPageState extends State<LandingPage> {
     }
   }
 
-  /// Semua isi portal khusus anggota: setiap ajakan masuk membuka layar
-  /// login, lalu aplikasi otomatis pindah ke portal setelah sesi terisi.
+  /// Pengunjung dapat membuka Beranda & UMKM sebagai tamu; fitur lain
+  /// tetap khusus anggota dan membuka layar login.
   Future<void> _signIn() => openLoginScreen(context);
 
-  void _enter() => _signIn();
+  void _enter() => widget.onEnter(PortalEntry.beranda);
 
   void _openAbout() {
     Navigator.of(
@@ -820,8 +820,8 @@ class _HeroCopy extends StatelessWidget {
           child: Text(
             'Lowongan kerja diunggah langsung oleh admin dari perusahaan '
             'mitra, disertai ruang berbagi kabar sesama alumni dan '
-            'mahasiswa. Daftar lowongan hanya bisa dilihat setelah masuk '
-            'sebagai anggota.',
+            'mahasiswa. Beranda kabar dan UMKM dapat dilihat langsung, '
+            'sedangkan lowongan dan fitur anggota terkunci sebelum masuk.',
             style: _t(compact ? 15 : 17.5, c: _slate, h: 1.6),
           ),
         ),

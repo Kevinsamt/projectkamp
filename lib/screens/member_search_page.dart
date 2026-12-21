@@ -62,7 +62,7 @@ class _MemberSearchPageState extends State<MemberSearchPage> {
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
-    if (!store.seedDemo && store.currentUser == null) {
+    if (store.currentUser == null) {
       return Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
@@ -70,37 +70,10 @@ class _MemberSearchPageState extends State<MemberSearchPage> {
           surfaceTintColor: Colors.transparent,
           title: Text('Cari anggota', style: headingStyle(18)),
         ),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.lock_outline_rounded,
-                  size: 38,
-                  color: AppColors.textMuted,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Masuk untuk mencari anggota PAMAS',
-                  textAlign: TextAlign.center,
-                  style: headingStyle(16),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Direktori anggota hanya tersedia bagi anggota PAMAS yang sudah masuk.',
-                  textAlign: TextAlign.center,
-                  style: bodyMutedStyle(size: 13),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => openLoginScreen(context),
-                  child: const Text('Masuk / Daftar'),
-                ),
-              ],
-            ),
-          ),
+        body: const _MemberLockedBody(
+          title: 'Masuk untuk mencari anggota PAMAS',
+          message:
+              'Direktori anggota hanya tersedia bagi anggota PAMAS yang sudah masuk.',
         ),
       );
     }
@@ -200,6 +173,21 @@ class MemberProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = PortalScope.of(context);
+    if (store.currentUser == null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          backgroundColor: AppColors.surface,
+          surfaceTintColor: Colors.transparent,
+          title: Text('Profil Anggota', style: headingStyle(18)),
+        ),
+        body: const _MemberLockedBody(
+          title: 'Masuk untuk melihat profil anggota',
+          message:
+              'Profil anggota hanya dapat dilihat setelah masuk sebagai anggota PAMAS.',
+        ),
+      );
+    }
     // Staff/admin boleh melihat info anggota mana pun (mis. dari inbox CS),
     // termasuk yang tak tampil di pencarian publik.
     final isMod = store.currentUser?.canModerate ?? false;
@@ -289,6 +277,45 @@ class MemberProfilePage extends StatelessWidget {
                 ],
               ],
             ),
+    );
+  }
+}
+
+class _MemberLockedBody extends StatelessWidget {
+  const _MemberLockedBody({required this.title, required this.message});
+
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.lock_outline_rounded,
+              size: 38,
+              color: AppColors.textMuted,
+            ),
+            const SizedBox(height: 12),
+            Text(title, textAlign: TextAlign.center, style: headingStyle(16)),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: bodyMutedStyle(size: 13),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => openLoginScreen(context),
+              child: const Text('Masuk / Daftar'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

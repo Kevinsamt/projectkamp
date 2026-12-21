@@ -391,13 +391,13 @@ class _DesktopProfileSidebar extends StatelessWidget {
               const SizedBox(height: 10),
               _SidebarStatRow(
                 label: 'Lowongan aktif',
-                value: '${store.jobs.length}',
+                value: '${store.publicJobCount}',
                 onTap: () => onNavigateTab(1),
               ),
               const SizedBox(height: 8),
               _SidebarStatRow(
                 label: 'Kabar Pasukan',
-                value: '${store.posts.length}',
+                value: '${store.publicPostCount}',
               ),
             ],
           ),

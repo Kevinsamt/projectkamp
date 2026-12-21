@@ -94,6 +94,7 @@ class _RootView extends StatefulWidget {
 class _RootViewState extends State<_RootView> {
   /// Tab portal yang dipilih dari halaman informasi sebelum login.
   PortalEntry _entry = PortalEntry.beranda;
+  bool _guestEntered = false;
   late String? _moderatorId = _currentModeratorId();
   late bool _signedIn = widget.store.currentUser != null;
   late bool _loadingData = widget.store.isLoadingSessionData;
@@ -142,7 +143,10 @@ class _RootViewState extends State<_RootView> {
         _signedIn = signedIn;
         _loadingData = loadingData;
         _awaiting = awaiting;
-        if (!signedIn) _entry = PortalEntry.beranda;
+        if (!signedIn) {
+          _entry = PortalEntry.beranda;
+          _guestEntered = false;
+        }
       });
       if (rootChanged) {
         Navigator.maybeOf(context)?.popUntil((route) => route.isFirst);
@@ -175,12 +179,15 @@ class _RootViewState extends State<_RootView> {
     if (modId != null) {
       return AdminShell(key: ValueKey(modId), onLogout: widget.store.signOut);
     }
-    // Web menampilkan halaman informasi sebelum login; aplikasi HP/APK
-    // langsung membuka Beranda tanpa layar login di depan.
-    if (!_signedIn && widget.showLanding) {
+    // Web menampilkan halaman informasi sebelum login; pengunjung dapat membuka
+    // Beranda & UMKM, sementara fitur lain tetap terkunci hingga masuk.
+    if (!_signedIn && widget.showLanding && !_guestEntered) {
       return LandingPage(
         key: const ValueKey('landing'),
-        onEnter: (entry) => setState(() => _entry = entry),
+        onEnter: (entry) => setState(() {
+          _entry = entry;
+          _guestEntered = true;
+        }),
       );
     }
     return PortalShell(

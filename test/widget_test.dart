@@ -203,11 +203,28 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Semua fitur khusus anggota: tombol "Buka Beranda" membuka login.
+    // Di web: tombol "Buka Beranda" membuka Beranda & UMKM; fitur lain terkunci.
     await tester.tap(find.byKey(const Key('landing-enter')));
+    await tester.pumpAndSettle();
+    expect(find.text('Kabar Pasukan'), findsWidgets);
+    expect(find.byKey(const Key('top-bar-info')), findsOneWidget);
+
+    // Tab UMKM terbuka tanpa login.
+    await tester.tap(find.byKey(const Key('quick-nav-umkm')));
+    await tester.pumpAndSettle();
+    expect(find.text('Etalase UMKM Segera Hadir'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Lowongan & Pelatihan tetap terkunci sebelum login.
+    await tester.tap(find.text('Lowongan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Anda belum masuk'), findsOneWidget);
+    await tester.tap(find.text('Masuk / Daftar'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login-identifier')), findsOneWidget);
     await _submitPasswordLogin(tester);
+    await _goToBeranda(tester);
     expect(find.byKey(const Key('notification-bell')), findsOneWidget);
     expect(find.byKey(const Key('top-bar-info')), findsOneWidget);
 
