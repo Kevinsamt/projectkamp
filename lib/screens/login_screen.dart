@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/otp_verification_page.dart';
@@ -261,86 +259,139 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final viewport = MediaQuery.sizeOf(context);
     final isDesktop = viewport.width >= 900;
-    final isCompact = !isDesktop && (viewport.width < 500 || viewport.height < 750);
+    if (isDesktop) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 5, child: _buildDesktopBrandPanel(context)),
+            Expanded(flex: 6, child: _buildDesktopFormPanel(context)),
+          ],
+        ),
+      );
+    }
+
+    final isCompact = viewport.width < 500 || viewport.height < 750;
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F7),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFFFFFFFF),
-                  Color(0xFFFDF6F6),
-                  Color(0xFFF7E5E8),
-                ],
-                stops: [0.0, 0.55, 1.0],
-              ),
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              isCompact ? 20 : 32,
+              isCompact ? 12 : 24,
+              isCompact ? 20 : 32,
+              isCompact ? 16 : 28,
             ),
-          ),
-          // Soft right-side blush wash matching the screenshot.
-          Positioned(
-            top: -viewport.height * 0.06,
-            right: -viewport.width * 0.18,
-            width: viewport.width * 0.85,
-            height: viewport.height * 0.65,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0.45, -0.35),
-                  radius: 0.9,
-                  colors: [
-                    const Color(0xFFD98795).withValues(alpha: 0.34),
-                    const Color(0xFFF3CDD4).withValues(alpha: 0.16),
-                    Colors.transparent,
-                  ],
-                  stops: const [0.0, 0.52, 1.0],
-                ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: constraints.maxHeight - (isCompact ? 28 : 52),
               ),
-            ),
-          ),
-          Positioned(
-            top: 0,
-            right: 0,
-            width: viewport.width * (isCompact ? 0.72 : 0.58),
-            height: viewport.height * (isCompact ? 0.44 : 0.48),
-            child: CustomPaint(painter: _LoginHeaderBatikPainter()),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: isCompact ? 175 : 220,
-            child: CustomPaint(painter: _LoginFooterBatikPainter()),
-          ),
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  isDesktop ? 48 : (isCompact ? 22 : 40),
-                  isCompact ? 12 : 28,
-                  isDesktop ? 48 : (isCompact ? 22 : 40),
-                  isCompact ? 16 : 36,
-                ),
+              child: Center(
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight - (isCompact ? 28 : 64),
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: _buildMobileLayout(context, isCompact),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopBrandPanel(BuildContext context) {
+    final store = PortalScope.of(context);
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.brandDark,
+        border: Border(
+          top: BorderSide(color: AppColors.brand, width: 4),
+          right: BorderSide(color: Color(0xFF5E000C)),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(44, 34, 44, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const PamasBrandMark(onDark: true, emblemSize: 52),
+          const Spacer(),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 168,
+                height: 168,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.16),
                   ),
+                ),
+                child: Transform.translate(
+                  offset: const Offset(0, -10),
                   child: Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: isDesktop ? 1080 : 520,
-                      ),
-                      child: isDesktop
-                          ? _buildDesktopLayout(context)
-                          : _buildMobileLayout(context, isCompact),
+                    child: MascotSprite(
+                      action: _submittingPassword
+                          ? MascotAction.pleaseWait
+                          : MascotAction.selamatDatang,
+                      size: 166,
+                      cycleDuration: const Duration(milliseconds: 1750),
                     ),
                   ),
                 ),
               ),
+              const SizedBox(width: 24),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.14),
+                  ),
+                ),
+                child: const PamasLogoEmblem(size: 64, onDark: true),
+              ),
+            ],
+          ),
+          const SizedBox(height: 30),
+          Text(
+            'Portal resmi alumni\ndan mahasiswa PAMAS.',
+            style: headingStyle(36, color: Colors.white),
+          ),
+          const SizedBox(height: 12),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: const Text(
+              'Akses lowongan resmi dari perusahaan mitra, kabar terbaru sesama '
+              'anggota, dan pelatihan karier dalam satu pintu terverifikasi.',
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.55,
+                color: Color(0xFFFFD8DE),
+              ),
+            ),
+          ),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.only(top: 18),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+              ),
+            ),
+            child: Wrap(
+              spacing: 28,
+              runSpacing: 12,
+              children: [
+                _BrandStat('${store.publicJobCount}', 'Lowongan aktif'),
+                _BrandStat('${store.publicPostCount}', 'Kabar Pasukan'),
+                const _BrandStat('OTP WA', 'Verifikasi 2 langkah'),
+              ],
             ),
           ),
         ],
@@ -348,198 +399,70 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildDesktopLayout(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _buildHeader(context, largeLogo: true),
-        const SizedBox(height: 36),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              flex: 6,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 9,
-                        height: 9,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF960920),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      const Text(
-                        'Portal karier PAMAS',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF3F4654),
-                        ),
-                      ),
+  Widget _buildDesktopFormPanel(BuildContext context) {
+    final canPop = Navigator.of(context).canPop();
+    return SafeArea(
+      child: Stack(
+        children: [
+          Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.reason != null) ...[
+                      _buildReasonBanner(widget.reason!),
+                      const SizedBox(height: 16),
                     ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text.rich(
-                    TextSpan(
-                      style: headingStyle(
-                        48,
-                        color: const Color(0xFF141821),
+                    Container(
+                      padding: const EdgeInsets.all(32),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.border),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x0A0F172A),
+                            blurRadius: 20,
+                            offset: Offset(0, 8),
+                          ),
+                        ],
                       ),
-                      children: const [
-                        TextSpan(text: 'Masuk ke\nportal PAMAS'),
-                        TextSpan(
-                          text: '.',
-                          style: TextStyle(color: Color(0xFF960920)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: Text(
-                      'Masuk dengan email atau nomor WhatsApp dan kata sandi, '
-                      'lalu verifikasi kode OTP yang dikirim lewat WhatsApp.',
-                      style: bodyMutedStyle(
-                        size: 15.5,
-                        color: const Color(0xFF525E70),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Masuk Anggota',
+                            style: headingStyle(24, color: AppColors.textPrimary),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Masukkan email atau nomor WhatsApp dan kata sandi akun PAMAS.',
+                            style: bodyMutedStyle(size: 13.5),
+                          ),
+                          const SizedBox(height: 24),
+                          _buildPasswordForm(),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 28),
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.88),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: const Color(0xFFF0DDE0)),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x0E5A1020),
-                          blurRadius: 24,
-                          offset: Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 176,
-                          height: 176,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF1F3),
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: const Color(0xFFF6D4DA)),
-                          ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              const Positioned(
-                                top: 10,
-                                right: 10,
-                                child: PamasLogoEmblem(size: 30),
-                              ),
-                              MascotSprite(
-                                action: _submittingPassword
-                                    ? MascotAction.pleaseWait
-                                    : MascotAction.selamatDatang,
-                                size: 156,
-                                cycleDuration: const Duration(
-                                  milliseconds: 1750,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 22),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _DesktopHighlightRow(
-                                icon: Icons.work_outline_rounded,
-                                title: 'Lowongan Mitra Resmi',
-                                subtitle: 'Akses lowongan terkurasi langsung dari perusahaan mitra PAMAS.',
-                              ),
-                              SizedBox(height: 14),
-                              _DesktopHighlightRow(
-                                icon: Icons.forum_outlined,
-                                title: 'Kabar & Jejaring Alumni',
-                                subtitle: 'Terhubung dengan sesama mahasiswa dan alumni lintas kampus.',
-                              ),
-                              SizedBox(height: 14),
-                              _DesktopHighlightRow(
-                                icon: Icons.verified_user_outlined,
-                                title: 'Verifikasi WhatsApp OTP',
-                                subtitle: 'Login aman dua langkah serta progres lamaran transparan.',
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 48),
-            SizedBox(
-              width: 440,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.reason != null) ...[
-                    _buildReasonBanner(widget.reason!),
                     const SizedBox(height: 16),
+                    _buildRegisterLink(),
                   ],
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: const Color(0xFFF0E3E5)),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x145A1020),
-                          blurRadius: 28,
-                          offset: Offset(0, 12),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Masuk Anggota',
-                          style: headingStyle(22, color: const Color(0xFF141821)),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Masukkan email/WhatsApp dan kata sandi akun PAMAS.',
-                          style: bodyMutedStyle(
-                            size: 13.5,
-                            color: const Color(0xFF667085),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        _buildPasswordForm(),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildRegisterLink(),
-                ],
+                ),
               ),
             ),
-          ],
-        ),
-      ],
+          ),
+          if (canPop)
+            Positioned(
+              top: 16,
+              right: 20,
+              child: _CloseButton(onTap: () => Navigator.of(context).pop()),
+            ),
+        ],
+      ),
     );
   }
 
@@ -548,115 +471,78 @@ class _LoginScreenState extends State<LoginScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildHeader(context),
-        SizedBox(height: isCompact ? 12 : 36),
+        SizedBox(height: isCompact ? 14 : 26),
         if (widget.reason != null) ...[
           _buildReasonBanner(widget.reason!),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
         ],
-        Row(
-          children: [
-            Container(
-              width: isCompact ? 7 : 8,
-              height: isCompact ? 7 : 8,
-              decoration: const BoxDecoration(
-                color: Color(0xFF960920),
-                shape: BoxShape.circle,
-              ),
-            ),
-            SizedBox(width: isCompact ? 8 : 10),
-            const Text(
-              'Portal karier PAMAS',
-              style: TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF3F4654),
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: isCompact ? 10 : 12),
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
-              child: Text.rich(
-                TextSpan(
-                  style: headingStyle(
-                    isCompact ? 33 : 42,
-                    color: const Color(0xFF141821),
-                  ),
-                  children: const [
-                    TextSpan(text: 'Masuk ke\nportal PAMAS'),
-                    TextSpan(
-                      text: '.',
-                      style: TextStyle(color: Color(0xFF960920)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: isCompact ? 92 : 114,
-              height: isCompact ? 92 : 114,
-              child: Stack(
-                alignment: Alignment.center,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: isCompact ? 82 : 102,
-                    height: isCompact ? 74 : 92,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF6D9DE),
-                      borderRadius: BorderRadius.circular(46),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x33E9B8C2),
-                          blurRadius: 14,
-                          spreadRadius: 3,
+                  Text.rich(
+                    TextSpan(
+                      style: headingStyle(
+                        isCompact ? 28 : 34,
+                        color: AppColors.textPrimary,
+                      ),
+                      children: const [
+                        TextSpan(text: 'Masuk ke\nportal PAMAS'),
+                        TextSpan(
+                          text: '.',
+                          style: TextStyle(color: AppColors.brand),
                         ),
                       ],
                     ),
                   ),
-                  MascotSprite(
-                    action: _submittingPassword
-                        ? MascotAction.pleaseWait
-                        : MascotAction.selamatDatang,
-                    size: isCompact ? 78 : 100,
-                    cycleDuration: const Duration(milliseconds: 1650),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Email/WhatsApp, kata sandi, lalu OTP WhatsApp.',
+                    style: bodyMutedStyle(size: isCompact ? 12.5 : 14),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 12),
+            Container(
+              width: isCompact ? 80 : 96,
+              height: isCompact ? 80 : 96,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Transform.translate(
+                offset: Offset(0, isCompact ? -5 : -6),
+                child: Center(
+                  child: MascotSprite(
+                    action: _submittingPassword
+                        ? MascotAction.pleaseWait
+                        : MascotAction.selamatDatang,
+                    size: isCompact ? 78 : 94,
+                    cycleDuration: const Duration(milliseconds: 1650),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
-        SizedBox(height: isCompact ? 10 : 14),
-        Text(
-          'Masuk dengan email atau nomor WhatsApp dan kata sandi, lalu '
-          'verifikasi dengan kode OTP yang dikirim lewat WhatsApp.',
-          style: bodyMutedStyle(
-            size: isCompact ? 13 : 15,
-            color: const Color(0xFF667085),
-          ),
-        ),
-        SizedBox(height: isCompact ? 12 : 26),
+        SizedBox(height: isCompact ? 14 : 22),
         Container(
           padding: EdgeInsets.fromLTRB(
             isCompact ? 18 : 24,
-            isCompact ? 16 : 24,
+            isCompact ? 18 : 24,
             isCompact ? 18 : 24,
             isCompact ? 14 : 22,
           ),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFF0E3E5)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x145A1020),
-                blurRadius: 24,
-                offset: Offset(0, 10),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
           ),
           child: _buildPasswordForm(),
         ),
@@ -678,14 +564,14 @@ class _LoginScreenState extends State<LoginScreen> {
         child: const Text.rich(
           TextSpan(
             text: 'Belum punya akun? ',
-            style: TextStyle(color: Color(0xFF4B5563), fontSize: 15),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 14.5),
             children: [
               TextSpan(
                 text: 'Daftar',
                 style: TextStyle(
-                  color: Color(0xFF960920),
+                  color: AppColors.brand,
                   fontWeight: FontWeight.w800,
-                  fontSize: 15,
+                  fontSize: 14.5,
                 ),
               ),
             ],
@@ -695,37 +581,13 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, {bool largeLogo = false}) {
+  Widget _buildHeader(BuildContext context) {
     return Row(
       children: [
-        Expanded(child: PamasBrandMark(emblemSize: largeLogo ? 54 : null)),
+        const Expanded(child: PamasBrandMark()),
         const SizedBox(width: 8),
         if (Navigator.of(context).canPop())
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.82),
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFF0DFE2)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x140F172A),
-                  blurRadius: 10,
-                  offset: Offset(0, 3),
-                ),
-              ],
-            ),
-            child: IconButton(
-              tooltip: 'Tutup',
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(
-                Icons.close_rounded,
-                color: AppColors.brand,
-                size: 21,
-              ),
-            ),
-          ),
+          _CloseButton(onTap: () => Navigator.of(context).pop()),
       ],
     );
   }
@@ -890,283 +752,66 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-class _LoginHeaderBatikPainter extends CustomPainter {
+class _CloseButton extends StatelessWidget {
+  const _CloseButton({required this.onTap});
+
+  final VoidCallback onTap;
+
   @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    final dark = Paint()..color = const Color(0xFF8E0B20);
-    final midRibbon = Paint()..color = const Color(0xFFB54153);
-    final softWave = Paint()
-      ..color = const Color(0xFFE7B6BF).withValues(alpha: 0.55);
-    final batikLine = Paint()
-      ..color = const Color(0xFFFBF0F2).withValues(alpha: 0.65)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round;
-    final batikFill = Paint()
-      ..color = const Color(0xFFFDF3F5).withValues(alpha: 0.22);
-    final dotPaint = Paint()
-      ..color = const Color(0xFFFDF3F5).withValues(alpha: 0.72);
-
-    // Lapisan gelombang pink lembut di kanan atas
-    final backWave = Path()
-      ..moveTo(w * 0.14, 0)
-      ..cubicTo(w * 0.42, h * 0.20, w * 0.70, h * 0.45, w, h * 0.76)
-      ..lineTo(w, 0)
-      ..close();
-    canvas.drawPath(backWave, softWave);
-
-    // Pita merah menengah
-    final midPath = Path()
-      ..moveTo(w * 0.36, 0)
-      ..cubicTo(w * 0.56, h * 0.14, w * 0.80, h * 0.24, w, h * 0.36)
-      ..lineTo(w, 0)
-      ..close();
-    canvas.drawPath(midPath, midRibbon);
-
-    // Pita merah maroon utama di sudut kanan atas
-    final topCrimson = Path()
-      ..moveTo(w * 0.48, 0)
-      ..cubicTo(w * 0.68, h * 0.12, w * 0.86, h * 0.16, w, h * 0.24)
-      ..lineTo(w, 0)
-      ..close();
-    canvas.drawPath(topCrimson, dark);
-
-    // Motif bunga & daun batik halus di kanan atas dan sisi kanan
-    _drawBatikBlossom(
-      canvas,
-      Offset(w * 0.78, h * 0.28),
-      w * 0.13,
-      batikLine,
-      batikFill,
-      dotPaint,
+  Widget build(BuildContext context) {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: IconButton(
+        tooltip: 'Tutup',
+        onPressed: onTap,
+        icon: const Icon(
+          Icons.close_rounded,
+          color: AppColors.textPrimary,
+          size: 20,
+        ),
+      ),
     );
-    _drawBatikBlossom(
-      canvas,
-      Offset(w * 0.90, h * 0.55),
-      w * 0.11,
-      batikLine,
-      batikFill,
-      dotPaint,
-    );
-    _drawBatikLeaf(
-      canvas,
-      Offset(w * 0.56, h * 0.15),
-      w * 0.15,
-      -0.45,
-      batikLine,
-      batikFill,
-    );
-    _drawBatikLeaf(
-      canvas,
-      Offset(w * 0.65, h * 0.44),
-      w * 0.16,
-      0.55,
-      batikLine,
-      batikFill,
-    );
-
-    // Titik-titik ornamen batik
-    for (var i = 0; i < 9; i++) {
-      final t = i / 8.0;
-      canvas.drawCircle(
-        Offset(w * (0.46 + t * 0.46), h * (0.05 + sin(t * pi) * 0.14)),
-        i.isEven ? 2.1 : 1.4,
-        dotPaint,
-      );
-    }
   }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _LoginFooterBatikPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
+class _BrandStat extends StatelessWidget {
+  const _BrandStat(this.value, this.label);
 
-    final pale = Paint()
-      ..color = const Color(0xFFF3CFD6).withValues(alpha: 0.7);
-    final rose = Paint()
-      ..color = const Color(0xFFE3A8B5).withValues(alpha: 0.65);
-    final crimson = Paint()..color = const Color(0xFF960B22);
-    final deepCrimson = Paint()..color = const Color(0xFF7B071A);
-    final batikLine = Paint()
-      ..color = const Color(0xFFF8DCE2).withValues(alpha: 0.85)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round;
-    final batikFill = Paint()
-      ..color = const Color(0xFFFCEBEF).withValues(alpha: 0.18);
-    final dotPaint = Paint()
-      ..color = const Color(0xFFFCEBEF).withValues(alpha: 0.8);
-
-    final paleWave = Path()
-      ..moveTo(0, h * 0.16)
-      ..cubicTo(w * 0.24, h * 0.04, w * 0.44, h * 0.56, w * 0.68, h * 0.60)
-      ..cubicTo(w * 0.84, h * 0.62, w * 0.93, h * 0.44, w, h * 0.36)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(paleWave, pale);
-
-    final roseWave = Path()
-      ..moveTo(0, h * 0.36)
-      ..cubicTo(w * 0.20, h * 0.22, w * 0.36, h * 0.72, w * 0.62, h * 0.76)
-      ..cubicTo(w * 0.80, h * 0.78, w * 0.92, h * 0.62, w, h * 0.54)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(roseWave, rose);
-
-    final redCorner = Path()
-      ..moveTo(0, h * 0.42)
-      ..cubicTo(w * 0.18, h * 0.46, w * 0.30, h * 0.76, w * 0.48, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(redCorner, crimson);
-
-    final deepCorner = Path()
-      ..moveTo(0, h * 0.64)
-      ..cubicTo(w * 0.12, h * 0.68, w * 0.22, h * 0.84, w * 0.32, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(deepCorner, deepCrimson);
-
-    // Motif daun & bunga batik di sudut kiri bawah
-    _drawBatikBlossom(
-      canvas,
-      Offset(w * 0.11, h * 0.78),
-      h * 0.26,
-      batikLine,
-      batikFill,
-      dotPaint,
-    );
-    _drawBatikLeaf(
-      canvas,
-      Offset(w * 0.24, h * 0.84),
-      h * 0.28,
-      -0.35,
-      batikLine,
-      batikFill,
-    );
-    _drawBatikLeaf(
-      canvas,
-      Offset(w * 0.05, h * 0.54),
-      h * 0.22,
-      0.7,
-      batikLine,
-      batikFill,
-    );
-
-    for (var i = 0; i < 8; i++) {
-      final t = i / 7.0;
-      canvas.drawCircle(
-        Offset(w * (0.04 + t * 0.34), h * (0.52 + t * 0.42)),
-        i.isEven ? 2.2 : 1.5,
-        dotPaint,
-      );
-    }
-  }
+  final String value;
+  final String label;
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-void _drawBatikBlossom(
-  Canvas canvas,
-  Offset center,
-  double radius,
-  Paint stroke,
-  Paint fill,
-  Paint dot,
-) {
-  const petals = 6;
-  for (var i = 0; i < petals; i++) {
-    final angle = (2 * pi * i) / petals;
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(angle);
-    final petal = Path()
-      ..moveTo(0, 0)
-      ..cubicTo(
-        -radius * 0.38,
-        -radius * 0.45,
-        -radius * 0.28,
-        -radius * 0.95,
-        0,
-        -radius,
-      )
-      ..cubicTo(
-        radius * 0.28,
-        -radius * 0.95,
-        radius * 0.38,
-        -radius * 0.45,
-        0,
-        0,
-      );
-    canvas.drawPath(petal, fill);
-    canvas.drawPath(petal, stroke);
-    canvas.drawLine(
-      Offset(0, -radius * 0.25),
-      Offset(0, -radius * 0.72),
-      stroke,
-    );
-    canvas.restore();
-  }
-  canvas.drawCircle(center, radius * 0.16, stroke);
-  canvas.drawCircle(center, radius * 0.06, dot);
-}
-
-void _drawBatikLeaf(
-  Canvas canvas,
-  Offset origin,
-  double length,
-  double angle,
-  Paint stroke,
-  Paint fill,
-) {
-  canvas.save();
-  canvas.translate(origin.dx, origin.dy);
-  canvas.rotate(angle);
-  final leaf = Path()
-    ..moveTo(0, 0)
-    ..cubicTo(
-      -length * 0.36,
-      -length * 0.32,
-      -length * 0.30,
-      -length * 0.78,
-      0,
-      -length,
-    )
-    ..cubicTo(
-      length * 0.30,
-      -length * 0.78,
-      length * 0.36,
-      -length * 0.32,
-      0,
-      0,
-    );
-  canvas.drawPath(leaf, fill);
-  canvas.drawPath(leaf, stroke);
-  canvas.drawLine(Offset.zero, Offset(0, -length * 0.88), stroke);
-  for (final y in [0.35, 0.58]) {
-    canvas.drawLine(
-      Offset(0, -length * y),
-      Offset(-length * 0.16, -length * (y + 0.12)),
-      stroke,
-    );
-    canvas.drawLine(
-      Offset(0, -length * y),
-      Offset(length * 0.16, -length * (y + 0.12)),
-      stroke,
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFFFFD8DE),
+          ),
+        ),
+      ],
     );
   }
-  canvas.restore();
 }
 
 /// Atur ulang kata sandi memakai verifikasi OTP WhatsApp ("PAMAS").
@@ -1489,61 +1134,6 @@ class GuestPrompt extends StatelessWidget {
                       ),
                     ),
                   ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DesktopHighlightRow extends StatelessWidget {
-  const _DesktopHighlightRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: AppColors.brandSoft,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, size: 19, color: AppColors.brand),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF141821),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  height: 1.35,
-                  color: Color(0xFF667085),
                 ),
               ),
             ],
