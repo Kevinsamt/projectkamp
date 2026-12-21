@@ -263,7 +263,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final isDesktop = viewport.width >= 900;
     final isCompact = !isDesktop && (viewport.width < 500 || viewport.height < 750);
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F7),
+      backgroundColor: const Color(0xFFFDF5F6),
+      resizeToAvoidBottomInset: true,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -273,31 +274,27 @@ class _LoginScreenState extends State<LoginScreen> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Color(0xFFFFFFFF),
-                  Color(0xFFFDF6F6),
-                  Color(0xFFF7E5E8),
+                  Color(0xFFFFFAFA),
+                  Color(0xFFFDF3F5),
+                  Color(0xFFF6E0E4),
                 ],
-                stops: [0.0, 0.55, 1.0],
+                stops: [0.0, 0.52, 1.0],
               ),
             ),
           ),
-          // Soft right-side blush wash.
-          Positioned(
-            top: -viewport.height * 0.06,
-            right: -viewport.width * 0.18,
-            width: viewport.width * 0.85,
-            height: viewport.height * 0.65,
+          // Soft full-bleed blush wash (tanpa garis potong).
+          Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  center: const Alignment(0.45, -0.35),
-                  radius: 0.9,
+                  center: const Alignment(0.55, -0.45),
+                  radius: 1.05,
                   colors: [
-                    const Color(0xFFD98795).withValues(alpha: 0.34),
-                    const Color(0xFFF3CDD4).withValues(alpha: 0.16),
+                    const Color(0xFFD98795).withValues(alpha: 0.28),
+                    const Color(0xFFF3CDD4).withValues(alpha: 0.14),
                     Colors.transparent,
                   ],
-                  stops: const [0.0, 0.52, 1.0],
+                  stops: const [0.0, 0.55, 1.0],
                 ),
               ),
             ),
@@ -340,30 +337,36 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           SafeArea(
             child: LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  isDesktop ? 48 : (isCompact ? 22 : 44),
-                  isDesktop ? 28 : (isCompact ? 12 : 24),
-                  isDesktop ? 48 : (isCompact ? 22 : 44),
-                  isDesktop ? 32 : (isCompact ? 16 : 32),
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight -
-                        (isDesktop ? 60 : (isCompact ? 28 : 56)),
-                  ),
-                  child: Center(
+              builder: (context, constraints) {
+                final inner = Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop ? 48 : (isCompact ? 22 : 36),
+                      vertical: isDesktop ? 20 : (isCompact ? 12 : 20),
+                    ),
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxWidth: isDesktop ? 1080 : 520,
+                        maxWidth: isDesktop ? 1060 : 520,
                       ),
                       child: isDesktop
                           ? _buildDesktopLayout(context)
                           : _buildMobileLayout(context, isCompact),
                     ),
                   ),
-                ),
-              ),
+                );
+                // Tetap diam ("stay") saat muat di layar; scroll hanya aktif bila layar sangat sempit.
+                final minComfortableHeight = isDesktop ? 560.0 : 620.0;
+                if (constraints.maxHeight >= minComfortableHeight) {
+                  return SizedBox.expand(child: inner);
+                }
+                return SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    child: inner,
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -373,17 +376,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _buildDesktopLayout(BuildContext context) {
     final store = PortalScope.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final canPop = Navigator.of(context).canPop();
+    return Stack(
+      clipBehavior: Clip.none,
       children: [
-        Row(
-          children: [
-            const Expanded(child: PamasBrandMark(emblemSize: 52)),
-            if (Navigator.of(context).canPop())
-              _CloseButton(onTap: () => Navigator.of(context).pop()),
-          ],
-        ),
-        const SizedBox(height: 36),
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -391,7 +387,10 @@ class _LoginScreenState extends State<LoginScreen> {
               flex: 6,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
+                  const PamasBrandMark(emblemSize: 52),
+                  const SizedBox(height: 26),
                   Row(
                     children: [
                       Container(
@@ -413,7 +412,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -421,7 +420,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Text.rich(
                           TextSpan(
                             style: headingStyle(
-                              46,
+                              44,
                               color: const Color(0xFF141821),
                             ),
                             children: const [
@@ -434,10 +433,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 20),
+                      const SizedBox(width: 18),
                       Container(
-                        width: 138,
-                        height: 138,
+                        width: 132,
+                        height: 132,
                         decoration: BoxDecoration(
                           color: Colors.white,
                           shape: BoxShape.circle,
@@ -451,13 +450,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           ],
                         ),
                         child: Transform.translate(
-                          offset: const Offset(0, -7),
+                          offset: const Offset(0, -6),
                           child: Center(
                             child: MascotSprite(
                               action: _submittingPassword
                                   ? MascotAction.pleaseWait
                                   : MascotAction.selamatDatang,
-                              size: 132,
+                              size: 126,
                               cycleDuration: const Duration(
                                 milliseconds: 1750,
                               ),
@@ -467,23 +466,23 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 500),
                     child: Text(
                       'Masuk dengan email atau nomor WhatsApp dan kata sandi, '
                       'lalu verifikasi dengan kode OTP yang dikirim lewat WhatsApp.',
                       style: bodyMutedStyle(
-                        size: 15,
+                        size: 14.5,
                         color: const Color(0xFF525E70),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 26),
+                  const SizedBox(height: 22),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 22,
-                      vertical: 18,
+                      vertical: 16,
                     ),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.94),
@@ -537,16 +536,17 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(width: 48),
             SizedBox(
-              width: 440,
+              width: 430,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   if (widget.reason != null) ...[
                     _buildReasonBanner(widget.reason!),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                   ],
                   Container(
-                    padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
+                    padding: const EdgeInsets.fromLTRB(26, 24, 26, 22),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(22),
@@ -561,10 +561,24 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'Masuk Anggota',
-                          style: headingStyle(22, color: const Color(0xFF141821)),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Masuk Anggota',
+                                style: headingStyle(
+                                  22,
+                                  color: const Color(0xFF141821),
+                                ),
+                              ),
+                            ),
+                            if (canPop)
+                              _CloseButton(
+                                onTap: () => Navigator.of(context).pop(),
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -574,12 +588,12 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: const Color(0xFF667085),
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 18),
                         _buildPasswordForm(),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   _buildRegisterLink(),
                 ],
               ),
