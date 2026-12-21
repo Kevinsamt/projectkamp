@@ -414,24 +414,62 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  Text.rich(
-                    TextSpan(
-                      style: headingStyle(
-                        46,
-                        color: const Color(0xFF141821),
-                      ),
-                      children: const [
-                        TextSpan(text: 'Masuk ke\nportal PAMAS'),
-                        TextSpan(
-                          text: '.',
-                          style: TextStyle(color: Color(0xFF960920)),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            style: headingStyle(
+                              46,
+                              color: const Color(0xFF141821),
+                            ),
+                            children: const [
+                              TextSpan(text: 'Masuk ke\nportal PAMAS'),
+                              TextSpan(
+                                text: '.',
+                                style: TextStyle(color: Color(0xFF960920)),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 20),
+                      Container(
+                        width: 138,
+                        height: 138,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: const Color(0xFFF3DCE0)),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x145A1020),
+                              blurRadius: 18,
+                              offset: Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Transform.translate(
+                          offset: const Offset(0, -7),
+                          child: Center(
+                            child: MascotSprite(
+                              action: _submittingPassword
+                                  ? MascotAction.pleaseWait
+                                  : MascotAction.selamatDatang,
+                              size: 132,
+                              cycleDuration: const Duration(
+                                milliseconds: 1750,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 460),
+                    constraints: const BoxConstraints(maxWidth: 500),
                     child: Text(
                       'Masuk dengan email atau nomor WhatsApp dan kata sandi, '
                       'lalu verifikasi dengan kode OTP yang dikirim lewat WhatsApp.',
@@ -443,68 +481,55 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 26),
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 18,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.94),
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(18),
                       border: Border.all(color: const Color(0xFFF0E3E5)),
                       boxShadow: const [
                         BoxShadow(
                           color: Color(0x0E5A1020),
-                          blurRadius: 22,
-                          offset: Offset(0, 10),
+                          blurRadius: 20,
+                          offset: Offset(0, 8),
                         ),
                       ],
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 156,
-                          height: 156,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFF3DCE0)),
-                          ),
-                          child: Transform.translate(
-                            offset: const Offset(0, -8),
-                            child: Center(
-                              child: MascotSprite(
-                                action: _submittingPassword
-                                    ? MascotAction.pleaseWait
-                                    : MascotAction.selamatDatang,
-                                size: 150,
-                                cycleDuration: const Duration(
-                                  milliseconds: 1750,
-                                ),
-                              ),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _BrandStat(
+                              '${store.publicJobCount} Lowongan',
+                              'Mitra resmi terkurasi',
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 24),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _BrandStat(
-                                '${store.publicJobCount} Lowongan aktif',
-                                'Unggahan resmi perusahaan mitra',
-                              ),
-                              const SizedBox(height: 14),
-                              _BrandStat(
-                                '${store.publicPostCount} Kabar Pasukan',
-                                'Berbagi pengalaman sesama anggota',
-                              ),
-                              const SizedBox(height: 14),
-                              const _BrandStat(
-                                'OTP WhatsApp',
-                                'Verifikasi cepat & aman 2 langkah',
-                              ),
-                            ],
+                          const VerticalDivider(
+                            width: 28,
+                            thickness: 1,
+                            color: Color(0xFFF0E3E5),
                           ),
-                        ),
-                      ],
+                          Expanded(
+                            child: _BrandStat(
+                              '${store.publicPostCount} Kabar',
+                              'Berbagi info sesama anggota',
+                            ),
+                          ),
+                          const VerticalDivider(
+                            width: 28,
+                            thickness: 1,
+                            color: Color(0xFFF0E3E5),
+                          ),
+                          const Expanded(
+                            child: _BrandStat(
+                              'OTP WA',
+                              'Verifikasi 2 langkah aman',
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
