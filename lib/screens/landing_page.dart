@@ -231,11 +231,7 @@ class _PamasMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PamasLogoEmblem(
-      size: size,
-      onDark: white,
-      animate: size < 200,
-    );
+    return PamasLogoEmblem(size: size, onDark: white, animate: size < 200);
   }
 }
 
@@ -521,7 +517,10 @@ class _Header extends StatelessWidget {
           top: topInset > 0
               ? BorderSide.none
               : const BorderSide(color: _brand, width: 3),
-          bottom: BorderSide(color: topInset > 0 ? _brand : _line, width: topInset > 0 ? 2 : 1),
+          bottom: BorderSide(
+            color: topInset > 0 ? _brand : _line,
+            width: topInset > 0 ? 2 : 1,
+          ),
         ),
       ),
       child: _Bounded(
@@ -688,7 +687,37 @@ class _Hero extends StatelessWidget {
         ],
       );
     }
-    return _Bounded(top: 56, bottom: 72, child: body);
+    // Latar gradasi lembut (merah muda → putih) + cahaya marun tipis di
+    // belakang visual agar hero tidak terasa putih polos.
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFFFFFF), Color(0xFFFFF1F3), Color(0xFFFBDDE3)],
+          stops: [0, 0.5, 1],
+        ),
+      ),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0.7, -0.1),
+            radius: 0.9,
+            colors: [Color(0x26A10019), Color(0x00A10019)],
+          ),
+        ),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment(-0.95, -0.9),
+              radius: 0.7,
+              colors: [Color(0x33FBD5DA), Color(0x00FBD5DA)],
+            ),
+          ),
+          child: _Bounded(top: 56, bottom: 72, child: body),
+        ),
+      ),
+    );
   }
 }
 
@@ -903,7 +932,8 @@ class _HeroStatsBar extends StatelessWidget {
   }
 }
 
-/// Visual hero: panel marun + dua layar ponsel + kartu lowongan melayang.
+/// Visual hero: panel marun + laptop (depan) + ponsel (belakang) + kartu
+/// lowongan melayang.
 class _HeroVisual extends StatelessWidget {
   const _HeroVisual({
     required this.width,
@@ -955,24 +985,34 @@ class _HeroVisual extends StatelessWidget {
               ),
             ),
           ),
+          // HP di belakang (kanan atas), laptop di depan.
           const Positioned(
-            right: 8,
-            top: 30,
-            width: 248,
-            height: 480,
-            child: _TentangPhoneMockup(),
-          ),
-          const Positioned(
-            right: 190,
+            right: 10,
             top: 0,
-            width: 290,
-            height: 562,
-            child: _BerandaPhoneMockup(),
+            width: 250,
+            height: 485,
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: SizedBox(
+                width: 290,
+                height: 562,
+                child: _BerandaPhoneMockup(),
+              ),
+            ),
           ),
           Positioned(
             left: 0,
-            bottom: 0,
-            width: 290,
+            bottom: 64,
+            width: math.min(w - 30, 480),
+            child: const _LaptopFrame(
+              semanticLabel: 'Pratinjau Beranda PAMAS Connect di laptop',
+              child: _BerandaDesktopScreen(),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            top: 8,
+            width: 250,
             child: _FloatingJobsCard(jobsCount: jobsCount, onSignIn: onSignIn),
           ),
         ],
@@ -1106,6 +1146,601 @@ class _PhoneFrame extends StatelessWidget {
   }
 }
 
+/// Bingkai laptop: layar 16:10 berbezel gelap + alas keyboard perak.
+class _LaptopFrame extends StatelessWidget {
+  const _LaptopFrame({required this.child, required this.semanticLabel});
+
+  /// Isi layar, digambar pada ukuran desain 560×350 lalu diskalakan.
+  final Widget child;
+  final String semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: semanticLabel,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final total = constraints.maxWidth;
+          final lid = total / 1.1;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: lid,
+                padding: const EdgeInsets.fromLTRB(9, 14, 9, 9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(16),
+                    bottom: Radius.circular(4),
+                  ),
+                  border: Border.all(color: const Color(0xFF1E293B), width: 2),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x400F172A),
+                      blurRadius: 36,
+                      offset: Offset(0, 18),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: AspectRatio(
+                        aspectRatio: 16 / 10,
+                        child: FittedBox(
+                          fit: BoxFit.fill,
+                          child: SizedBox(
+                            width: 560,
+                            height: 350,
+                            child: child,
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Kamera depan.
+                    Positioned(
+                      top: -9,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: Container(
+                          width: 5,
+                          height: 5,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF334155),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Alas keyboard.
+              Container(
+                width: total,
+                height: 13,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xFFF1F5F9),
+                      Color(0xFFCBD5E1),
+                      Color(0xFF94A3B8),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(2),
+                    bottom: Radius.circular(12),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x330F172A),
+                      blurRadius: 18,
+                      offset: Offset(0, 10),
+                    ),
+                  ],
+                ),
+                alignment: Alignment.topCenter,
+                child: Container(
+                  width: total * 0.16,
+                  height: 5,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF94A3B8),
+                    borderRadius: BorderRadius.vertical(
+                      bottom: Radius.circular(6),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Beranda PAMAS Connect versi web/desktop di layar laptop (560×350).
+class _BerandaDesktopScreen extends StatelessWidget {
+  const _BerandaDesktopScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card({required Widget child, EdgeInsets? padding}) => Container(
+      padding: padding ?? const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _line),
+      ),
+      child: child,
+    );
+
+    Widget navItem(String label, {bool active = false}) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 9),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: _t(
+              10.5,
+              w: active ? FontWeight.w800 : FontWeight.w600,
+              c: active ? _brand : _slate,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Container(
+            width: 22,
+            height: 2,
+            color: active ? _brand : Colors.transparent,
+          ),
+        ],
+      ),
+    );
+
+    Widget jobRow(String initial, String title, String meta, Color tint) =>
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: tint.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Text(
+                  initial,
+                  style: _t(10, w: FontWeight.w900, c: tint),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _t(9.5, w: FontWeight.w700),
+                    ),
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _t(8, c: _slate),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.lock_outline_rounded, size: 11, color: _slate),
+            ],
+          ),
+        );
+
+    return ColoredBox(
+      color: _page,
+      child: Column(
+        children: [
+          Container(height: 3, color: _brand),
+          Container(
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(bottom: BorderSide(color: _line)),
+            ),
+            child: Row(
+              children: [
+                const PamasLogoEmblem(size: 22),
+                const SizedBox(width: 7),
+                RichText(
+                  text: TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'PAMAS',
+                        style: _t(12.5, w: FontWeight.w800, c: _brandDark),
+                      ),
+                      TextSpan(
+                        text: ' Connect',
+                        style: _t(12.5, w: FontWeight.w700, c: _ink),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          navItem('Beranda', active: true),
+                          navItem('Lowongan'),
+                          navItem('Pelatihan'),
+                          navItem('UMKM'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.notifications_none_rounded,
+                  size: 16,
+                  color: _slate,
+                ),
+                const SizedBox(width: 10),
+                Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _pink,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: _pinkLine),
+                  ),
+                  child: Text(
+                    'KS',
+                    style: _t(8.5, w: FontWeight.w800, c: _brand),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ClipRect(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          card(
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 26,
+                                  height: 26,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: _pink,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: _pinkLine),
+                                  ),
+                                  child: Text(
+                                    'KS',
+                                    style: _t(9, w: FontWeight.w800, c: _brand),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _page,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(color: _line),
+                                    ),
+                                    child: Text(
+                                      'Bagikan kabar untuk sesama anggota...',
+                                      style: _t(9.5, c: _slate),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const MascotSprite(
+                                  action: MascotAction.semangatLompat,
+                                  size: 26,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          card(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 24,
+                                      height: 24,
+                                      alignment: Alignment.center,
+                                      decoration: const BoxDecoration(
+                                        color: _pink,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Text(
+                                        'KP',
+                                        style: _t(
+                                          8.5,
+                                          w: FontWeight.w800,
+                                          c: _brand,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Kabar Pasukan',
+                                            style: _t(10, w: FontWeight.w700),
+                                          ),
+                                          Text(
+                                            'Alumni · Baru saja',
+                                            style: _t(8, c: _slate),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _pink,
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Info Loker',
+                                        style: _t(
+                                          7.5,
+                                          w: FontWeight.w700,
+                                          c: _brand,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 7),
+                                Text(
+                                  'Dibuka lowongan Staf Admin & Magang Kampus '
+                                  'untuk anggota PAMAS wilayah Medan dan Jakarta.',
+                                  style: _t(9.2, c: _slate700, h: 1.4),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  width: double.infinity,
+                                  height: 118,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    gradient: const LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [_brand, _brandDark],
+                                    ),
+                                  ),
+                                  child: Stack(
+                                    children: [
+                                      const Positioned(
+                                        right: -18,
+                                        bottom: -24,
+                                        child: Opacity(
+                                          opacity: 0.18,
+                                          child: _PamasMark(
+                                            size: 120,
+                                            white: true,
+                                          ),
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.all(12),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.end,
+                                          children: [
+                                            Text(
+                                              'Job Fair PAMAS 2026',
+                                              style: _t(
+                                                13,
+                                                w: FontWeight.w900,
+                                                c: Colors.white,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Ide · Karya · Karier · Jejaring',
+                                              style: _t(
+                                                8.5,
+                                                w: FontWeight.w600,
+                                                c: _footerText,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          card(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Lowongan terbaru',
+                                        style: _t(10.5, w: FontWeight.w800),
+                                      ),
+                                    ),
+                                    Text(
+                                      'Lihat semua',
+                                      style: _t(
+                                        8,
+                                        w: FontWeight.w700,
+                                        c: _brand,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                jobRow(
+                                  'M',
+                                  'Staf Admin Keuangan',
+                                  'Mitra PAMAS · Medan',
+                                  _brand,
+                                ),
+                                jobRow(
+                                  'K',
+                                  'Magang Kampus',
+                                  'Mitra PAMAS · Jakarta',
+                                  const Color(0xFF0369A1),
+                                ),
+                                jobRow(
+                                  'D',
+                                  'Desainer Grafis',
+                                  'Mitra PAMAS · Remote',
+                                  const Color(0xFF7C3AED),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          card(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 9,
+                            ),
+                            child: const Row(
+                              children: [
+                                Expanded(
+                                  child: _MiniShortcutChip(
+                                    icon: Icons.assignment_turned_in_outlined,
+                                    label: 'Lamaran',
+                                    color: _brand,
+                                    bg: _pink,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _MiniShortcutChip(
+                                    icon: Icons.school_outlined,
+                                    label: 'Pelatihan',
+                                    color: Color(0xFF7C3AED),
+                                    bg: Color(0xFFF3E8FF),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _MiniShortcutChip(
+                                    icon: Icons.storefront_outlined,
+                                    label: 'UMKM',
+                                    color: Color(0xFFB45309),
+                                    bg: Color(0xFFFEF3C7),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          card(
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 26,
+                                  height: 26,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF3E8FF),
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  child: const Icon(
+                                    Icons.school_outlined,
+                                    size: 14,
+                                    color: Color(0xFF7C3AED),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Pelatihan CV & Wawancara',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: _t(9.5, w: FontWeight.w700),
+                                      ),
+                                      Text(
+                                        'Sabtu ini · Daring',
+                                        style: _t(8, c: _slate),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BerandaPhoneMockup extends StatelessWidget {
   const _BerandaPhoneMockup();
 
@@ -1115,10 +1750,7 @@ class _BerandaPhoneMockup extends StatelessWidget {
       semanticLabel: 'Pratinjau langsung Beranda PAMAS Connect di ponsel',
       child: Column(
         children: [
-          Container(
-            height: 2.5,
-            color: _brand,
-          ),
+          Container(height: 2.5, color: _brand),
           Container(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             decoration: const BoxDecoration(
@@ -1196,7 +1828,11 @@ class _BerandaPhoneMockup extends StatelessWidget {
                                   ),
                                   child: Text(
                                     'KS',
-                                    style: _t(9.5, w: FontWeight.w800, c: _brand),
+                                    style: _t(
+                                      9.5,
+                                      w: FontWeight.w800,
+                                      c: _brand,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -1308,17 +1944,26 @@ class _BerandaPhoneMockup extends StatelessWidget {
                                   ),
                                   child: Text(
                                     'KP',
-                                    style: _t(8.5, w: FontWeight.w800, c: _brand),
+                                    style: _t(
+                                      8.5,
+                                      w: FontWeight.w800,
+                                      c: _brand,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 7),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'Kabar Pasukan',
-                                        style: _t(10, w: FontWeight.w700, c: _ink),
+                                        style: _t(
+                                          10,
+                                          w: FontWeight.w700,
+                                          c: _ink,
+                                        ),
                                       ),
                                       Text(
                                         'Alumni · Baru saja',
@@ -1338,7 +1983,11 @@ class _BerandaPhoneMockup extends StatelessWidget {
                                   ),
                                   child: Text(
                                     'Info Loker',
-                                    style: _t(7.5, w: FontWeight.w700, c: _brand),
+                                    style: _t(
+                                      7.5,
+                                      w: FontWeight.w700,
+                                      c: _brand,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -1433,126 +2082,6 @@ class _BerandaPhoneMockup extends StatelessWidget {
   }
 }
 
-class _TentangPhoneMockup extends StatelessWidget {
-  const _TentangPhoneMockup();
-
-  @override
-  Widget build(BuildContext context) {
-    return _PhoneFrame(
-      semanticLabel: 'Pratinjau langsung Tentang PAMAS Connect di ponsel',
-      child: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(bottom: BorderSide(color: _line)),
-            ),
-            child: Text(
-              'Tentang PAMAS',
-              style: _t(11, w: FontWeight.w700, c: _ink),
-            ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              physics: const NeverScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [_brandDark, _brand],
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      children: [
-                        const PamasLogoEmblem(size: 36, onDark: true),
-                        const SizedBox(height: 8),
-                        Text(
-                          'PAMAS Connect',
-                          style: _t(13, w: FontWeight.w800, c: Colors.white),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'PERSATUAN ALUMNI DAN MAHASISWA ASPIRASI',
-                          textAlign: TextAlign.center,
-                          style: _t(6.8, w: FontWeight.w700, c: _footerText, ls: 0.6),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _line),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Apa kami',
-                          style: _t(10, w: FontWeight.w700, c: _ink),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'PAMAS (Pasukan Alumni & Mahasiswa Sofyan Tan) adalah wadah resmi jejaring karier, pelatihan kerja, dan UMKM.',
-                          style: _t(8.4, c: _slate700, h: 1.45),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _line),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const PamasLogoEmblem(size: 24),
-                            const SizedBox(width: 7),
-                            Text(
-                              'Makna logo',
-                              style: _t(10, w: FontWeight.w700, c: _ink),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Empat kelopak kawung bertemu di satu titik pusat sebagai simbol kebersamaan alumni dan mahasiswa.',
-                          style: _t(8.4, c: _slate700, h: 1.45),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _MiniComposerBtn extends StatelessWidget {
   const _MiniComposerBtn({
     required this.icon,
@@ -1572,7 +2101,10 @@ class _MiniComposerBtn extends StatelessWidget {
         children: [
           Icon(icon, size: 13, color: color),
           const SizedBox(width: 4),
-          Text(label, style: _t(9, w: FontWeight.w700, c: _slate700)),
+          Text(
+            label,
+            style: _t(9, w: FontWeight.w700, c: _slate700),
+          ),
         ],
       ),
     );
@@ -1638,11 +2170,7 @@ class _MiniNavItem extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           label,
-          style: _t(
-            8,
-            w: active ? FontWeight.w800 : FontWeight.w600,
-            c: c,
-          ),
+          style: _t(8, w: active ? FontWeight.w800 : FontWeight.w600, c: c),
         ),
       ],
     );
