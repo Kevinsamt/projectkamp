@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sambung_app/main.dart';
 import 'package:sambung_app/models/portal_data.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
+import 'package:sambung_app/screens/admin/job_stats_page.dart';
 import 'package:sambung_app/services/media_service.dart';
 import 'package:sambung_app/services/otp_service.dart';
 import 'package:sambung_app/state/portal_store.dart';
@@ -256,32 +257,33 @@ void main() {
     expect(find.byKey(const Key('top-bar-info')), findsOneWidget);
   });
 
-  testWidgets('Aplikasi: langsung ke Beranda tanpa halaman informasi & tanpa wajib login di awal', (
-    tester,
-  ) async {
-    _usePhoneSize(tester);
-    await tester.pumpWidget(const SambungApp());
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Lowongan resmi dan kabar sesama anggota PAMAS'),
-      findsNothing,
-    );
-    // Layar pertama APK = langsung Beranda (Kabar Pasukan), bukan layar login.
-    expect(find.byKey(const Key('login-identifier')), findsNothing);
-    expect(find.text('Kabar Pasukan'), findsWidgets);
+  testWidgets(
+    'Aplikasi: langsung ke Beranda tanpa halaman informasi & tanpa wajib login di awal',
+    (tester) async {
+      _usePhoneSize(tester);
+      await tester.pumpWidget(const SambungApp());
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Lowongan resmi dan kabar sesama anggota PAMAS'),
+        findsNothing,
+      );
+      // Layar pertama APK = langsung Beranda (Kabar Pasukan), bukan layar login.
+      expect(find.byKey(const Key('login-identifier')), findsNothing);
+      expect(find.text('Kabar Pasukan'), findsWidgets);
 
-    // Masuk lewat tab Profil -> Masuk / Daftar.
-    await _openLogin(tester);
-    await _submitPasswordLogin(tester);
-    await _goToBeranda(tester);
-    expect(find.text('Kabar Pasukan'), findsWidgets);
-    expect(find.byKey(const Key('top-bar-info')), findsNothing);
+      // Masuk lewat tab Profil -> Masuk / Daftar.
+      await _openLogin(tester);
+      await _submitPasswordLogin(tester);
+      await _goToBeranda(tester);
+      expect(find.text('Kabar Pasukan'), findsWidgets);
+      expect(find.byKey(const Key('top-bar-info')), findsNothing);
 
-    // Keluar → tetap kembali ke Beranda tanpa memaksa layar informasi/login-gate.
-    await _logoutAlumni(tester);
-    expect(find.text('Kabar Pasukan'), findsWidgets);
-    expect(find.byKey(const Key('login-identifier')), findsNothing);
-  });
+      // Keluar → tetap kembali ke Beranda tanpa memaksa layar informasi/login-gate.
+      await _logoutAlumni(tester);
+      expect(find.text('Kabar Pasukan'), findsWidgets);
+      expect(find.byKey(const Key('login-identifier')), findsNothing);
+    },
+  );
 
   testWidgets('Member sees Beranda & jobs after login; salaries hidden', (
     tester,
@@ -1895,18 +1897,27 @@ void main() {
 
       // Profil belum lengkap → banner terbuka tampil; kolom yang masih kosong
       // terbuka agar bisa dilengkapi, sementara kolom yang sudah terisi tetap terjaga.
-      expect(find.byKey(const Key('profile-incomplete-banner')), findsOneWidget);
+      expect(
+        find.byKey(const Key('profile-incomplete-banner')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('identity-locked-banner')), findsNothing);
       expect(
-        tester.widget<TextFormField>(find.byKey(const Key('profile-birth-place'))).enabled,
+        tester
+            .widget<TextFormField>(find.byKey(const Key('profile-birth-place')))
+            .enabled,
         isTrue,
       );
       expect(
-        tester.widget<TextFormField>(find.byKey(const Key('profile-grad-year'))).enabled,
+        tester
+            .widget<TextFormField>(find.byKey(const Key('profile-grad-year')))
+            .enabled,
         isTrue,
       );
       expect(
-        tester.widget<TextFormField>(find.byKey(const Key('profile-name'))).enabled,
+        tester
+            .widget<TextFormField>(find.byKey(const Key('profile-name')))
+            .enabled,
         isFalse,
       );
 
@@ -1924,4 +1935,177 @@ void main() {
       expect(store.currentUser!.isIdentityLocked, isTrue);
     },
   );
+
+  test('Syarat utama lowongan dicocokkan dengan jenjang & jurusan', () {
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    final andi = store.userById('u-andi')!; // S1 Teknik Informatika
+    final sari = store.userById('u-sari')!; // S1 Manajemen
+    JobItem job(String min, List<String> majors) =>
+        sampleJobs.first.copyWith(minEducation: min, majors: majors);
+
+    expect(job('', const []).matchFor(andi).hasCriteria, isFalse);
+    expect(job('S1', const ['Informatika']).matchFor(andi).isMatch, isTrue);
+    expect(job('S1', const ['Informatika']).matchFor(sari).missing, [
+      JobMatchGap.major,
+    ]);
+    expect(
+      job('S2', const ['Manajemen']).matchFor(sari).gapLabel,
+      'Belum sesuai: jenjang',
+    );
+    // D4 setara S1; jenjang lebih tinggi tetap memenuhi.
+    expect(
+      job('S1', const []).matchFor(andi.copyWith(educationLevel: 'D4')).isMatch,
+      isTrue,
+    );
+    expect(job('D3', const []).matchFor(andi).isMatch, isTrue);
+    expect(JobItem.fromJson(job('S1', const ['Statistika']).toJson()).majors, [
+      'Statistika',
+    ]);
+  });
+
+  test('Lowongan baru: anggota cocok dapat notifikasi khusus; statistik '
+      'menghitung dilihat & pelamar', () async {
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    store.signIn(store.userById('u-staff')!);
+    final job = store.postJob(
+      const JobDraft(
+        title: 'Backend Developer',
+        company: CompanyChoice.custom('PT Maju'),
+        location: 'Medan',
+        workType: 'Full-time',
+        workMode: 'On-site',
+        description: 'Membangun API.',
+        requirements: [],
+        benefits: [],
+        minEducation: 'S1',
+        majors: ['Informatika'],
+      ),
+    )!;
+    expect(job.minEducation, 'S1');
+
+    store.signIn(store.userById('u-andi')!);
+    expect(
+      store.myNotifications.first.message,
+      startsWith('Lowongan cocok untukmu: Backend Developer di PT Maju'),
+    );
+    store.recordJobView(job.id);
+    store.recordJobView(job.id); // dihitung sekali
+    store.signIn(store.userById('u-sari')!);
+    expect(
+      store.myNotifications.first.message,
+      'Lowongan baru: Backend Developer di PT Maju.',
+    );
+    store.recordJobView(job.id);
+
+    store.signIn(store.userById('u-andi')!);
+    expect(await store.fetchJobStats(), isEmpty); // khusus staff/admin
+    store.signIn(store.userById('u-staff')!);
+    store.recordJobView(job.id); // staff tidak dihitung
+    final stat = (await store.fetchJobStats()).firstWhere(
+      (s) => s.jobId == job.id,
+    );
+    expect(stat.views, 2);
+    expect(stat.eligible, 1);
+    expect(stat.applicants, 0);
+  });
+
+  testWidgets('Lowongan: label Cocok untukmu, filter jenjang, urutan & cari '
+      'jurusan', (tester) async {
+    _usePhoneSize(tester);
+    await tester.pumpWidget(const SambungApp());
+    await _loginWithGoogle(tester); // Andi: S1 Teknik Informatika
+    await tester.tap(find.text('Lowongan'));
+    await tester.pumpAndSettle();
+
+    // UI/UX (D3, T. Informatika) & Data Analyst (S1, T. Informatika) cocok;
+    // Digital Marketing (Manajemen dkk.) belum sesuai jurusan.
+    expect(find.byKey(const Key('job-match-yes')), findsNWidgets(2));
+    expect(find.text('Belum sesuai: jurusan'), findsOneWidget);
+
+    Future<void> pick(String key, String item) async {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item).last);
+      await tester.pumpAndSettle();
+    }
+
+    await pick('job-filter-source', 'Cocok untukku');
+    expect(find.text('UI/UX Product Designer'), findsOneWidget);
+    expect(find.text('Junior Data Analyst'), findsOneWidget);
+    expect(find.text('Digital Marketing Specialist'), findsNothing);
+    expect(find.text('Staff Administrasi & Operasional'), findsNothing);
+    await tester.tap(find.text('Reset'));
+    await tester.pumpAndSettle();
+
+    // "Lulusan D3": lowongan minimal S1 disembunyikan.
+    await pick('job-filter-education', 'Lulusan D3');
+    expect(find.text('UI/UX Product Designer'), findsOneWidget);
+    expect(find.text('Staff Administrasi & Operasional'), findsOneWidget);
+    expect(find.text('Junior Data Analyst'), findsNothing);
+    await tester.tap(find.text('Reset'));
+    await tester.pumpAndSettle();
+
+    // Urutan "Paling cocok": lowongan yang cocok tampil paling atas.
+    await pick('job-sort', 'Paling cocok');
+    final titles = [
+      'UI/UX Product Designer',
+      'Junior Data Analyst',
+      'Staff Administrasi & Operasional',
+      'Digital Marketing Specialist',
+    ];
+    final ys = {for (final t in titles) t: tester.getTopLeft(find.text(t)).dy};
+    expect(ys['Digital Marketing Specialist']!, greaterThan(ys.values.first));
+    expect(
+      ys['Staff Administrasi & Operasional']!,
+      greaterThan(ys['Junior Data Analyst']!),
+    );
+
+    // Pencarian ikut mencocokkan jurusan.
+    await tester.enterText(find.byType(TextField).first, 'statistika');
+    await tester.pumpAndSettle();
+    expect(find.text('Junior Data Analyst'), findsOneWidget);
+    expect(find.text('UI/UX Product Designer'), findsNothing);
+
+    // Detail menampilkan syarat utama & hasil cocok.
+    await tester.tap(find.text('Junior Data Analyst'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('job-criteria')), findsOneWidget);
+    expect(find.text('Minimal S1'), findsOneWidget);
+    expect(
+      find.text('Profilmu cocok dengan syarat utama lowongan ini.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Staff melihat statistik lowongan', (tester) async {
+    _usePhoneSize(tester);
+    final store = PortalStore();
+    addTearDown(store.dispose);
+    store.signIn(store.userById('u-andi')!);
+    store.recordJobView('job-1');
+    store.signIn(store.userById('u-staff')!);
+    await tester.pumpWidget(
+      PortalScope(
+        store: store,
+        child: const MaterialApp(home: JobStatsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Statistik lowongan'), findsOneWidget);
+    final card = find.byKey(const Key('job-stat-job-1'));
+    expect(card, findsOneWidget);
+    expect(
+      find.descendant(of: card, matching: find.text('Anggota cocok')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.text('0% anggota yang melihat lalu melamar.'),
+      ),
+      findsOneWidget,
+    );
+  });
 }

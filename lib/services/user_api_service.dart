@@ -887,6 +887,28 @@ class UserApiService {
     return res.statusCode == 200;
   }
 
+  /// Catat anggota membuka detail lowongan (untuk statistik staff).
+  Future<void> recordJobView(String token, String jobId) => _client
+      .post(
+        Uri.parse('$_baseUrl/jobs/${Uri.encodeComponent(jobId)}/view'),
+        headers: _headers(token),
+      )
+      .timeout(_timeout);
+
+  /// Statistik per lowongan (admin/staff).
+  Future<List<JobStat>> fetchJobStats(String token) async {
+    final res = await _client
+        .get(Uri.parse('$_baseUrl/jobs/stats'), headers: _headers(token))
+        .timeout(_timeout);
+    if (res.statusCode != 200) return const [];
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw = (data['stats'] as List<dynamic>?) ?? const [];
+    return [
+      for (final s in raw)
+        if (s is Map<String, dynamic>) JobStat.fromJson(s),
+    ];
+  }
+
   /// Semua pelamar lintas anggota (admin/staff).
   Future<List<JobApplicant>> fetchApplications(String token) async {
     final res = await _client

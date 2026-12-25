@@ -39,7 +39,7 @@ import {
   secretsMatch,
 } from './otp_core.mjs';
 import { startConfiguredTunnel } from './tunnel.mjs';
-import { PortalDataStore } from './portal_data_store.mjs';
+import { PortalDataStore, jobMatchesUser } from './portal_data_store.mjs';
 import { UserStore, isAwaitingVerification, safeUserView } from './user_store.mjs';
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -714,14 +714,26 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       const body = await readJson(req, 1.5 * 1024 * 1024);
       const result = portal.addJob(actor, body);
       if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
-      // Notifikasi prioritas ke seluruh anggota aktif: lowongan baru.
+      // Notifikasi lowongan baru ke seluruh anggota aktif. Anggota yang
+      // jenjang & jurusannya sesuai syarat utama mendapat pesan "cocok".
+      const jobLabel =
+        `${result.job?.title ?? 'posisi baru'}` +
+        (result.job?.company ? ` di ${result.job.company}` : '');
+      const matched = [];
+      const others = [];
+      for (const uid of users.activeMemberIds()) {
+        const m = jobMatchesUser(result.job, users.findById(uid));
+        (m.match ? matched : others).push(uid);
+      }
       portal.notifyMembers(
-        users.activeMemberIds(),
+        matched,
         'announcement',
-        `Lowongan baru: ${result.job?.title ?? 'posisi baru'}` +
-          (result.job?.company ? ` di ${result.job.company}` : '') + '.',
+        `Lowongan cocok untukmu: ${jobLabel}. Sesuai jenjang & jurusanmu, cek sekarang!`,
         { jobId: result.job?.id },
       );
+      portal.notifyMembers(others, 'announcement', `Lowongan baru: ${jobLabel}.`, {
+        jobId: result.job?.id,
+      });
       broadcastEvent('portal');
       return send(res, 201, { job: result.job });
     }
@@ -873,6 +885,17 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
       }
     }
 
+    if (req.method === 'GET' && path === '/api/jobs/stats') {
+      const result = portal.jobStats(actor, {
+        eligibleFor: (job) =>
+          users
+            .activeMemberIds()
+            .filter((uid) => jobMatchesUser(job, users.findById(uid)).match).length,
+      });
+      if (result.error) return send(res, 403, { error: 'forbidden' });
+      return send(res, 200, result);
+    }
+
     if (path.startsWith('/api/jobs/')) {
       const rest = path.slice('/api/jobs/'.length);
       const parts = rest.split('/');
@@ -892,6 +915,13 @@ export function createApp(config, { store, userStore, portalStore, now, env = pr
         if (result.error === 'forbidden') return send(res, 403, { error: 'forbidden' });
         broadcastEvent('portal');
         return send(res, 200, { ok: true });
+      }
+      if (parts.length === 2 && parts[1] === 'view' && req.method === 'POST') {
+        if (!actor) return send(res, 401, { error: 'unauthorized' });
+        const result = portal.recordJobView(actor, jobId);
+        // Staff/admin membuka lowongan tidak dihitung; tetap balas sukses.
+        if (result.error === 'not_found') return send(res, 404, { error: 'not_found' });
+        return send(res, 200, { ok: true, counted: Boolean(result.counted) });
       }
       if (parts.length === 2 && parts[1] === 'save' && req.method === 'POST') {
         const result = portal.toggleSave(actor, jobId);

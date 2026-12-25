@@ -1024,9 +1024,95 @@ class PortalStore extends ChangeNotifier {
     final api = userApi;
     final token = _authToken;
     if (api != null && token != null) {
+      // Server yang mengirim notifikasi lowongan baru ke anggota.
       unawaited(api.createJob(token, job).catchError((_) {}));
+    } else {
+      _notifyNewJob(job);
     }
     return job;
+  }
+
+  /// Mode demo: kabari anggota aktif; yang cocok syarat utama dapat pesan khusus.
+  void _notifyNewJob(JobItem job) {
+    final label = job.company.isEmpty
+        ? job.title
+        : '${job.title} di ${job.company}';
+    for (final u in List.of(_users)) {
+      if (u.role != UserRole.anggota || u.status != AccountStatus.active) {
+        continue;
+      }
+      _notify(
+        u.id,
+        NotificationType.announcement,
+        job.matchFor(u).isMatch
+            ? 'Lowongan cocok untukmu: $label. Sesuai jenjang & jurusanmu, '
+                  'cek sekarang!'
+            : 'Lowongan baru: $label.',
+        jobId: job.id,
+      );
+    }
+  }
+
+  // "userId:jobId" yang sudah dicatat dilihat (hindari kirim ulang).
+  final Set<String> _viewedJobIds = {};
+  // Mode demo: jobId -> anggota yang pernah membuka detailnya.
+  final Map<String, Set<String>> _localJobViews = {};
+
+  /// Catat anggota membuka detail lowongan (staff/admin tidak dihitung).
+  void recordJobView(String jobId) {
+    final me = _currentUser;
+    if (me == null || me.role != UserRole.anggota) return;
+    if (!_viewedJobIds.add('${me.id}:$jobId')) return;
+    _localJobViews.putIfAbsent(jobId, () => {}).add(me.id);
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      unawaited(api.recordJobView(token, jobId).catchError((_) {}));
+    }
+  }
+
+  /// Statistik per lowongan untuk staff/admin: dilihat, disimpan, pelamar
+  /// per tahap, dan jumlah anggota yang cocok dengan syarat utama.
+  Future<List<JobStat>> fetchJobStats() async {
+    if (!(_currentUser?.canModerate ?? false)) return const [];
+    final api = userApi;
+    final token = _authToken;
+    if (api != null && token != null) {
+      try {
+        return await api.fetchJobStats(token);
+      } on Object {
+        return const [];
+      }
+    }
+    // Mode demo: hitung dari data lokal.
+    final members = _users.where(
+      (u) => u.role == UserRole.anggota && u.status == AccountStatus.active,
+    );
+    return [
+      for (final job in _jobs)
+        () {
+          final apps = applications.where((a) => a.job.id == job.id).toList();
+          final stages = <String, int>{
+            for (final s in [...applicationStages, 'Diterima', 'Ditolak']) s: 0,
+          };
+          for (final a in apps) {
+            final key = stages.containsKey(a.status) ? a.status : 'Terkirim';
+            stages[key] = stages[key]! + 1;
+          }
+          return JobStat(
+            jobId: job.id,
+            title: job.title,
+            company: job.company,
+            postedAtMs: job.postedAtMs,
+            deadlineMs: job.deadlineMs,
+            views: _localJobViews[job.id]?.length ?? 0,
+            saves: savedJobIds.contains(job.id) ? 1 : 0,
+            applicants: apps.length,
+            eligible: members.where((u) => job.matchFor(u).isMatch).length,
+            stages: stages,
+          );
+        }(),
+    ];
   }
 
   void updateJob(JobItem updated) {
@@ -2959,9 +3045,15 @@ class JobDraft {
     required this.benefits,
     this.flyerData = '',
     this.deadlineMs = 0,
+    this.minEducation = '',
+    this.majors = const [],
   });
 
   final String title;
+
+  /// Syarat utama untuk label "Cocok untukmu" ('' / kosong = semua).
+  final String minEducation;
+  final List<String> majors;
 
   /// Mitra terdaftar atau perusahaan non-mitra (nama diketik manual).
   final CompanyChoice company;
@@ -3015,6 +3107,8 @@ class JobDraft {
       verified: partner != null,
       flyerData: flyerData,
       deadlineMs: deadlineMs,
+      minEducation: minEducation,
+      majors: majors,
     );
   }
 }

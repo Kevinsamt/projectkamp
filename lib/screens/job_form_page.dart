@@ -40,6 +40,10 @@ class _JobFormPageState extends State<JobFormPage> {
   late final _benefits = TextEditingController(
     text: widget.initial?.benefits.join('\n'),
   );
+  late final _majors = TextEditingController(
+    text: widget.initial?.majors.join(', '),
+  );
+  late String _minEducation = widget.initial?.minEducation ?? '';
   late String _companyId = widget.initialCompanyId ?? _customCompany;
   late String _workType = widget.initial?.workType ?? jobWorkTypes.first;
   late String _workMode = widget.initial?.workMode ?? jobWorkModes.first;
@@ -69,6 +73,7 @@ class _JobFormPageState extends State<JobFormPage> {
       _description,
       _requirements,
       _benefits,
+      _majors,
     ]) {
       c.dispose();
     }
@@ -80,6 +85,11 @@ class _JobFormPageState extends State<JobFormPage> {
       .map((l) => l.trim().replaceFirst(RegExp(r'^[-•*]\s*'), ''))
       .where((l) => l.isNotEmpty)
       .toList();
+
+  List<String> get _majorList => {
+    for (final m in _majors.text.split(RegExp(r'[,\n]')))
+      if (m.trim().isNotEmpty) m.trim(),
+  }.toList();
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
@@ -96,6 +106,8 @@ class _JobFormPageState extends State<JobFormPage> {
           benefits: _lines(_benefits),
           flyerData: _flyerData,
           deadlineMs: _deadlineMs,
+          minEducation: _minEducation,
+          majors: _majorList,
         ),
       );
       return;
@@ -117,6 +129,8 @@ class _JobFormPageState extends State<JobFormPage> {
         benefits: _lines(_benefits),
         flyerData: _flyerData,
         deadlineMs: _deadlineMs,
+        minEducation: _minEducation,
+        majors: _majorList,
       ),
     );
   }
@@ -135,7 +149,14 @@ class _JobFormPageState extends State<JobFormPage> {
     );
     if (picked == null) return;
     // Akhir hari terpilih (23:59:59) agar lamaran hari itu masih bisa masuk.
-    final endOfDay = DateTime(picked.year, picked.month, picked.day, 23, 59, 59);
+    final endOfDay = DateTime(
+      picked.year,
+      picked.month,
+      picked.day,
+      23,
+      59,
+      59,
+    );
     setState(() => _deadlineMs = endOfDay.millisecondsSinceEpoch);
   }
 
@@ -320,7 +341,37 @@ class _JobFormPageState extends State<JobFormPage> {
               decoration: _decoration('Tanggung jawab utama posisi ini'),
               validator: (v) => _required(v, 'Deskripsi'),
             ),
-            _label('Persyaratan (satu per baris)'),
+            const SizedBox(height: 18),
+            Text('Syarat utama', style: headingStyle(14)),
+            const SizedBox(height: 4),
+            Text(
+              'Dipakai untuk label "Cocok untukmu" dan notifikasi ke anggota '
+              'yang jenjang & jurusannya sesuai. Kosongkan bila terbuka untuk '
+              'semua.',
+              style: bodyMutedStyle(size: 11.5, color: AppColors.textMuted),
+            ),
+            _label('Pendidikan minimal'),
+            DropdownButtonFormField<String>(
+              key: const Key('job-min-education'),
+              initialValue: _minEducation,
+              isExpanded: true,
+              decoration: _decoration(''),
+              items: [
+                const DropdownMenuItem(value: '', child: Text('Semua jenjang')),
+                for (final l in educationLevels)
+                  DropdownMenuItem(value: l, child: Text('Minimal $l')),
+              ],
+              onChanged: (v) => setState(() => _minEducation = v ?? ''),
+            ),
+            _label('Jurusan (pisahkan dengan koma)'),
+            TextFormField(
+              key: const Key('job-majors'),
+              controller: _majors,
+              decoration: _decoration(
+                'cth. Teknik Informatika, Sistem Informasi (kosong = semua)',
+              ),
+            ),
+            _label('Persyaratan lain (satu per baris)'),
             TextFormField(
               controller: _requirements,
               minLines: 3,

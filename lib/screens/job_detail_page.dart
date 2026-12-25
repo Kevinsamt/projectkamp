@@ -27,6 +27,13 @@ class JobDetailPage extends StatefulWidget {
 }
 
 class _JobDetailPageState extends State<JobDetailPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Statistik staff: anggota yang membuka detail lowongan ini.
+    PortalScope.read(context).recordJobView(widget.job.id);
+  }
+
   void _openCompanyProfile() {
     final store = PortalScope.read(context);
     final company = store.companyById(widget.job.companyId);
@@ -222,6 +229,17 @@ class _JobDetailPageState extends State<JobDetailPage> {
               ),
             ),
           ],
+          if (job.hasCriteria) ...[
+            const SizedBox(height: 22),
+            Text('Syarat Utama', style: headingStyle(17)),
+            const SizedBox(height: 8),
+            _CriteriaCard(
+              job: job,
+              match: store.currentUser?.role == UserRole.anggota
+                  ? job.matchFor(store.currentUser)
+                  : null,
+            ),
+          ],
           const SizedBox(height: 22),
           Text('Deskripsi Pekerjaan', style: headingStyle(17)),
           const SizedBox(height: 8),
@@ -371,6 +389,119 @@ class _BulletCard extends StatelessWidget {
               ],
             ),
             if (i < items.length - 1) const SizedBox(height: 10),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Jenjang minimal & jurusan, plus hasil pencocokan dengan profil anggota.
+class _CriteriaCard extends StatelessWidget {
+  const _CriteriaCard({required this.job, required this.match});
+
+  final JobItem job;
+  final JobMatch? match;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(IconData icon, String label, String value, bool ok) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: AppColors.brand),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 92,
+            child: Text(label, style: bodyMutedStyle(size: 13)),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          if (match != null)
+            Icon(
+              ok ? Icons.check_circle_rounded : Icons.cancel_outlined,
+              size: 18,
+              color: ok ? AppColors.emerald : AppColors.textMuted,
+            ),
+        ],
+      ),
+    );
+
+    final m = match;
+    return Container(
+      key: const Key('job-criteria'),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row(
+            Icons.school_outlined,
+            'Pendidikan',
+            job.minEducation.isEmpty
+                ? 'Semua jenjang'
+                : 'Minimal ${job.minEducation}',
+            !(m?.missing.contains(JobMatchGap.education) ?? false),
+          ),
+          row(
+            Icons.menu_book_outlined,
+            'Jurusan',
+            job.majors.isEmpty ? 'Semua jurusan' : job.majors.join(', '),
+            !(m?.missing.contains(JobMatchGap.major) ?? false),
+          ),
+          if (m != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: m.isMatch
+                    ? AppColors.emeraldSoft
+                    : AppColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    m.isMatch
+                        ? Icons.auto_awesome_rounded
+                        : Icons.info_outline_rounded,
+                    size: 18,
+                    color: m.isMatch
+                        ? AppColors.emerald
+                        : AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      m.isMatch
+                          ? 'Profilmu cocok dengan syarat utama lowongan ini.'
+                          : '${m.gapLabel}. Kamu tetap boleh melamar; '
+                                'perusahaan yang menentukan.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: m.isMatch
+                            ? AppColors.emerald
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ],
       ),

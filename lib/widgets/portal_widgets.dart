@@ -137,8 +137,9 @@ class _PamasLogoPainter extends CustomPainter {
     final dotPaint = Paint()
       ..color = onDark ? Colors.white : const Color(0xFFA60822);
     final haloPaint = Paint()
-      ..color = (onDark ? Colors.white : const Color(0xFFA60822))
-          .withValues(alpha: 0.18 * (1.0 - breathe));
+      ..color = (onDark ? Colors.white : const Color(0xFFA60822)).withValues(
+        alpha: 0.18 * (1.0 - breathe),
+      );
 
     canvas.save();
     canvas.translate(center.dx, center.dy);
@@ -198,10 +199,7 @@ class _PamasLogoPainter extends CustomPainter {
 /// Animasi loading PAMAS Connect: 4 unsur (Ide, Karya, Karier, Jejaring)
 /// bergerak dari empat penjuru dan menyatu menjadi emblem PAMAS Connect.
 class PamasConvergingLoader extends StatefulWidget {
-  const PamasConvergingLoader({
-    this.message = 'Memuat data PAMAS…',
-    super.key,
-  });
+  const PamasConvergingLoader({this.message = 'Memuat data PAMAS…', super.key});
 
   final String message;
 
@@ -213,37 +211,33 @@ class _PamasConvergingLoaderState extends State<PamasConvergingLoader>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
-  static const _nodes = <({
-    String label,
-    IconData icon,
-    Offset offset,
-    Color color,
-  })>[
-    (
-      label: 'Ide',
-      icon: Icons.lightbulb_outline_rounded,
-      offset: Offset(-50, -46),
-      color: AppColors.brand,
-    ),
-    (
-      label: 'Karya',
-      icon: Icons.layers_outlined,
-      offset: Offset(50, -46),
-      color: AppColors.teal,
-    ),
-    (
-      label: 'Karier',
-      icon: Icons.work_outline_rounded,
-      offset: Offset(-50, 46),
-      color: AppColors.brandDark,
-    ),
-    (
-      label: 'Jejaring',
-      icon: Icons.hub_outlined,
-      offset: Offset(50, 46),
-      color: AppColors.emerald,
-    ),
-  ];
+  static const _nodes =
+      <({String label, IconData icon, Offset offset, Color color})>[
+        (
+          label: 'Ide',
+          icon: Icons.lightbulb_outline_rounded,
+          offset: Offset(-50, -46),
+          color: AppColors.brand,
+        ),
+        (
+          label: 'Karya',
+          icon: Icons.layers_outlined,
+          offset: Offset(50, -46),
+          color: AppColors.teal,
+        ),
+        (
+          label: 'Karier',
+          icon: Icons.work_outline_rounded,
+          offset: Offset(-50, 46),
+          color: AppColors.brandDark,
+        ),
+        (
+          label: 'Jejaring',
+          icon: Icons.hub_outlined,
+          offset: Offset(50, 46),
+          color: AppColors.emerald,
+        ),
+      ];
 
   @override
   void initState() {
@@ -756,8 +750,7 @@ class CompanyLogoBox extends StatelessWidget {
     if (cached != null) return cached;
     try {
       final comma = trimmed.indexOf(',');
-      final payload =
-          (trimmed.startsWith('data:') && comma >= 0)
+      final payload = (trimmed.startsWith('data:') && comma >= 0)
           ? trimmed.substring(comma + 1)
           : trimmed;
       final bytes = base64Decode(payload);
@@ -849,6 +842,95 @@ class PortalTagChip extends StatelessWidget {
   }
 }
 
+/// Label batas pendaftaran untuk kartu: "Ditutup", "Tutup hari ini", atau
+/// "Tutup N hari lagi" (hanya bila <= 7 hari). null bila tidak perlu tampil.
+String? deadlineLabel(JobItem job, {DateTime? now}) {
+  if (job.deadlineMs <= 0) return null;
+  if (job.isClosed) return 'Ditutup';
+  final today = now ?? DateTime.now();
+  final end = DateTime.fromMillisecondsSinceEpoch(job.deadlineMs);
+  final days = DateTime(
+    end.year,
+    end.month,
+    end.day,
+  ).difference(DateTime(today.year, today.month, today.day)).inDays;
+  if (days <= 0) return 'Tutup hari ini';
+  if (days <= 7) return 'Tutup $days hari lagi';
+  return null;
+}
+
+/// Chip kecil berwarna dengan ikon (status lowongan).
+class JobStatusChip extends StatelessWidget {
+  const JobStatusChip({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.background,
+    super.key,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Cocok untukmu" (hijau) atau "Belum sesuai: jurusan" (abu) pada lowongan.
+class JobMatchChip extends StatelessWidget {
+  const JobMatchChip({required this.match, super.key});
+
+  final JobMatch match;
+
+  @override
+  Widget build(BuildContext context) {
+    return match.isMatch
+        ? const JobStatusChip(
+            key: Key('job-match-yes'),
+            label: 'Cocok untukmu',
+            icon: Icons.auto_awesome_rounded,
+            color: AppColors.emerald,
+            background: AppColors.emeraldSoft,
+          )
+        : JobStatusChip(
+            key: const Key('job-match-no'),
+            label: match.gapLabel,
+            icon: Icons.info_outline_rounded,
+            color: AppColors.textSecondary,
+            background: AppColors.surfaceMuted,
+          );
+  }
+}
+
 /// Job card used in both horizontal carousels and full job lists.
 class JobOpportunityCard extends StatelessWidget {
   const JobOpportunityCard({
@@ -858,6 +940,7 @@ class JobOpportunityCard extends StatelessWidget {
     required this.onTap,
     this.onCompanyTap,
     this.width,
+    this.match,
     super.key,
   });
 
@@ -867,6 +950,9 @@ class JobOpportunityCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onCompanyTap;
   final double? width;
+
+  /// Kecocokan syarat utama dengan profil anggota (null = tidak ditampilkan).
+  final JobMatch? match;
 
   @override
   Widget build(BuildContext context) {
@@ -995,8 +1081,23 @@ class JobOpportunityCard extends StatelessWidget {
               children: [
                 PortalTagChip(label: job.workType),
                 PortalTagChip(label: job.workMode),
+                if (job.minEducation.isNotEmpty)
+                  PortalTagChip(label: 'Min. ${job.minEducation}'),
+                if (deadlineLabel(job) case final label?)
+                  JobStatusChip(
+                    label: label,
+                    icon: Icons.event_busy_rounded,
+                    color: job.isClosed ? AppColors.danger : AppColors.amber,
+                    background: job.isClosed
+                        ? AppColors.dangerSoft
+                        : AppColors.amberSoft,
+                  ),
               ],
             ),
+            if (match case final m? when m.hasCriteria) ...[
+              const SizedBox(height: 8),
+              JobMatchChip(match: m),
+            ],
             const SizedBox(height: 12),
             const Divider(height: 1, color: AppColors.divider),
             const SizedBox(height: 10),
@@ -1230,11 +1331,8 @@ class TrainingBannerCard extends StatelessWidget {
                     const SizedBox(height: 12),
                     Builder(
                       builder: (context) {
-                        final progress =
-                            (progressOverride ?? training.progress).clamp(
-                              0.0,
-                              1.0,
-                            );
+                        final progress = (progressOverride ?? training.progress)
+                            .clamp(0.0, 1.0);
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [

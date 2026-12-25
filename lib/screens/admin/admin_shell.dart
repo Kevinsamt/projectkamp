@@ -10,6 +10,7 @@ import 'package:sambung_app/screens/admin/admin_posts_tab.dart';
 import 'package:sambung_app/screens/admin/admin_trainings_tab.dart';
 import 'package:sambung_app/screens/admin/admin_upload_page.dart';
 import 'package:sambung_app/screens/admin/applicants_page.dart';
+import 'package:sambung_app/screens/admin/job_stats_page.dart';
 import 'package:sambung_app/screens/admin/admin_users_tab.dart';
 import 'package:sambung_app/state/portal_store.dart';
 import 'package:sambung_app/theme/app_colors.dart';
@@ -523,6 +524,17 @@ class _Dashboard extends StatelessWidget {
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const ApplicantsPage(),
+                      ),
+                    ),
+                  ),
+                  _QuickAction(
+                    icon: Icons.insights_rounded,
+                    color: AppColors.blue,
+                    title: 'Statistik lowongan',
+                    subtitle: 'Dilihat, disimpan & dilamar per lowongan',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const JobStatsPage(),
                       ),
                     ),
                   ),

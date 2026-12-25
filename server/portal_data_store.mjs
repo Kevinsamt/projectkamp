@@ -378,6 +378,61 @@ function _sanitizeDeadlineMs(raw) {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 }
 
+// Jenjang pendidikan, urut naik. D4 setara S1 (sarjana terapan).
+export const EDUCATION_LEVELS = ['SMA/SMK', 'D3', 'D4', 'S1', 'S2', 'S3'];
+const EDUCATION_RANK = { 'SMA/SMK': 0, D3: 1, D4: 2, S1: 2, S2: 3, S3: 4 };
+const MAX_JOB_MAJORS = 12;
+
+function _normMajor(raw) {
+  return String(raw ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** Bersihkan syarat utama lowongan: jenjang minimal + daftar jurusan. */
+export function sanitizeJobCriteria(raw = {}) {
+  const level = String(raw.minEducation ?? '').trim();
+  const minEducation = EDUCATION_LEVELS.includes(level) ? level : '';
+  const seen = new Set();
+  const majors = [];
+  for (const m of Array.isArray(raw.majors) ? raw.majors : []) {
+    const label = String(m ?? '').trim().slice(0, 80);
+    const key = _normMajor(label);
+    // "Semua jurusan" = tanpa syarat jurusan.
+    if (!key || key === 'semua jurusan' || seen.has(key)) continue;
+    seen.add(key);
+    majors.push(label);
+    if (majors.length >= MAX_JOB_MAJORS) break;
+  }
+  return { minEducation, majors };
+}
+
+/**
+ * Cocokkan syarat utama lowongan dengan profil anggota. `hasCriteria` false
+ * bila lowongan tak punya syarat jenjang/jurusan (tidak ada label cocok).
+ */
+export function jobMatchesUser(job, user) {
+  const { minEducation, majors } = sanitizeJobCriteria(job ?? {});
+  const hasCriteria = Boolean(minEducation) || majors.length > 0;
+  const missing = [];
+  if (minEducation) {
+    const mine = EDUCATION_RANK[String(user?.educationLevel ?? '').trim()];
+    if (mine === undefined || mine < EDUCATION_RANK[minEducation]) missing.push('education');
+  }
+  if (majors.length > 0) {
+    const mine = _normMajor(user?.major);
+    const ok =
+      Boolean(mine) &&
+      majors.some((m) => {
+        const want = _normMajor(m);
+        return mine.includes(want) || want.includes(mine);
+      });
+    if (!ok) missing.push('major');
+  }
+  return { hasCriteria, match: hasCriteria && missing.length === 0, missing };
+}
+
 // Bersihkan lampiran surat lamaran: {data(base64), name, mimeType}. null bila kosong.
 function _sanitizeCoverLetter(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -437,6 +492,8 @@ export class PortalDataStore {
     this.trainingProgressByUser = {};
     // Pendaftaran pelatihan per anggota: userId -> [trainingId, ...].
     this.trainingRegistrationsByUser = {};
+    // Anggota yang pernah membuka detail lowongan: jobId -> [userId, ...].
+    this.jobViewsByJob = {};
     this.postHits = new Map();
     this.commentHits = new Map();
     this._load();
@@ -527,6 +584,10 @@ export class PortalDataStore {
             typeof parsed.trainingRegistrationsByUser === 'object'
               ? { ...parsed.trainingRegistrationsByUser }
               : {};
+          this.jobViewsByJob =
+            parsed.jobViewsByJob && typeof parsed.jobViewsByJob === 'object'
+              ? { ...parsed.jobViewsByJob }
+              : {};
           if (!this.seedDemo) {
             if (this.savedByUser['u-andi']) {
               delete this.savedByUser['u-andi'];
@@ -603,6 +664,7 @@ export class PortalDataStore {
           trainingSubmissions: this.trainingSubmissions,
           trainingProgressByUser: this.trainingProgressByUser,
           trainingRegistrationsByUser: this.trainingRegistrationsByUser,
+          jobViewsByJob: this.jobViewsByJob,
         },
         null,
         2,
@@ -908,6 +970,7 @@ export class PortalDataStore {
           ? job.flyerData.slice(0, MAX_FLYER_CHARS)
           : '',
       deadlineMs: _sanitizeDeadlineMs(job.deadlineMs),
+      ...sanitizeJobCriteria(job),
       id: job.id || `job-${Date.now()}-${randomBytes(2).toString('hex')}`,
       postedAgo: 'Baru saja',
       postedAtMs: this.now(),
@@ -1061,6 +1124,12 @@ export class PortalDataStore {
     if ('deadlineMs' in safePatch) {
       safePatch.deadlineMs = _sanitizeDeadlineMs(safePatch.deadlineMs);
     }
+    if ('minEducation' in safePatch || 'majors' in safePatch) {
+      Object.assign(
+        safePatch,
+        sanitizeJobCriteria({ ...this.jobs[idx], ...safePatch }),
+      );
+    }
     this.jobs[idx] = { ...this.jobs[idx], ...safePatch, id: jobId };
     this._save();
     return { job: this.jobs[idx] };
@@ -1144,6 +1213,7 @@ export class PortalDataStore {
     this.jobs = this.jobs.filter((j) => j.id !== jobId);
     this._pruneOrphanedJobRefs();
     this.notifications = this.notifications.filter((n) => n.jobId !== jobId);
+    delete this.jobViewsByJob[jobId];
     this._save();
     return { ok: true };
   }
@@ -1607,6 +1677,61 @@ export class PortalDataStore {
   }
 
   /** Semua lamaran lintas anggota (untuk admin/staff). */
+  /** Catat anggota membuka detail lowongan (unik per anggota). */
+  recordJobView(actor, jobId) {
+    if (!actor || actor.role !== 'anggota') return { error: 'forbidden' };
+    if (!this.jobs.some((j) => j.id === jobId)) return { error: 'not_found' };
+    const viewers = this.jobViewsByJob[jobId] ?? [];
+    if (viewers.includes(actor.id)) return { counted: false };
+    this.jobViewsByJob[jobId] = [...viewers, actor.id];
+    this._save();
+    return { counted: true };
+  }
+
+  /**
+   * Statistik per lowongan untuk staff/admin: dilihat, disimpan, dilamar, dan
+   * sebaran tahap lamaran. `eligibleFor(job)` opsional menghitung anggota cocok.
+   */
+  jobStats(actor, { eligibleFor } = {}) {
+    if (!actor || (actor.role !== 'admin' && actor.role !== 'staff')) {
+      return { error: 'forbidden' };
+    }
+    const stats = this.jobs.map((job) => {
+      const stages = Object.fromEntries(
+        [...APPLICATION_STAGES, 'Diterima', 'Ditolak'].map((s) => [s, 0]),
+      );
+      let applicants = 0;
+      for (const apps of Object.values(this.applicationsByUser)) {
+        const app = (apps ?? []).find((a) => a?.job?.id === job.id);
+        if (!app) continue;
+        applicants += 1;
+        const status = app.status ?? 'Terkirim';
+        stages[status in stages ? status : 'Terkirim'] += 1;
+      }
+      let saves = 0;
+      for (const ids of Object.values(this.savedByUser)) {
+        if (Array.isArray(ids) && ids.includes(job.id)) saves += 1;
+      }
+      const cancellations = this.cancellations.filter(
+        (c) => c?.jobId === job.id && c?.type !== 'pelatihan',
+      ).length;
+      return {
+        jobId: job.id,
+        title: job.title ?? '',
+        company: job.company ?? '',
+        postedAtMs: job.postedAtMs ?? 0,
+        deadlineMs: _sanitizeDeadlineMs(job.deadlineMs),
+        views: (this.jobViewsByJob[job.id] ?? []).length,
+        saves,
+        applicants,
+        cancellations,
+        stages,
+        ...(eligibleFor ? { eligible: eligibleFor(job) } : {}),
+      };
+    });
+    return { stats };
+  }
+
   allApplications() {
     const liveJobIds = new Set(this.jobs.map((j) => j.id));
     const out = [];

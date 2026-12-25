@@ -404,8 +404,7 @@ class PortalUser {
     return switch (effectiveStudyStatus) {
       StudyStatus.sedangKuliah =>
         year.isNotEmpty ? 'Sedang kuliah (est. $year)' : 'Sedang kuliah',
-      StudyStatus.sudahTamat =>
-        year.isNotEmpty ? 'Lulus $year' : 'Sudah tamat',
+      StudyStatus.sudahTamat => year.isNotEmpty ? 'Lulus $year' : 'Sudah tamat',
       null => year.isNotEmpty ? 'Lulus $year' : '',
     };
   }
@@ -830,6 +829,8 @@ class JobItem {
     this.logoImage = '',
     this.flyerData = '',
     this.deadlineMs = 0,
+    this.minEducation = '',
+    this.majors = const [],
   }) : _postedAgo = postedAgo;
 
   final String id;
@@ -863,6 +864,39 @@ class JobItem {
   /// Batas tutup pendaftaran (epoch ms). 0 = tanpa batas / selalu buka.
   final int deadlineMs;
 
+  /// Syarat utama: jenjang pendidikan minimal ('' = semua jenjang).
+  final String minEducation;
+
+  /// Syarat utama: jurusan yang dicari (kosong = semua jurusan).
+  final List<String> majors;
+
+  /// Lowongan punya syarat utama yang bisa dicocokkan dengan profil.
+  bool get hasCriteria => minEducation.isNotEmpty || majors.isNotEmpty;
+
+  /// Cocokkan syarat utama dengan profil [user] (jenjang & jurusan).
+  JobMatch matchFor(PortalUser? user) {
+    if (!hasCriteria) return const JobMatch.none();
+    final missing = <JobMatchGap>[];
+    if (minEducation.isNotEmpty) {
+      final mine = educationRank(user?.educationLevel ?? '');
+      if (mine < 0 || mine < educationRank(minEducation)) {
+        missing.add(JobMatchGap.education);
+      }
+    }
+    if (majors.isNotEmpty) {
+      final mine = _normMajor(user?.major ?? '');
+      final ok =
+          mine.isNotEmpty &&
+          majors.any((m) {
+            final want = _normMajor(m);
+            return want.isNotEmpty &&
+                (mine.contains(want) || want.contains(mine));
+          });
+      if (!ok) missing.add(JobMatchGap.major);
+    }
+    return JobMatch(hasCriteria: true, missing: missing);
+  }
+
   /// true bila ada batas waktu dan sudah terlewati (pendaftaran ditutup).
   bool get isClosed =>
       deadlineMs > 0 && DateTime.now().millisecondsSinceEpoch > deadlineMs;
@@ -889,6 +923,8 @@ class JobItem {
     List<String>? benefits,
     String? flyerData,
     int? deadlineMs,
+    String? minEducation,
+    List<String>? majors,
   }) {
     return JobItem(
       id: id,
@@ -912,6 +948,8 @@ class JobItem {
       verified: verified,
       flyerData: flyerData ?? this.flyerData,
       deadlineMs: deadlineMs ?? this.deadlineMs,
+      minEducation: minEducation ?? this.minEducation,
+      majors: majors ?? this.majors,
     );
   }
 
@@ -937,6 +975,8 @@ class JobItem {
     'verified': verified,
     'flyerData': flyerData,
     'deadlineMs': deadlineMs,
+    'minEducation': minEducation,
+    'majors': majors,
   };
 
   factory JobItem.fromJson(Map<String, dynamic> json) {
@@ -975,6 +1015,108 @@ class JobItem {
       verified: json['verified'] != false,
       flyerData: '${json['flyerData'] ?? ''}',
       deadlineMs: (json['deadlineMs'] as num?)?.toInt() ?? 0,
+      minEducation: educationLevels.contains(json['minEducation'])
+          ? '${json['minEducation']}'
+          : '',
+      majors: [
+        for (final m in (json['majors'] as List<dynamic>?) ?? const [])
+          if ('$m'.trim().isNotEmpty) '$m'.trim(),
+      ],
+    );
+  }
+}
+
+/// Peringkat jenjang pendidikan untuk syarat minimal; D4 setara S1.
+/// -1 bila kosong/tidak dikenal.
+int educationRank(String level) => switch (level.trim()) {
+  'SMA/SMK' => 0,
+  'D3' => 1,
+  'D4' || 'S1' => 2,
+  'S2' => 3,
+  'S3' => 4,
+  _ => -1,
+};
+
+String _normMajor(String raw) =>
+    raw.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+
+/// Bagian syarat utama yang belum dipenuhi profil anggota.
+enum JobMatchGap {
+  education('jenjang'),
+  major('jurusan');
+
+  const JobMatchGap(this.label);
+  final String label;
+}
+
+/// Hasil pencocokan syarat utama lowongan dengan profil anggota.
+class JobMatch {
+  const JobMatch({required this.hasCriteria, this.missing = const []});
+  const JobMatch.none() : hasCriteria = false, missing = const [];
+
+  final bool hasCriteria;
+  final List<JobMatchGap> missing;
+
+  bool get isMatch => hasCriteria && missing.isEmpty;
+
+  /// Contoh: "Belum sesuai: jenjang & jurusan".
+  String get gapLabel =>
+      'Belum sesuai: ${missing.map((g) => g.label).join(' & ')}';
+}
+
+/// Statistik satu lowongan untuk panel staff/admin.
+class JobStat {
+  const JobStat({
+    required this.jobId,
+    required this.title,
+    required this.company,
+    this.postedAtMs = 0,
+    this.deadlineMs = 0,
+    this.views = 0,
+    this.saves = 0,
+    this.applicants = 0,
+    this.cancellations = 0,
+    this.eligible,
+    this.stages = const {},
+  });
+
+  final String jobId;
+  final String title;
+  final String company;
+  final int postedAtMs;
+  final int deadlineMs;
+  final int views;
+  final int saves;
+  final int applicants;
+  final int cancellations;
+
+  /// Jumlah anggota aktif yang cocok dengan syarat utama; null bila tak ada data.
+  final int? eligible;
+
+  /// Jumlah pelamar per status (Terkirim, Review HR, ..., Diterima, Ditolak).
+  final Map<String, int> stages;
+
+  /// Persentase pelamar dari yang melihat; null bila belum ada yang melihat.
+  double? get applyRate => views > 0 ? applicants / views : null;
+
+  factory JobStat.fromJson(Map<String, dynamic> json) {
+    int n(Object? v) => (v as num?)?.toInt() ?? 0;
+    final rawStages = json['stages'];
+    return JobStat(
+      jobId: '${json['jobId'] ?? ''}',
+      title: '${json['title'] ?? ''}',
+      company: '${json['company'] ?? ''}',
+      postedAtMs: n(json['postedAtMs']),
+      deadlineMs: n(json['deadlineMs']),
+      views: n(json['views']),
+      saves: n(json['saves']),
+      applicants: n(json['applicants']),
+      cancellations: n(json['cancellations']),
+      eligible: json['eligible'] == null ? null : n(json['eligible']),
+      stages: {
+        if (rawStages is Map)
+          for (final e in rawStages.entries) '${e.key}': n(e.value),
+      },
     );
   }
 }
@@ -2088,6 +2230,8 @@ const sampleJobs = <JobItem>[
     id: 'job-1',
     companyId: 'pt-bank-sumut',
     title: 'Digital Marketing Specialist',
+    minEducation: 'S1',
+    majors: ['Manajemen', 'Ilmu Komunikasi', 'Bisnis Digital'],
     company: 'PT Bank Sumut',
     location: 'Medan, Sumatera Utara',
     workType: 'Full-time',
@@ -2143,6 +2287,12 @@ const sampleJobs = <JobItem>[
     id: 'job-3',
     companyId: 'ruang-karya-digital',
     title: 'UI/UX Product Designer',
+    minEducation: 'D3',
+    majors: [
+      'Desain Komunikasi Visual',
+      'Teknik Informatika',
+      'Sistem Informasi',
+    ],
     company: 'Ruang Karya Digital',
     location: 'Jakarta Selatan / Remote',
     workType: 'Full-time',
@@ -2170,6 +2320,8 @@ const sampleJobs = <JobItem>[
     id: 'job-4',
     companyId: 'pt-pelindo',
     title: 'Junior Data Analyst',
+    minEducation: 'S1',
+    majors: ['Statistika', 'Matematika', 'Teknik Informatika'],
     company: 'PT Pelindo Multi Terminal',
     location: 'Medan, Sumatera Utara',
     workType: 'Full-time',
