@@ -2968,6 +2968,34 @@ class _Inspiration extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = content < 640;
+    // Foto di samping teks bila cukup lebar; di layar kecil foto di atas.
+    final wide = content >= 860;
+    final heading = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 760),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Semangat pembauran',
+            style: _t(14, w: FontWeight.w800, c: const Color(0xFFFFC9D0)),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Terinspirasi dari dr. Sofyan Tan, yang pada 1987 '
+            'mendirikan Sekolah Sultan Iskandar Muda di Medan '
+            'dengan asas pembauran: anak dari berbagai suku '
+            'dan agama belajar bersama.',
+            style: _t(
+              compact ? 24 : 34,
+              w: FontWeight.w800,
+              c: Colors.white,
+              h: 1.3,
+            ),
+          ),
+        ],
+      ),
+    );
     return ClipRect(
       child: ColoredBox(
         color: _brand,
@@ -2989,39 +3017,27 @@ class _Inspiration extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Semangat pembauran',
-                            style: _t(
-                              14,
-                              w: FontWeight.w800,
-                              c: const Color(0xFFFFC9D0),
-                            ),
+                  if (wide)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: heading,
                           ),
-                          const SizedBox(height: 14),
-                          Text(
-                            'Terinspirasi dari dr. Sofyan Tan, yang pada 1987 '
-                            'mendirikan Sekolah Sultan Iskandar Muda di Medan '
-                            'dengan asas pembauran: anak dari berbagai suku '
-                            'dan agama belajar bersama.',
-                            style: _t(
-                              compact ? 24 : 34,
-                              w: FontWeight.w800,
-                              c: Colors.white,
-                              h: 1.3,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 56),
+                        const _SofyanPortrait(width: 330),
+                      ],
+                    )
+                  else ...[
+                    Center(
+                      child: _SofyanPortrait(width: math.min(content, 300)),
                     ),
-                  ),
+                    const SizedBox(height: 36),
+                    Align(alignment: Alignment.centerLeft, child: heading),
+                  ],
                   const SizedBox(height: 40),
                   _grid(
                     [
@@ -3057,6 +3073,137 @@ class _Inspiration extends StatelessWidget {
                     16,
                   ),
                 ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Potret dr. Sofyan Tan berbingkai lengkung dengan latar merah muda lembut
+/// (agar kemeja merahnya tidak menyatu dengan latar marun) + label nama.
+class _SofyanPortrait extends StatelessWidget {
+  const _SofyanPortrait({required this.width});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final height = width * 1.12;
+    final radius = BorderRadius.vertical(
+      top: Radius.circular(width / 2),
+      bottom: const Radius.circular(24),
+    );
+    return Semantics(
+      image: true,
+      label: 'Foto dr. Sofyan Tan',
+      child: SizedBox(
+        width: width,
+        height: height + 26,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              bottom: 26,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x40280008),
+                      blurRadius: 40,
+                      offset: Offset(0, 22),
+                    ),
+                  ],
+                ),
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(color: const Color(0x59FFFFFF), width: 2),
+                ),
+                child: ClipRRect(
+                  borderRadius: radius,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      gradient: RadialGradient(
+                        center: Alignment(0, -0.35),
+                        radius: 0.95,
+                        colors: [
+                          Color(0xFFFFFBFB),
+                          Color(0xFFFBDDE3),
+                          Color(0xFFF4B9C3),
+                        ],
+                        stops: [0, 0.6, 1],
+                      ),
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Positioned(
+                          right: -width * 0.18,
+                          top: width * 0.08,
+                          width: width * 0.62,
+                          height: width * 0.62,
+                          child: Opacity(
+                            opacity: 0.12,
+                            child: _PamasMark(size: width * 0.62),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Image.asset(
+                            'assets/landing/sofyan_tan.webp',
+                            width: width * 0.98,
+                            fit: BoxFit.fitWidth,
+                            alignment: Alignment.bottomCenter,
+                            filterQuality: FilterQuality.medium,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 18,
+              right: 18,
+              bottom: 0,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 11),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x33280008),
+                        blurRadius: 24,
+                        offset: Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'dr. Sofyan Tan',
+                        style: _t(16, w: FontWeight.w800, c: _brandDark),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Pendiri Perguruan Sultan Iskandar Muda',
+                        textAlign: TextAlign.center,
+                        style: _t(11.5, w: FontWeight.w600, c: _slate),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
