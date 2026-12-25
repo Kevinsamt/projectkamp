@@ -1,0 +1,23 @@
+# systemd unit untuk server OTP PAMAS.
+# Salin ke /etc/systemd/system/pamas-otp.service, sesuaikan path & user, lalu:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now pamas-otp
+[Unit]
+Description=PAMAS (aplikasi web + server OTP)
+After=network.target
+
+[Service]
+Type=simple
+User=pamas
+WorkingDirectory=/var/www/pamas
+# run.js → index.mjs, membaca /var/www/pamas/.env sendiri.
+ExecStart=/usr/bin/node /var/www/pamas/run.js
+Restart=on-failure
+RestartSec=3
+# Pengamanan dasar
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

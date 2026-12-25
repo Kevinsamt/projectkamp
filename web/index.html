@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="description" content="Portal Karier Alumni - Pasukan Alumni Career Connect.">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Pasukan Alumni">
+  <link rel="apple-touch-icon" href="icons/Icon-apple-180.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="icon" href="favicon.ico" sizes="any"/>
+
+  <title>PAMAS Connect · Persatuan Alumni dan Mahasiswa Aspirasi</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    :root {
+      --pamas-crimson: #A10019;
+      --pamas-crimson-2: #E23D57;
+      --pamas-crimson-dark: #6E0320;
+      --pamas-teal: #005473;
+      --pamas-surface: #FFF8F7;
+      --pamas-ink: #1F1113;
+      --pamas-muted: #8A7778;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #FFFFFF;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #pamas-loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      z-index: 9999;
+      color: var(--pamas-ink);
+      background:
+        radial-gradient(60% 50% at 16% 10%, rgba(161,0,25,.16), transparent 60%),
+        radial-gradient(55% 45% at 86% 90%, rgba(0,84,115,.14), transparent 60%),
+        linear-gradient(160deg, #FFF8F7 0%, #FBEDED 55%, #F5E4E4 100%);
+      transition: opacity .35s ease-out;
+    }
+    /* Aurora blobs lembut di latar */
+    #pamas-loader::before,
+    #pamas-loader::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(64px);
+      opacity: .5;
+      pointer-events: none;
+    }
+    #pamas-loader::before {
+      width: 320px; height: 320px; top: -80px; left: -60px;
+      background: radial-gradient(circle, rgba(178,4,42,.5), transparent 70%);
+      animation: pamasDrift 9s ease-in-out infinite alternate;
+    }
+    #pamas-loader::after {
+      width: 300px; height: 300px; bottom: -90px; right: -70px;
+      background: radial-gradient(circle, rgba(0,84,115,.42), transparent 70%);
+      animation: pamasDrift 11s ease-in-out infinite alternate-reverse;
+    }
+    .pamas-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      padding: 34px 44px 30px;
+      border-radius: 24px;
+      background: rgba(255,255,255,.60);
+      border: 1px solid rgba(255,255,255,.75);
+      box-shadow: 0 26px 64px rgba(90,12,22,.15), 0 2px 6px rgba(90,12,22,.06);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+      animation: pamasFloat 4.8s ease-in-out infinite;
+    }
+    .pamas-logo {
+      position: relative;
+      width: 196px; height: 168px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .pamas-ring {
+      position: absolute;
+      width: 108px; height: 108px;
+      border-radius: 50%;
+      border: 2px solid rgba(161,0,25,.24);
+      background: radial-gradient(circle, rgba(161,0,25,.12) 0%, transparent 72%);
+      animation: pamasMergePulse 3.2s ease-in-out infinite;
+    }
+    .pamas-emblem {
+      position: relative;
+      width: 78px; height: 78px;
+      animation: pamasLogoUnite 3.2s cubic-bezier(.4, 0, .2, 1) infinite;
+    }
+    .pamas-node {
+      position: absolute;
+      width: 48px; height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: rgba(255,255,255,.96);
+      border: 1.5px solid rgba(161,0,25,.22);
+      box-shadow: 0 8px 20px rgba(90,12,22,.12);
+      color: var(--pamas-crimson-dark);
+      pointer-events: none;
+      animation: pamasConverge 3.2s cubic-bezier(.4, 0, .2, 1) infinite;
+    }
+    .pamas-node svg { width: 25px; height: 25px; }
+    .pamas-node-ide { --dx: -50px; --dy: -46px; color: #A10019; }
+    .pamas-node-karya { --dx: 50px; --dy: -46px; color: #005473; border-color: rgba(0,84,115,.26); }
+    .pamas-node-karier { --dx: -50px; --dy: 46px; color: #780217; }
+    .pamas-node-jejaring { --dx: 50px; --dy: 46px; color: #047857; border-color: rgba(4,120,87,.26); }
+    .pamas-word { text-align: center; line-height: 1; }
+    .pamas-word b { font-size: 21px; font-weight: 800; color: #780217; letter-spacing: -.3px; }
+    .pamas-word span { font-size: 21px; font-weight: 600; color: #B30924; }
+    .pamas-sub {
+      margin-top: 6px; font-size: 9.5px; font-weight: 700;
+      letter-spacing: 1px; color: #7A1C2A;
+    }
+    .pamas-bar {
+      width: 176px; height: 5px; border-radius: 999px;
+      background: rgba(161,0,25,.12);
+      overflow: hidden; position: relative;
+    }
+    .pamas-bar::before {
+      content: ""; position: absolute; top: 0; bottom: 0; left: -42%;
+      width: 42%; border-radius: 999px;
+      background: linear-gradient(90deg, var(--pamas-crimson), var(--pamas-crimson-2), var(--pamas-teal));
+      animation: pamasSlide 1.25s ease-in-out infinite;
+    }
+    .pamas-txt { font-size: 12.5px; color: var(--pamas-muted); font-weight: 500; }
+    @keyframes pamasConverge {
+      0%, 16% {
+        transform: translate(var(--dx), var(--dy)) scale(1);
+        opacity: 1;
+      }
+      48% {
+        transform: translate(0px, 0px) scale(.35);
+        opacity: 0;
+      }
+      90%, 100% {
+        transform: translate(var(--dx), var(--dy)) scale(1);
+        opacity: 0;
+      }
+    }
+    @keyframes pamasLogoUnite {
+      0%, 28% { transform: scale(.2); opacity: 0; }
+      52% { transform: scale(1.1); opacity: 1; }
+      68%, 86% { transform: scale(1); opacity: 1; }
+      98%, 100% { transform: scale(.2); opacity: 0; }
+    }
+    @keyframes pamasMergePulse {
+      0%, 38% { transform: scale(.3); opacity: 0; }
+      54% { transform: scale(.96); opacity: .75; }
+      74%, 100% { transform: scale(1.25); opacity: 0; }
+    }
+    @keyframes pamasSlide { 0% { left: -42%; } 100% { left: 100%; } }
+    @keyframes pamasFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    @keyframes pamasDrift { 0% { transform: translate(0,0) scale(1); } 100% { transform: translate(28px,20px) scale(1.12); } }
+    @media (prefers-reduced-motion: reduce) {
+      .pamas-card, .pamas-ring, .pamas-emblem, .pamas-node, .pamas-bar::before,
+      #pamas-loader::before, #pamas-loader::after { animation: none; }
+      .pamas-node { opacity: .85; transform: translate(var(--dx), var(--dy)); }
+      .pamas-emblem { opacity: 1; transform: scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <div id="pamas-loader" aria-label="Memuat aplikasi">
+    <div class="pamas-card">
+      <div class="pamas-logo">
+        <div class="pamas-ring"></div>
+        <span class="pamas-node pamas-node-ide" title="Ide" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>
+        </span>
+        <span class="pamas-node pamas-node-karya" title="Karya" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        </span>
+        <span class="pamas-node pamas-node-karier" title="Karier" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+        </span>
+        <span class="pamas-node pamas-node-jejaring" title="Jejaring" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
+        </span>
+        <svg class="pamas-emblem" viewBox="0 0 100 100" aria-hidden="true">
+          <g transform="translate(50 50)">
+            <ellipse cx="29.5" cy="0" rx="17.2" ry="12.2" fill="#B80A25" transform="rotate(-135)"/>
+            <ellipse cx="29.5" cy="0" rx="17.2" ry="12.2" fill="#6E0215" transform="rotate(-45)"/>
+            <ellipse cx="29.5" cy="0" rx="17.2" ry="12.2" fill="#B80A25" transform="rotate(45)"/>
+            <ellipse cx="29.5" cy="0" rx="17.2" ry="12.2" fill="#6E0215" transform="rotate(135)"/>
+            <circle cx="0" cy="0" r="8.2" fill="#A60822"/>
+          </g>
+        </svg>
+      </div>
+      <div class="pamas-word">
+        <div><b>PAMAS</b><span> Connect</span></div>
+        <div class="pamas-sub">PERSATUAN ALUMNI DAN MAHASISWA ASPIRASI</div>
+      </div>
+      <div class="pamas-bar"></div>
+      <div class="pamas-txt">Menyatukan ide, karya &amp; karier…</div>
+    </div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('pamas-loader');
+      if (!el) return;
+      el.style.opacity = '0';
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 200);
+    });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
